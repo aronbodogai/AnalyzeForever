@@ -82,7 +82,7 @@ before(async () => {
       const form = await new Response(Buffer.concat(chunks), { headers: { 'Content-Type': request.headers['content-type'] } }).formData();
       say(person(FIRST + BigInt(channel.length), '', { webhook_id: WEBHOOK, author: { id: WEBHOOK, bot: true }, embeds: JSON.parse(form.get('payload_json')).embeds,
         attachments: form.get('files[0]') ? [{ filename: 'table.json', url: `http://${request.headers.host}/table.json` }] : [] }));
-      return send(200, {});
+      return send(200, { id: channel.at(-1).id });
     }
     if (request.method === 'POST' && (url.pathname === '/fire' || url.pathname === '/fix')) {
       if (request.headers.authorization !== 'Bearer ' + CLAUDE_TOKEN || !request.headers['anthropic-version']) return send(401, {});
@@ -102,6 +102,18 @@ before(async () => {
     if (reactions && !posts.some(post => post.id === of && post.channel === place)) return send(404, {});
     if (reactions) return send(200, (approvals[of] ?? []).filter(id => BigInt(id) > BigInt(url.searchParams.get('after'))).map(id => ({ id })));
     if (of) { const found = channel.find(m => m.id === of); return send(found ? 200 : 404, found ?? {}); }
+    if (url.pathname === '/channels/555') return send(200, { guild_id: '9' });
+    if (url.pathname === '/guilds/9/threads/active') {
+      const open = Object.entries(threads).filter(([, thread]) => !thread.archived).map(([id, thread]) => ({ id, parent_id: thread.parent ?? CHANNEL }));
+      return send(200, { threads: open.reverse() });
+    }
+    if (request.method === 'PATCH') {
+      const thread = threads[url.pathname.match(/^\/channels\/(\d+)$/)?.[1]];
+      let body = '';
+      for await (const chunk of request) body += chunk;
+      if (thread) Object.assign(thread, JSON.parse(body));
+      return send(thread ? 200 : 404, {});
+    }
     const [, onto] = url.pathname.match(/^\/channels\/555\/messages\/(\d+)\/threads$/) ?? [];
     if (onto) {
       let body = '';
@@ -285,6 +297,31 @@ test("Claude's answer is posted in a thread on the report, once", async () => {
   assert.equal(posts.length, 1);
 });
 
+test('the sender of a report follows its ticket: working, then a verdict, a place in the queue and a link', async () => {
+  threads = { 1: { name: 'older' }, 2: { name: 'closed', archived: true }, 3: { name: 'elsewhere', parent: '556' } };
+  const ticketOf = async () => {
+    const sent = await worker.fetch('http://localhost/api/report', { method: 'POST', body: JSON.stringify({
+      report: { id: 'AF-20261222-TEST', description: 'Wrong', kind: 'Other', context: {} }, token: 'XXXX.DUMMY.TOKEN.XXXX' }) });
+    return (await sent.json()).ticket;
+  };
+  const look = async id => (await worker.fetch('http://localhost/api/ticket?id=' + id)).json();
+  const [first, second] = [await ticketOf(), await ticketOf()];
+  await started(2);
+  assert.deepEqual(await look(first), { ok: true, done: false });
+
+  assert.equal(await answer({ key: keyOf(runs[0]), verdict: 'not a report', text: 'x' }), 200);
+  assert.deepEqual(await look(first), { ok: true, done: true, verdict: 'not a report' });
+  assert.equal(threads[FIRST].archived, true);
+
+  assert.equal(await answer({ key: keyOf(runs[1]), verdict: 'unclear', text: 'Secret details.' }), 200);
+  assert.deepEqual(await look(second), { ok: true, done: true, verdict: 'unclear', number: 2, link: `https://discord.com/channels/9/${FIRST + 1n}` });
+  assert.ok(!threads[FIRST + 1n].archived);
+  assert.match(posts[1].content, /number 2 in the queue/);
+
+  assert.equal((await worker.fetch('http://localhost/api/ticket?id=' + crypto.randomUUID())).status, 404);
+  assert.equal((await worker.fetch('http://localhost/api/ticket?id=1')).status, 400);
+});
+
 test('a thread is named after the report, and one that exists is used', async () => {
   say(person(FIRST, '', { webhook_id: WEBHOOK, author: { id: WEBHOOK, bot: true }, embeds: [{ title: 'AF-1', description: 'Wrong \\*total\\*\n' + 'x'.repeat(200) }] }));
   say(person(FIRST + 1n, 'has a thread'));
@@ -306,10 +343,10 @@ test('without a thread the bot replies in the channel, and approving still works
   await until(() => fixes.length === 1, 'the fix starts');
 });
 
-test('an answer to a deleted message goes to the channel', async () => {
+test('an answer goes to the channel when the thread was deleted', async () => {
   say(person(FIRST, 'deleted later'));
   await started(1);
-  channel = [];
+  channel = []; threads = {};
   assert.equal(await answer({ key: keyOf(runs[0]), verdict: 'intended', text: 'x' }), 200);
   assert.equal(posts[0].channel, CHANNEL);
 });
