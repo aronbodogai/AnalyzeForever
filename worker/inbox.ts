@@ -8,7 +8,7 @@
 import { discord, type DiscordMessage } from './discord';
 import { describe, startRun } from './runs';
 import type { Env, Storage } from './shared';
-import { openThread } from './tickets';
+import { MARK, openThread, react } from './tickets';
 
 const PAGE = 100;
 /** Each read also repeats the last five minutes, in case Discord showed two messages out of order. */
@@ -44,6 +44,7 @@ export async function handleMessages(env: Env, storage: Storage) {
       if (isReport(message, env)) {
         await openThread(env, message);
         await startRun(env, storage, 'report', message.id, await describe(message));
+        await react(env, env.DISCORD_CHANNEL_ID!, message.id, MARK.working);
       }
       handled = [...handled, message.id];
       newest = max(handled);

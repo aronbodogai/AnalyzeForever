@@ -8,7 +8,7 @@
  */
 import { discord, orGone, orRefused, type DiscordMessage } from './discord';
 import { type Env, type Storage, reply } from './shared';
-import { closeThread, finishTicket, placeOf } from './tickets';
+import { closeThread, finishTicket, placeOf, react } from './tickets';
 
 type Kind = 'report' | 'fix';
 
@@ -98,15 +98,19 @@ export async function takeAnswer(env: Env, storage: Storage, body: Record<string
   if (verdict === 'not a report') {
     await say(env, run, '**Not a report**');
     await closeThread(env, run.message);
-    await finishTicket(storage, run.message, verdict, null);
+    await finishTicket(env, storage, run.message, verdict, null);
     await forget(storage, run);
     return reply(200);
   }
   const fixable = verdict === 'bug' && canFix(env);
   const place = await placeOf(env, run.message);
   const answer = await say(env, run, `**Verdict: ${verdict}**${place ? ` · number ${place.number} in the queue` : ''}\n${text}${fixable ? `\n\nReact with ${APPROVE} to have Claude fix it.` : ''}`);
-  await finishTicket(storage, run.message, verdict, place);
-  if (fixable) await save(storage, { ...run, state: 'answered', started: Date.now(), ...answer, findings: text });
+  await finishTicket(env, storage, run.message, verdict, place);
+  if (fixable) {
+    await save(storage, { ...run, state: 'answered', started: Date.now(), ...answer, findings: text });
+    // So that approving takes one click. Only the owner's own reaction counts.
+    await react(env, answer.channel, answer.answer, APPROVE);
+  }
   else await forget(storage, run);
   return reply(200);
 }
@@ -146,7 +150,7 @@ export async function checkSilent(env: Env, storage: Storage) {
       continue;
     }
     await say(env, run, run.kind === 'fix' ? '**The fix did not finish.** Its session shows how far it got.' : '**Claude did not finish looking into this.**');
-    if (run.kind === 'report') await finishTicket(storage, run.message, 'unanswered', await placeOf(env, run.message));
+    if (run.kind === 'report') await finishTicket(env, storage, run.message, 'unanswered', await placeOf(env, run.message));
     await forget(storage, run);
   }
 }
