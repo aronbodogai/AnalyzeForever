@@ -5,6 +5,7 @@ const checks = {
   'App types': ['node_modules/typescript/bin/tsc', '--noEmit', '-p', '.'],
   'Worker types': ['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'worker'],
   'Worker tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/worker.test.mjs'],
+  'Raid buff tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/raid-buffs.test.mjs'],
   'Build and size': ['scripts/bundle-size.mjs'],
   'Licence list': ['scripts/third-party.mjs', '--check'],
   'Secret scan': ['scripts/secret-scan.mjs'],

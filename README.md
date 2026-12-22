@@ -30,12 +30,12 @@ npm run check      # types, tests, build, licence list, secret scan
      player's role should use but did not. The role lists follow Wowhead's WoW: Forever consumables guide and
      live in `needsFor` in `src/analysis/preparation.ts`. Hover any icon for its card.
    * **Raid buffs**: icon grid plus a warning box (class missing from the raid, or a buff missing on some
-     players).
+     players). Hover a buff for how the log shows it; a yellow ? means the log does not.
    * **Enchants**: the permanent enchant in every slot. Hover one for the item it is on.
    * **Stats**: strength, agility, stamina, intellect, spirit, armor and crit as the game logged them at the
      pull, with values well below the role's median in red. The log does not include hit chance.
 
-   Buffs at the pull and stats come from each player's `combatantinfo` event; gear, enchant names, role and spec
+   Consumables at the pull and stats come from each player's `combatantinfo` event; gear, enchant names, role and spec
    come from `playerDetails`; buff removals and deaths come from the fight's events. Warcraft Logs' API does not
    say which auras are consumables, so `src/analysis/preparation.ts` matches them by name and spell ID.
 5. **Gameplay** - each player's DPS or HPS, Warcraft Logs parse and item level, and the share of time alive they were not
@@ -109,6 +109,7 @@ such endpoint and always needs a sign-in.
 * `src/wcl/` - PKCE auth and GraphQL loader (pagination, normalization into `src/types.ts`).
 * `src/analysis/overview.ts` - overview rows, damage sources, boss cast timeline.
 * `src/analysis/preparation.ts` - role groups, consumable and raid buff sorting, enchant checks.
+* `src/analysis/raidBuffs.ts` - who had which raid buff at the pull, from the buff events.
 * `src/components/Preparation.tsx` - the Preparation tab.
 * `src/components/Replay.tsx` - playback, mechanic selection, and pull comparison.
 * `src/analysis/replay.ts` - sample interpolation, cast pairing, and hit attribution.

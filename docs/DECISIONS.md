@@ -2,6 +2,8 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-22, owner:** the raid buff warnings stay, but must reflect the true state. Forever's `combatantinfo` leaves out buffs cast by other players, so `src/analysis/raidBuffs.ts` reads the buff events: a buff that ends in the pull was on at the start, a buff that does not end at a first real death was not on, and casts from up to three earlier fights count while they last.
+- **2026-12-22:** one Prayer, Gift of the Wild or Arcane Brilliance reaches the whole raid in Forever, and a Greater Blessing one class (measured in log VkaXQAWMBGjPL6Y4), so proof on one player counts for the others unless the log says otherwise. Someone out of range of the cast can be shown as buffed. What the log does not show at all gets a yellow "not seen" warning instead of a red "missing".
 - **2026-12-22, owner:** the Discord bot answers every message, also when it is no report. Staying silent looked the same as a broken bot.
 - **2026-12-22:** the replay names who each boss ability should hit, from Method's boss guides (`src/analysis/mechanicRules.ts`), and underlines hits outside that. This is the list the "avoidable" entry below was waiting for. Abilities without a clear rule are never judged.
 - **2026-12-22, owner:** player markers in the replay stay where the log puts them. A marker behind a boss shows as an outline in the class color instead of moving aside.

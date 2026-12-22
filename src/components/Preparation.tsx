@@ -8,7 +8,8 @@ import {
 } from '../analysis/preparation';
 import type { FightData, Report } from '../types';
 import { ITEM_BY_NAME, ITEM_ICON } from '../analysis/itemIds';
-import { iconUrl, loadPreparation, type PlayerPrep } from '../wcl/api';
+import type { BuffProof, EarlierBuff } from '../analysis/raidBuffs';
+import { iconUrl, loadEarlierBuffs, loadPreparation, type PlayerPrep } from '../wcl/api';
 import type { CardSource } from '../wcl/wowhead';
 import { HoverInfo } from './InfoCard';
 import { gearHit, type GearHit } from '../analysis/gearHit';
@@ -23,16 +24,27 @@ const PROFILE_LABEL: Record<Profile, string> = {
   healer: 'healer',
 };
 
+const PROOF_LABEL: Record<BuffProof, string> = {
+  snapshot: 'Listed by the game at the pull.',
+  event: 'On at the pull: the log shows it ending during the fight.',
+  earlier: 'Cast in an earlier fight and still running at the pull.',
+  shared: 'Worked out: this cast reaches the whole raid or class, and the log shows it on others.',
+};
+
 const COLUMN_LABEL: Record<Owned['item']['column'], string> = {
   flask: 'Flask', elixir: 'Elixir', food: 'Food and drink', extra: 'Other buff', weapon: 'Weapon', potion: 'Used in the pull',
 };
 
 export function Preparation({ report, data }: { report: Report; data: FightData }) {
   const [players, setPlayers] = useState<PlayerPrep[] | null>(null);
+  const [earlier, setEarlier] = useState<EarlierBuff[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
+    setEarlier(null);
+    // Without the earlier fights the pull itself still tells most of it.
+    loadEarlierBuffs(report.code, data.fight).catch(() => []).then((b) => live && setEarlier(b));
     loadPreparation(report.code, data.fight.id).then(
       (p) => live && setPlayers(p),
       (e) => live && setError(String((e as Error).message ?? e)),
@@ -40,9 +52,9 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
     return () => {
       live = false;
     };
-  }, [report.code, data.fight.id]);
+  }, [report.code, data.fight]);
 
-  const prep = useMemo(() => (players ? buildPreparation(report, data, players) : null), [report, data, players]);
+  const prep = useMemo(() => (players ? buildPreparation(report, data, players, earlier ?? []) : null), [report, data, players, earlier]);
 
   if (error) return <div className="error">{error}</div>;
   if (!prep) return <Loading>Loading gear and buffs…</Loading>;
@@ -51,7 +63,8 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
 
   const n = rows.length;
   const count = (f: (r: PrepRow) => boolean) => rows.filter(f).length;
-  const missingRaid = rows.reduce((a, r) => a + [...r.raidExpected].filter((k) => !r.raid[k]).length, 0);
+  const missingRaid = rows.reduce((a, r) => a + [...r.raidExpected].filter((k) => !r.raid[k] && !r.raidUnseen.has(k)).length, 0);
+  const unseenRaid = rows.reduce((a, r) => a + [...r.raidExpected].filter((k) => r.raidUnseen.has(k)).length, 0);
   const nameOf = (id: number) => report.actors[id]?.name;
   const where = (section: string, snapshot?: unknown): ReportContext => ({
     reportCode: report.code, fightID: data.fight.id, fightName: data.fight.name, tab: 'Preparation', section, snapshot,
@@ -68,8 +81,8 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
         <Stat label="Potion or rune used" value={count((r) => r.cells.potion.owned.length > 0)} of={n} />
         <Stat label="Fully enchanted" value={count((r) => r.missingEnchants.length === 0)} of={n} />
         <div className="stat">
-          <b className={missingRaid ? 'bad' : 'ok'}>{missingRaid}</b>
-          <span>raid buffs missing</span>
+          <b className={!earlier ? 'muted' : missingRaid ? 'bad' : unseenRaid ? '' : 'ok'}>{earlier ? missingRaid : '…'}</b>
+          <span>raid buffs missing{earlier && unseenRaid > 0 && `, ${unseenRaid} not seen in the log`}</span>
         </div>
       </div>
 
@@ -109,7 +122,8 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
       </section>
 
       <section className="card table-card">
-        <h3 className="prep-title">Raid buffs<ReportProblem context={where('Raid buffs', { warnings, raid: rows.map((r) => ({ name: r.name, raid: r.raid, expected: [...r.raidExpected] })) })} players={names} /></h3>
+        <h3 className="prep-title">Raid buffs<ReportProblem context={where('Raid buffs', { warnings, raid: rows.map((r) => ({ name: r.name, raid: r.raid, proof: r.raidProof, unseen: [...r.raidUnseen], expected: [...r.raidExpected] })) })} players={names} /></h3>
+        {!earlier ? <Loading>Checking buffs in earlier fights…</Loading> : <>
         {warnings.length > 0 && (
           <div className="prep-warnings">
             {warnings.map((w) => (
@@ -119,7 +133,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
             ))}
           </div>
         )}
-        <p className="muted small prep-note">A buff is marked missing for players it helps, when its class was in the raid or someone else had it.</p>
+        <p className="muted small prep-note">A buff is marked missing for players it helps, when its class was in the raid or someone else had it. The game's own list at the pull often leaves out buffs from other players, so the rest comes from buffs that ended in the pull or were cast in the fights before it. Hover an icon for how it is known; a yellow ? means the log does not show the buff.</p>
         <table className="players prep-table">
           <thead>
             <tr>
@@ -140,9 +154,12 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
                   return (
                     <td key={b.key} className="buff-col">
                       {a ? (
-                        <HoverInfo source={{ kind: 'spell', id: a.ability }} name={a.name} subtitle={src && `From ${src}`} icon={a.icon && <img src={iconUrl(a.icon)} alt="" />}>
+                        <HoverInfo source={{ kind: 'spell', id: a.ability }} name={a.name} subtitle={src && `From ${src}`} icon={a.icon && <img src={iconUrl(a.icon)} alt="" />}
+                          card={<div className="muted small">{PROOF_LABEL[r.raidProof[b.key]!]}</div>}>
                           <img className="aura-icon" src={iconUrl(a.icon)} alt={a.name} />
                         </HoverInfo>
+                      ) : r.raidExpected.has(b.key) && r.raidUnseen.has(b.key) ? (
+                        <span className="buff-unseen" title={`The log does not show ${b.label}`}>?</span>
                       ) : r.raidExpected.has(b.key) ? (
                         <span className="bad" title={`No ${b.label}`}>
                           ✗
@@ -157,6 +174,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
             </Grouped>
           </tbody>
         </table>
+        </>}
       </section>
 
       <section className="card table-card">

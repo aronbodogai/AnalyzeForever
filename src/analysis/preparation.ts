@@ -1,5 +1,6 @@
 import type { FightData, Report } from '../types';
 import type { GearItem, PlayerPrep, PlayerStats, PullAura } from '../wcl/api';
+import { raidBuffsAtPull, type BuffProof, type EarlierBuff } from './raidBuffs';
 import { ITEM_BY_NAME, ITEM_BY_SPELL, ITEM_ICON, itemName } from './itemIds';
 
 // Everything here is inferred from names and spell IDs, because Warcraft Logs'
@@ -411,8 +412,12 @@ export interface PrepRow extends PlayerPrep {
   group: Group;
   profile: Profile;
   cells: Record<Column, ColumnCell>;
-  /** Raid buff key -> the aura that gave it, or null when the player lacked it. */
+  /** Raid buff key -> the aura that gave it, or null when the player lacked it or the log does not show it. */
   raid: Record<string, PullAura | null>;
+  /** Raid buff key -> how the log shows the player had it. */
+  raidProof: Record<string, BuffProof>;
+  /** Raid buff keys the log says nothing about for this player. */
+  raidUnseen: Set<string>;
   /** Raid buff keys this player should have had. */
   raidExpected: Set<string>;
   bySlot: Map<number, GearItem>;
@@ -432,7 +437,7 @@ const spellIcon = (spell: number, logged?: string) => ITEM_ICON[ITEM_BY_SPELL[sp
 
 const DEATH_WINDOW = 20000;
 
-export function buildPreparation(report: Report, data: FightData | null, players: PlayerPrep[]): Preparation {
+export function buildPreparation(report: Report, data: FightData | null, players: PlayerPrep[], earlier: EarlierBuff[] = []): Preparation {
   const fightLength = data ? data.fight.endTime - data.fight.startTime : 0;
   const uses = new Map<number, Use[]>();
   const deaths = new Map<number, number[]>();
@@ -472,6 +477,7 @@ export function buildPreparation(report: Report, data: FightData | null, players
     return { kind: 'fell', t, beforeEnd: Math.max(0, fightLength - t), back };
   };
 
+  const buffStates = raidBuffsAtPull(RAID_BUFFS, players, data?.events ?? [], earlier, report.abilities);
   const present = new Set(players.map((p) => p.className));
 
   const rows: PrepRow[] = players.map((p) => {
@@ -548,7 +554,14 @@ export function buildPreparation(report: Report, data: FightData | null, players
     for (const o of cells.flask.owned) if (flaskNeed?.items && !flaskNeed.items.includes(o.item.key)) o.offRole = true;
 
     const raid: PrepRow['raid'] = {};
-    for (const b of RAID_BUFFS) raid[b.key] = p.auras.find((a) => b.re.test(a.name)) ?? null;
+    const raidProof: PrepRow['raidProof'] = {};
+    const raidUnseen = new Set<string>();
+    for (const b of RAID_BUFFS) {
+      const state = buffStates.get(p.id)?.get(b.key);
+      raid[b.key] = state?.had ? state.aura : null;
+      if (state?.had) raidProof[b.key] = state.proof;
+      if (!state) raidUnseen.add(b.key);
+    }
     const bySlot = new Map(p.gear.filter((g) => g.id).map((g) => [g.slot, g]));
     const missingEnchants = SLOTS.filter((s) => s.core && bySlot.has(s.slot) && !bySlot.get(s.slot)!.permanentEnchant).map((s) => s.label);
     return {
@@ -557,6 +570,8 @@ export function buildPreparation(report: Report, data: FightData | null, players
       profile,
       cells,
       raid,
+      raidProof,
+      raidUnseen,
       raidExpected: new Set(),
       bySlot,
       missingEnchants,
@@ -575,11 +590,19 @@ export function buildPreparation(report: Report, data: FightData | null, players
     }
     const lacking = rows.filter((r) => r.raidExpected.has(b.key) && !r.raid[b.key]);
     if (!had.length && !classHere) continue; // grouped per class below
+    const missing = lacking.filter((r) => !r.raidUnseen.has(b.key));
+    const unseen = lacking.filter((r) => r.raidUnseen.has(b.key));
+    const of = rows.filter((r) => r.raidExpected.has(b.key)).length;
+    const names = (list: PrepRow[]) => list.map((r) => r.name).join(', ');
     if (!had.length) {
-      if (!b.talent) warnings.push({ level: 'bad', text: `${b.from} in the raid, but nobody had ${b.label}.` });
-    } else if (lacking.length) {
-      warnings.push({ level: 'warn', text: `${b.label} missing on ${lacking.length} of ${rows.filter((r) => r.raidExpected.has(b.key)).length}: ${lacking.map((r) => r.name).join(', ')}.` });
+      if (b.talent) continue;
+      warnings.push(missing.length
+        ? { level: 'bad', text: `${b.from} in the raid, but nobody had ${b.label}.` }
+        : { level: 'warn', text: `${b.from} in the raid, but the log does not show ${b.label} on anyone.` });
+      continue;
     }
+    if (missing.length) warnings.push({ level: 'warn', text: `${b.label} missing on ${missing.length} of ${of}: ${names(missing)}.` });
+    if (unseen.length) warnings.push({ level: 'warn', text: `${b.label} not seen in the log on ${unseen.length} of ${of}: ${names(unseen)}.` });
   }
   const absent = new Map<string, string[]>();
   for (const b of RAID_BUFFS) {

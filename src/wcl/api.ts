@@ -1,4 +1,5 @@
 // Warcraft Logs v2 GraphQL client: with the visitor's own sign-in, or else through the site's server.
+import type { EarlierBuff } from '../analysis/raidBuffs';
 import type { Ability, Actor, Fight, FightData, FightEvent, PositionSample, Report } from '../types';
 import { getToken, signedInHosts, type Host } from './auth';
 import { QUERIES, type QueryName } from './queries';
@@ -144,6 +145,8 @@ interface RawEvent {
   /** Which copy of an NPC this is, when several share one actor id (adds). */
   sourceInstance?: number;
   targetInstance?: number;
+  /** Set on a death that was only Feign Death. */
+  feign?: boolean;
 }
 
 /**
@@ -160,7 +163,7 @@ const KEEP = new Set(['damage', 'heal', 'cast', 'begincast', 'applybuff', 'remov
 
 async function fetchAllEvents(
   code: string,
-  fight: Fight,
+  fight: Pick<Fight, 'id' | 'startTime' | 'endTime'>,
   onProgress?: (pct: number) => void,
 ): Promise<RawEvent[]> {
   const out: RawEvent[] = [];
@@ -248,6 +251,7 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
       position: r.resourceActor === 2 && r.x !== undefined && r.y !== undefined ? { x: r.x, y: r.y } : undefined,
       amount: r.amount,
       absorbed: r.absorbed,
+      feign: r.feign || undefined,
       hp:
         r.resourceActor === 2 && r.maxHitPoints ? (100 * (r.hitPoints ?? 0)) / r.maxHitPoints : undefined,
     });
@@ -263,6 +267,36 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
   }
   const enemyNPCs = [...fight.enemyNPCs, ...[...copies].sort((a, b) => a - b)];
   return { fight: { ...fight, enemyNPCs }, events, tracks };
+}
+
+/** How many fights before a pull are searched for raid buffs, and how far back; the longest buff lasts an hour. */
+const EARLIER_FIGHTS = 3;
+const EARLIER_SPAN = 3_600_000;
+const earlierCache = new Map<string, Promise<EarlierBuff[]>>();
+
+/**
+ * Buffs given or lost in the fights just before a pull. Trash fights count too: the
+ * report's fight list leaves them out, but they have the ids between the bosses.
+ */
+export function loadEarlierBuffs(code: string, fight: Fight): Promise<EarlierBuff[]> {
+  const key = `${code}:${fight.id}`;
+  if (!earlierCache.has(key)) {
+    const ids = Array.from({ length: EARLIER_FIGHTS }, (_, i) => fight.id - 1 - i).filter((id) => id > 0);
+    const p = Promise.all(ids.map((id) => fetchAllEvents(code, {
+      id, startTime: Math.max(0, fight.startTime - EARLIER_SPAN), endTime: fight.startTime,
+    }))).then((lists) => lists.flat()
+      .filter((e) => (e.type === 'applybuff' || e.type === 'refreshbuff' || e.type === 'removebuff') && e.timestamp < fight.startTime)
+      .map((e): EarlierBuff => ({
+        t: e.timestamp - fight.startTime,
+        type: e.type === 'removebuff' ? 'removebuff' : 'applybuff',
+        sourceID: e.sourceID ?? -1,
+        targetID: e.targetID ?? -1,
+        abilityID: e.abilityGameID ?? 0,
+      })));
+    p.catch(() => earlierCache.delete(key));
+    earlierCache.set(key, p);
+  }
+  return earlierCache.get(key)!;
 }
 
 /** Icon URL for an ability icon file name from masterData. */
