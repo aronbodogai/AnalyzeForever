@@ -38,7 +38,7 @@ Fill the Analyze and Play buttons in amber. For selection, use a small amber edg
 
 ### Home
 
-Center a form up to 640 px wide with the wordmark, a short description of the analysis, and a field labeled “Warcraft Logs report link.” Give the field and Analyze button a shared row on desktop. Put sign-in and the API setup disclosure below the report field. Show invalid link errors directly below the field and retain the pasted value.
+Center a form up to 640 px wide with the wordmark, a short description of the analysis, and a field labeled “Warcraft Logs report link.” Give the field and Analyze button a shared row on desktop. Below the field, “Look at our fights” links to two example pulls. Put sign-in and the API setup disclosure under those. Show invalid link errors directly below the field and retain the pasted value.
 
 ### Fight selection
 

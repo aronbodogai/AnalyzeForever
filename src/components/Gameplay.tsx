@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Loading } from './Loading';
 import { CLASS_COLORS, fmtTime } from '../analysis/overview';
 import { buildGameplay, LONG_GAP, type GameplayRow } from '../analysis/gameplay';
+import { versionOf } from '../analysis/gameVersion';
 import { referenceFor } from '../analysis/rotationReference';
 import type { FightData, Report } from '../types';
 import { loadOutput, loadPreparation, type Parse, type PlayerOutput, type PlayerPrep } from '../wcl/api';
@@ -81,8 +82,8 @@ export function Gameplay({ report, data }: { report: Report; data: FightData }) 
             open={open}
             onToggle={(id) => setOpen(open === id ? null : id)}
             detail={(r) => {
-              const reference = referenceFor(r.className, r.spec);
-              return reference && <RotationCompare report={report} data={data} row={r} end={length} reference={reference} />;
+              const reference = referenceFor(r.className, r.spec, versionOf(report, data.fight));
+              return reference && <RotationCompare report={report} data={data} row={r} end={length} reference={reference.guide} version={reference.version} />;
             }}
           >
             {(r) => {

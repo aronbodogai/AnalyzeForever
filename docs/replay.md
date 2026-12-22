@@ -1,7 +1,7 @@
 # Positioning replay
 
 Verify replay changes with a real Warcraft Logs report. Start with Chillhowl before moving to other bosses.
-With **Follow raid and mechanics** on (the default, bottom left of the map) the camera glides after the raid and boss, and
+With **Lock camera** on (the default, bottom left of the map) the camera glides after the raid and boss, and
 opens up when a cast, its hits or new ground cover more room (`src/replay/follow.ts`). It frames what the camera sees from
 its current angle. Rotating, moving or zooming by hand turns it off, and then nothing moves the camera but the buttons:
 Fit raid frames the current positions and Whole room shows the room plus everywhere the raid went. With the system's

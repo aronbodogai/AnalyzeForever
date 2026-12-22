@@ -88,6 +88,7 @@ interface RawReport {
   startTime: number;
   owner?: { name: string };
   zone?: { name: string };
+  region?: { slug: string } | null;
   fights: (Omit<Fight, 'enemyNPCs' | 'mapIDs'> & { enemyNPCs: { id: number }[]; maps: { id: number }[] })[];
   masterData: { actors: Actor[]; abilities: Ability[] };
 }
@@ -109,6 +110,7 @@ export function loadReport(code: string): Promise<Report> {
         startTime: r.startTime,
         owner: r.owner?.name,
         zone: r.zone?.name,
+        region: r.region?.slug,
         actors,
         abilities,
         fights: r.fights.map((f) => ({

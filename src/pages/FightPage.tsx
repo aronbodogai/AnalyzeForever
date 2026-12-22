@@ -4,10 +4,13 @@ import { fmtTime } from '../analysis/overview';
 import { getFight, getReport, type Async } from '../data';
 import type { FightData, Report } from '../types';
 import { NotSignedIn } from '../wcl/api';
+import { BackToFights } from '../components/BackToFights';
 import { LoadError } from '../components/LoadError';
 import { Overview } from '../components/Overview';
 import { Preparation } from '../components/Preparation';
 import { Gameplay } from '../components/Gameplay';
+import { GameVersionContext } from '../components/GameVersion';
+import { versionOf } from '../analysis/gameVersion';
 
 export const FIGHT_TABS = ['overview', 'prep', 'gameplay', 'replay'] as const;
 export type FightTab = (typeof FIGHT_TABS)[number];
@@ -43,21 +46,25 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
     return state.value.report.fights.filter((f) => f.encounterID === enc);
   }, [state]);
 
-  if (state.status === 'loading') return <Loading>{state.msg ?? 'Loading fight…'}</Loading>;
-  if (state.status === 'error') return <LoadError message={state.error} signInTo={needLogin} />;
+  if (state.status === 'loading') return <><BackToFights code={code} /><Loading>{state.msg ?? 'Loading fight…'}</Loading></>;
+  if (state.status === 'error') return <><BackToFights code={code} /><LoadError message={state.error} signInTo={needLogin} /></>;
   const { report, data } = state.value;
   const f = data.fight;
   const idx = siblings.findIndex((s) => s.id === f.id);
+  const version = versionOf(report, f);
 
   return (
+    <GameVersionContext.Provider value={version}>
     <div className="fight-page">
       <div className="fight-head">
-        <div>
+        <BackToFights code={code} />
+        <div className="fight-title">
           <h2>
             {f.name} <span className={`badge ${f.kill ? 'kill' : 'wipe'}`}>{f.kill ? 'Kill' : `Wipe ${f.bossPercentage?.toFixed(1) ?? ''}%`}</span>
           </h2>
           <div className="muted">
-            Pull {idx + 1} of {siblings.length} · {fmtTime(f.endTime - f.startTime)} · {f.friendlyPlayers.length} players
+            Pull {idx + 1} of {siblings.length} · {fmtTime(f.endTime - f.startTime)} · {f.friendlyPlayers.length} players ·{' '}
+            <span title="Worked out from the date of the pull. Rotations, stats, consumables and boss rules are taken from the guides for this patch.">Patch {version}</span>
           </div>
         </div>
         <div className="pull-switch">
@@ -88,5 +95,6 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
         </Suspense>
       )}
     </div>
+    </GameVersionContext.Provider>
   );
 }

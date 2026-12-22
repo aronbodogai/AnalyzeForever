@@ -6,6 +6,7 @@ import { getReport, type Async } from '../data';
 import type { Fight, Report } from '../types';
 import { NotSignedIn } from '../wcl/api';
 import { LoadError } from '../components/LoadError';
+import { bossPortrait } from '../replay/rooms';
 
 const DIFFICULTY: Record<number, string> = { 1: 'LFR', 3: 'Normal', 4: 'Heroic', 5: 'Mythic' };
 
@@ -58,10 +59,14 @@ export function ReportPage({ code }: { code: string }) {
         {bosses.map((b) => {
           const kills = b.pulls.filter((p) => p.kill).length;
           const isOpen = open === b.encounterID;
+          const portrait = bossPortrait(b);
           return (
             <div key={b.encounterID} className={`boss ${isOpen ? 'open' : ''}`}>
               <button className="boss-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : b.encounterID)}>
                 <span className="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                <span className="boss-face" aria-hidden="true">
+                  {portrait ? <img src={portrait} alt="" width={40} height={40} /> : b.name.charAt(0)}
+                </span>
                 <span className="boss-name">{b.name}</span>
                 <span className="muted">
                   {b.pulls.length} pull{b.pulls.length === 1 ? '' : 's'} · {kills ? `${kills} kill` : 'no kill'}

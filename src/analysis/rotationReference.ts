@@ -2,6 +2,8 @@
 // use with credit. They describe one build standing still on one boss for 3 minutes with
 // full raid buffs, so they are a guide and not a grade.
 
+import { guideFor, type Guides } from './gameVersion';
+
 export interface ReferenceAbility {
   name: string;
   /** A spell ID for the icon and hover card when the player never cast it; 0 when unknown. */
@@ -59,7 +61,8 @@ const sapper = (...at: string[]): ReferenceCooldown => ({ name: 'Goblin Sapper C
 const TANK = 'The simulated tank holds the boss all fight, so expect less rage and fewer casts while someone else is tanking.';
 const HEALER = 'The simulated healer casts on one target by the clock and nobody takes damage. In a raid you heal what is needed, so these numbers carry no verdict.';
 
-const REFERENCES: Record<string, RotationReference> = {
+/** SixtySim's rotations for patch 1.60.1, by class and spec. */
+const V1_60_1: Record<string, RotationReference> = {
   'Mage Arcane': {
     ...page('mage/arcane'),
     talents: '32/16/3',
@@ -249,4 +252,6 @@ const REFERENCES: Record<string, RotationReference> = {
   },
 };
 
-export const referenceFor = (className: string, spec?: string): RotationReference | undefined => REFERENCES[`${className} ${spec}`];
+const REFERENCES: Guides<RotationReference> = { '1.60.1': V1_60_1 };
+
+export const referenceFor = (className: string, spec: string | undefined, version: string) => guideFor(REFERENCES, `${className} ${spec}`, version);
