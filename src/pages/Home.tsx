@@ -7,6 +7,7 @@ import { getClientId, getToken, login, redirectUri, setClientId } from '../wcl/a
 const EXAMPLES = [
   { code: 'mW4YDFdZvRC9jKhP', fight: 21, boss: 'Elder Tangleclaw', about: 'Barrow Deeps · 10 players' },
   { code: 'QzjFtckKv2x3nCPf', fight: 5, boss: 'Onyxia', about: "Onyxia's Lair · 40 players" },
+  { code: 'WPFcAJyz1GRa24n6', fight: 27, boss: 'Sylvestris and Stormwraith', about: 'Hyjal Summit · 20 players' },
 ];
 
 export function Home({ signedIn }: { signedIn: boolean }) {
