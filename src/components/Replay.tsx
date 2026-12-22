@@ -13,6 +13,7 @@ import { iconUrl, loadPreparation } from '../wcl/api';
 import { WaveDamage, waveName, waveSpan } from './AddPanel';
 import { ReplayStage } from './ReplayStage';
 import { InfoCard } from './InfoCard';
+import { ReportProblem, type ReportContext } from './ReportProblem';
 import { useHoverCard } from './useHoverCard';
 import '../replay/theme.css';
 
@@ -348,8 +349,27 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   const pullNumberB = siblings.findIndex(fight=>fight.id===compareID)+1;
   const elapsed = selected == null ? '' : (t-selected.start < 0 ? '−' : '+') + (Math.abs(t-selected.start)/1000).toFixed(1) + ' s';
 
+  const cast = (step: Mechanic) => ({
+    name: step.name, abilityID: step.abilityID, start: step.start, success: step.success, end: step.end,
+    caster: report.actors[step.sourceID]?.name, target: step.targetID == null ? undefined : report.actors[step.targetID]?.name, targetEstimated: step.targetEstimated,
+    hits: hitsByPlayer(step).map(([id,amount]) => ({ player:report.actors[id]?.name, amount })),
+  });
+  const where = (section: string, snapshot: () => object): ReportContext => ({
+    reportCode: report.code, fightID: data.fight.id, fightName: data.fight.name, tab: 'Positioning replay', section: `${section} at ${fmtTime(t)}`,
+    snapshot: () => ({ time: Math.round(t), comparedWith: secondary ? { fightID: secondary.data.fight.id, time: timeB == null ? null : Math.round(timeB) } : undefined, ...snapshot() }),
+  });
+  // Paused, so the page keeps showing the moment being reported.
+  const reportProps = { players: data.fight.friendlyPlayers.map(id => report.actors[id]?.name).filter((name): name is string => Boolean(name)), onOpen: () => setPlaying(false) };
+  const replayState = () => ({
+    current: active && cast(active), names, trails, follow, addFocus: showAdds,
+    casts: primary.casts.map(step => ({ start:step.start, name:step.name, hits:hitsByPlayer(step).length })),
+    adds: adds?.waves.map(wave => ({ name:waveName(wave), start:wave.start, end:wave.end, total:wave.total })),
+    deaths: primary.deaths.map(death => ({ t:death.t, player:report.actors[death.targetID]?.name })),
+  });
+
   return (
     <div className="position-review">
+      <h3 className="prep-title replay-title">Positioning replay<ReportProblem context={where('Replay',replayState)} {...reportProps} /></h3>
       <div className="replay-toolbar">
         <div className="replay-toolbar-group">
           {firstB && <button className="ghost compare-button" type="button" aria-pressed={Boolean(compareID)} onClick={() => selectComparison(compareID ? null : firstB.id)}>Compare pulls</button>}
@@ -475,7 +495,10 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
       </div>
       {showDetail && (
         <section className="replay-details card" aria-label="Mechanic details">
-          <h3><MechanicIcon key={showDetail.abilityID} id={showDetail.abilityID} report={report} fight={data.fight} /> {showDetail.name}</h3>
+          <div className="prep-title">
+            <h3><MechanicIcon key={showDetail.abilityID} id={showDetail.abilityID} report={report} fight={data.fight} /> {showDetail.name}</h3>
+            <ReportProblem context={where(showDetail.name,() => ({ mechanic:cast(showDetail), compared:secondary && comparedDetail ? cast(comparedDetail) : undefined }))} {...reportProps} />
+          </div>
           <div className={'replay-comparison-facts' + (secondary && comparedDetail ? ' comparing' : '')}>
             <div><div className="facts-pull muted">Pull {primaryPull}</div><MechanicFacts replay={primary} step={showDetail} report={report} onSeek={seek} /></div>
             {secondary && comparedDetail && <div><div className="facts-pull muted">Pull {pullNumberB} · {comparedDetail.name}</div>
@@ -483,8 +506,9 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
           </div>
         </section>
       )}
-      <details className="card replay-details" onToggle={event=>setDamageOpen(event.currentTarget.open)}>
+      <details className="card replay-details replay-damage" onToggle={event=>setDamageOpen(event.currentTarget.open)}>
         <summary>Raid damage up to playhead</summary>
+        {damageOpen && <ReportProblem context={where('Raid damage up to playhead',() => ({ sources:damageSources(report,primary.data,t) }))} {...reportProps} />}
         {damageOpen && <div className={"replay-comparison-facts" + (secondary ? " comparing" : "")}>
           <DamageSummary report={report} replay={primary} time={t} pull={primaryPull} />
           {secondary && <DamageSummary report={report} replay={secondary} time={timeB} pull={pullNumberB} />}

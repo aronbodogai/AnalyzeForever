@@ -213,6 +213,14 @@ input[type=checkbox] { accent-color: var(--gold); }
 .prep-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .report-btn { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 3px 9px; font-size: 12px; font-weight: 400; }
 .report-btn:hover { color: var(--text); background: var(--hover); }
+/* The report button sits in the top right corner of every panel. */
+.report-btn { flex: none; }
+.overview-title { padding-bottom: 10px; }
+.sources .prep-title { align-items: flex-start; }
+.card.sources .prep-title, .rotation .prep-title, .position-review .prep-title { padding: 0; }
+.position-review .replay-title { margin: 0 0 10px; }
+.replay-damage { position: relative; }
+.replay-damage > .report-btn { position: absolute; top: 11px; right: 16px; }
 .report-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: grid; place-items: center; z-index: 100; padding: 16px; }
 .report-dialog { width: min(440px, 100%); padding: 16px 18px; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
 .report-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }

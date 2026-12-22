@@ -5,6 +5,7 @@ import { referenceFor } from '../analysis/rotationReference';
 import type { FightData, Report } from '../types';
 import { loadPreparation, type PlayerPrep } from '../wcl/api';
 import { Grouped, Hover } from './Preparation';
+import { ReportProblem } from './ReportProblem';
 import { RotationCompare } from './RotationCompare';
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
@@ -35,7 +36,13 @@ export function Gameplay({ report, data }: { report: Report; data: FightData }) 
 
   return (
     <section className="card table-card">
-      <h3 className="prep-title">Time not casting</h3>
+      <h3 className="prep-title">Time not casting<ReportProblem players={rows.map((r) => r.name)} context={{
+        reportCode: report.code, fightID: data.fight.id, fightName: data.fight.name, tab: 'Gameplay', section: 'Time not casting',
+        snapshot: () => rows.map((r) => ({
+          name: r.name, spec: r.spec,
+          idlePct: r.idlePct, idle: r.idle, alive: r.alive, casts: r.casts, longGaps: r.gaps.filter((g) => g.to - g.from >= LONG_GAP),
+        })),
+      }} /></h3>
       <p className="muted small prep-note">
         Share of the pull a player spent alive but not casting, channelling or on the global cooldown. Auto attacks do not count as casting. Time spent stunned or running does count as not casting. Hover a row's timeline for the longest gaps. Click a name marked ▸ to compare their casts with a simulated rotation for their spec.
         {cut && ` Counted up to ${fmtTime(length)}, when the whole raid had stopped casting and the fight was over.`}

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Turnstile } from './Turnstile';
 
 /** Where a problem report was raised, so the state can be rebuilt later. */
@@ -11,7 +12,7 @@ export interface ReportContext {
   tab: string;
   /** Table or panel the button sits on, e.g. "Consumables". */
   section: string;
-  /** Optional data shown in that table, attached as-is. */
+  /** Optional data shown in that table, attached as-is. A function is called once, when the form opens. */
   snapshot?: unknown;
 }
 
@@ -60,19 +61,23 @@ async function submitReport(report: ProblemReport, token: string | null) {
 }
 
 /** A small "Report a problem" button that opens a popup form with the context attached. */
-export function ReportProblem({ context, players }: { context: ReportContext; players?: string[] }) {
+export function ReportProblem({ context, players, onOpen }: { context: ReportContext; players?: string[]; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   return (
     <>
-      <button type="button" className="report-btn" onClick={() => setOpen(true)} title={`Report a problem with ${context.section}`}>
+      <button type="button" className="report-btn" onClick={() => { onOpen?.(); setOpen(true); }} title={`Report a problem with ${context.section}`}>
         ⚑ Report a problem
       </button>
-      {open && <ReportDialog context={context} players={players} onClose={() => setOpen(false)} />}
+      {/* On the body, so the form looks the same whatever panel the button sits in. */}
+      {open && createPortal(<ReportDialog context={context} players={players} onClose={close} />, document.body)}
     </>
   );
 }
 
-function ReportDialog({ context, players, onClose }: { context: ReportContext; players?: string[]; onClose: () => void }) {
+function ReportDialog({ context: live, players, onClose }: { context: ReportContext; players?: string[]; onClose: () => void }) {
+  // Kept as it was when the form opened: the page behind it may move on.
+  const [context] = useState<ReportContext>(() => ({ ...live, snapshot: typeof live.snapshot === 'function' ? live.snapshot() : live.snapshot }));
   const [kind, setKind] = useState(KINDS[0]);
   const [player, setPlayer] = useState('');
   const [description, setDescription] = useState('');

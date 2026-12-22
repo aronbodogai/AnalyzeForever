@@ -16,6 +16,7 @@ import { iconUrl } from '../wcl/api';
 import { abilityArt } from '../replay/rooms';
 import { ITEM_BY_SPELL } from '../analysis/itemIds';
 import { HoverInfo, InfoCard } from './InfoCard';
+import { ReportProblem, type ReportContext } from './ReportProblem';
 import { useHoverCard } from './useHoverCard';
 
 type SortKey = 'name' | 'combat' | 'healing' | 'avoidable' | 'hits' | 'taken' | 'death';
@@ -102,6 +103,12 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
     setAvoidable(enc, next);
   }
 
+  const names = rows.map((r) => r.name);
+  const where = (section: string, snapshot: () => unknown): ReportContext => ({
+    reportCode: report.code, fightID: data.fight.id, fightName: data.fight.name, tab: 'Overview', section, snapshot,
+  });
+  const abilities = () => sources.map((s) => ({ ...s, avoidable: avoidable.has(s.abilityID) }));
+
   const th = (key: SortKey, label: string, title?: string) => (
     <th
       title={title}
@@ -115,6 +122,7 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
   return (
     <div className="overview">
       <div className="card table-card">
+        <h3 className="prep-title overview-title">Players<ReportProblem context={where('Players', () => ({ players: sorted, avoidable: abilities().filter((s) => s.avoidable).map((s) => s.name) }))} players={names} /></h3>
         <table className="players">
           <thead>
             <tr>
@@ -179,7 +187,7 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
         </table>
       </div>
       <aside className="card sources">
-        <h3>Damage taken by ability</h3>
+        <h3 className="prep-title">Damage taken by ability<ReportProblem context={where('Damage taken by ability', abilities)} players={names} /></h3>
         <p className="muted small">Tick what counts as avoidable for this boss. Saved in your browser.</p>
         <ul>
           {sources.map((s) => {
