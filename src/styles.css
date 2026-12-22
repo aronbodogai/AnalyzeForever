@@ -82,6 +82,9 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .boss { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
 .boss.open { border-color: var(--gold); }
 .boss-head { width: 100%; display: flex; align-items: center; gap: 14px; background: none; border: 0; color: var(--text); padding: 14px 16px; text-align: left; }
+.boss-face { flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #5a6172, #2a2e38); box-shadow: 0 0 0 1px var(--line); color: var(--muted); font-weight: 600; }
+.boss-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.boss-head:hover .boss-face, .boss.open .boss-face { box-shadow: 0 0 0 1px var(--gold); }
 .boss-name { font-size: 18px; font-weight: 600; }
 .chev { color: var(--gold); width: 12px; }
 .pips { margin-left: auto; display: flex; gap: 4px; }
