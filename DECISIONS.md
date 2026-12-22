@@ -2,6 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-22, owner:** a fix for a reported bug starts only after the owner's ✅ in Discord. The general requirement (REP) leaves this to each project, because the pull request is reviewed either way.
 - **2026-12-22, owner:** phones are out of scope. Targets are for PCs, and the touch target requirement (UX-6) is dropped. The existing small-screen layout stays, but it is no longer tested.
 - **2026-12-22, owner:** the app does not call damage "avoidable" for now. Overview shows damage from ticked abilities and total damage taken. A list of who should be hit by which ability comes later.
 - **2026-12-22, owner:** no requirement to match Warcraft Logs' own totals, and no limit on loaded pulls (DATA-1 and CAP-4 dropped).
