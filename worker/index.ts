@@ -70,14 +70,14 @@ async function isHuman(token: unknown, ip: string, env: Env) {
 function discordMessage(report: Record<string, unknown>, id: string, description: string, origin: string) {
   const context = record(report.context);
   const url = field(context.url, 500);
-  const fields = [
+  const fields = ([
     ['Kind', field(report.kind, 100)],
     ['Player', field(report.player, 100)],
     ['Where', [field(context.tab, 100), field(context.section, 100)].filter(Boolean).join(' › ')],
     ['Pull', [field(context.fightName, 100), typeof context.fightID === 'number' ? `#${context.fightID}` : ''].filter(Boolean).join(' ')],
     ['Log', field(context.reportCode, 40)],
     ['App', [field(context.appVersion, 20), field(context.viewport, 20)].filter(Boolean).join(' · ')],
-  ].filter(([, value]) => value).map(([name, value]) => ({ name, value: plain(value), inline: true }));
+  ] as [string, string][]).filter(([, value]) => value).map(([name, value]) => ({ name, value: plain(value), inline: true }));
 
   const form = new FormData();
   form.set('payload_json', JSON.stringify({

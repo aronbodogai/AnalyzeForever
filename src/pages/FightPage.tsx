@@ -62,22 +62,22 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
         <div className="pull-switch">
           {siblings.map((s, i) => (
             <a key={s.id} className={`pip-link ${s.kill ? 'kill' : 'wipe'} ${s.id === f.id ? 'active' : ''}`} href={`#/report/${code}/fight/${s.id}${tab === 'overview' ? '' : `/${tab}`}`} title={`Pull ${i + 1}`} aria-label={`Pull ${i + 1}, ${s.kill ? 'kill' : 'wipe'}`} aria-current={s.id === f.id ? 'page' : undefined}>
-              {i + 1}
+              {i + 1}{s.kill && '✓'}
             </a>
           ))}
         </div>
       </div>
       <div className="tabs">
-        <a className={tab === 'overview' ? 'active' : ''} href={`#/report/${code}/fight/${f.id}`}>
+        <a className={tab === 'overview' ? 'active' : ''} aria-current={tab === 'overview' ? 'page' : undefined} href={`#/report/${code}/fight/${f.id}`}>
           Overview
         </a>
-        <a className={tab === 'prep' ? 'active' : ''} href={`#/report/${code}/fight/${f.id}/prep`}>
+        <a className={tab === 'prep' ? 'active' : ''} aria-current={tab === 'prep' ? 'page' : undefined} href={`#/report/${code}/fight/${f.id}/prep`}>
           Preparation
         </a>
-        <a className={tab === 'gameplay' ? 'active' : ''} href={`#/report/${code}/fight/${f.id}/gameplay`}>
+        <a className={tab === 'gameplay' ? 'active' : ''} aria-current={tab === 'gameplay' ? 'page' : undefined} href={`#/report/${code}/fight/${f.id}/gameplay`}>
           Gameplay
         </a>
-        <a className={tab === 'replay' ? 'active' : ''} href={`#/report/${code}/fight/${f.id}/replay`}>
+        <a className={tab === 'replay' ? 'active' : ''} aria-current={tab === 'replay' ? 'page' : undefined} href={`#/report/${code}/fight/${f.id}/replay`}>
           Positioning replay
         </a>
       </div>

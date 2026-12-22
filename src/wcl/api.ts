@@ -5,7 +5,7 @@ import { getToken, type Host } from './auth';
 /** Flavor host from a pasted link: www, classic, forever, sod, fresh, ... */
 export function parseReportHost(input: string): Host {
   const m = input.match(/https?:\/\/([a-z]+)\.warcraftlogs\.com/i);
-  return m ? m[1].toLowerCase() : 'www';
+  return m ? m[1]!.toLowerCase() : 'www';
 }
 
 // Which host a report code lives on (remembered from the pasted link).
@@ -20,7 +20,7 @@ export function reportHost(code: string): Host {
 export function parseReportCode(input: string): string | null {
   const s = input.trim();
   const m = s.match(/reports\/([a-zA-Z0-9]{16})/);
-  if (m) return m[1];
+  if (m) return m[1]!;
   if (/^[a-zA-Z0-9]{16}$/.test(s)) return s;
   return null;
 }
@@ -28,7 +28,7 @@ export function parseReportCode(input: string): string | null {
 /** Optional ?fight= value from a pasted link ("last" or a number). */
 export function parseFightParam(input: string): string | null {
   const m = input.match(/[?&#]fight=([a-z0-9]+)/i);
-  return m ? m[1] : null;
+  return m ? m[1]! : null;
 }
 
 export class NotSignedIn extends Error {

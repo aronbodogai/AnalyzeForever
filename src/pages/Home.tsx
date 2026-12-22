@@ -38,7 +38,7 @@ export function Home({ signedIn }: { signedIn: boolean }) {
         <span className="logo big">◭</span> AnalyzeForever
       </h1>
       <p className="lead">
-        Paste a <b>Warcraft Logs</b> report link. Everything is analyzed in your browser: who took avoidable damage, who
+        Paste a <b>Warcraft Logs</b> report link. Everything is analyzed in your browser: who took damage and from what, who
         used potions, and an animated replay of positions and boss mechanics.
       </p>
       <div className="analyze-row">
@@ -53,7 +53,7 @@ export function Home({ signedIn }: { signedIn: boolean }) {
           Analyze ›
         </button>
       </div>
-      {err && <div className="error">{err}</div>}
+      {err && <div className="error" role="alert">{err}</div>}
       <div className="home-actions">
         {!signedIn && (
           <button className="secondary" disabled={!clientId} onClick={() => login().catch((e) => setErr(e.message))}>

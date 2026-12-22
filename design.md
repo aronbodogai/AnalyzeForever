@@ -24,7 +24,7 @@ Keep the existing triangular mark and wordmark. Set the mark in amber and the na
 | `--on-gold` | `#17110A` | Text and icons on filled amber controls |
 | `--selected` | `#2A2117` | Selected pull and current mechanic backgrounds |
 | `--kill` / `--kill-bg` | `#76C99A` / `#14241B` | Kill label and tint, with green also used for successful consumable use |
-| `--wipe` / `--wipe-bg` | `#F08B88` / `#2B191C` | Wipe label and tint, with coral also used for deaths, avoidable damage, and errors |
+| `--wipe` / `--wipe-bg` | `#F08B88` / `#2B191C` | Wipe label and tint, with coral also used for deaths, damage from ticked abilities, and errors |
 
 Fill the Analyze and Play buttons in amber. For selection, use a small amber edge or underline with off-white text. Show keyboard focus with a 2 px amber outline and a 2 px gap so it reads separately from selection. Give links a visible underline on hover and focus, and keep inline links in running text underlined. Set `color-scheme: dark` so native controls fit the palette.
 
@@ -48,9 +48,9 @@ Align pull number, outcome, difficulty, duration, and boss health remaining acro
 
 ### Overview
 
-Give the player table the wider column and the damage-source checklist a 300–320 px side panel. Default the table to descending avoidable damage, with a sort arrow on the active heading. Keep player names off-white and put the existing Warcraft class color in a swatch beside each name. Use text for potion and healthstone counts. Show a death time and its killing blow when available.
+Give the player table the wider column and the damage-source checklist a 300–320 px side panel. Default the table to descending damage from ticked abilities, with a sort arrow on the active heading. Keep player names off-white and put the existing Warcraft class color in a swatch beside each name. Use text for potion and healthstone counts. Show a death time and its killing blow when available.
 
-Pair avoidable damage bars with exact displayed amounts and keep the bars subordinate to the numbers. Keep the damage-source checkbox, ability name, players hit, and share of raid damage together. Checking an ability should update the table in place while preserving the sort and scroll position. Make the saved-per-boss behavior clear in the panel’s existing helper text.
+Pair the ticked-damage bars with exact displayed amounts and keep the bars subordinate to the numbers. Keep the damage-source checkbox, ability name, players hit, and share of raid damage together. Checking an ability should update the table in place while preserving the sort and scroll position. Make the saved-per-boss behavior clear in the panel’s existing helper text.
 
 ### Positioning replay
 
@@ -78,4 +78,4 @@ Use the existing keyboard shortcuts for play/pause and five-second skips. Give t
 
 Put the shell, control, and state tokens in [`src/styles.css`](src/styles.css). Apply the replay palette to canvas drawing and timeline elements in [`src/components/Replay.tsx`](src/components/Replay.tsx). Continue using the class palette in [`src/analysis/overview.ts`](src/analysis/overview.ts) for class swatches and map cores, with neutral labels and visible marker outlines where needed.
 
-Review a real Warcraft Logs report on desktop and at 390 px. Verify Chillhowl before expanding to other encounters. Check a kill and a wipe, sort a numeric column, change an avoidable ability, and scrub through a cast and a death. Verify 4.5:1 contrast for normal text and 3:1 for focus rings and graphics needed to read the data. Check keyboard access for column sorting, avoidable toggles, mechanic jumps, and play/seek controls. Review the empty and error states alongside the data-filled screens.
+Review a real Warcraft Logs report on desktop and at 390 px. Verify Chillhowl before expanding to other encounters. Check a kill and a wipe, sort a numeric column, tick an ability, and scrub through a cast and a death. Verify 4.5:1 contrast for normal text and 3:1 for focus rings and graphics needed to read the data. Check keyboard access for column sorting, ability checkboxes, mechanic jumps, and play/seek controls. Review the empty and error states alongside the data-filled screens.

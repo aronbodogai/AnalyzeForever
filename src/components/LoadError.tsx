@@ -6,7 +6,7 @@ import { getClientId, login } from '../wcl/auth';
 export function LoadError({ message, signInTo }: { message: string; signInTo?: Host | null }) {
   const [failed, setFailed] = useState<string | null>(null);
   return (
-    <div className="error">
+    <div className="error" role="alert">
       {failed ?? message}{' '}
       {signInTo && getClientId() && (
         <button className="secondary" onClick={() => login(signInTo).catch((e) => setFailed(String(e.message ?? e)))}>

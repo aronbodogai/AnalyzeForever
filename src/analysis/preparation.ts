@@ -190,8 +190,8 @@ export function weaponBuff(g: GearItem): WeaponBuff | null {
   let icon = known?.icon;
   const m = /^(Sharpened|Weighted) \+(\d+)/i.exec(effect);
   if (!name && m) {
-    const tier = STONE_TIER[m[2]];
-    const stone = m[1].toLowerCase() === 'weighted' ? 'Weightstone' : 'Sharpening Stone';
+    const tier = STONE_TIER[m[2]!];
+    const stone = m[1]!.toLowerCase() === 'weighted' ? 'Weightstone' : 'Sharpening Stone';
     name = tier ? `${tier} ${stone}` : stone;
     if (tier === 'Dense') icon = stone === 'Weightstone' ? 'inv_stone_weightstone_05' : 'inv_stone_sharpeningstone_05';
   }
@@ -267,7 +267,7 @@ function needsFor(p: PlayerPrep, profile: Profile): Need[] {
   const flask = (items: string[]): Need => ({ column: 'flask', label: 'Flask', items });
   const elixir = (group: string, optional = false): Need => ({ column: 'elixir', label: `${ELIXIR_GROUPS[group]} elixir`, group, optional });
   const food: Need = { column: 'food', label: 'Well Fed food', items: ['well-fed'] };
-  const weapon = (items: string[]): Need => ({ column: 'weapon', label: items[0], items });
+  const weapon = (items: string[]): Need => ({ column: 'weapon', label: items[0]!, items });
   const potion: Need = { column: 'potion', label: 'Combat potion', optional: true };
   switch (profile) {
     case 'tank': {
@@ -428,7 +428,7 @@ export interface Preparation {
 }
 
 /** The item's own icon; spells cast by items often carry only the game's "temp" placeholder. */
-const spellIcon = (spell: number, logged?: string) => ITEM_ICON[ITEM_BY_SPELL[spell]] ?? (logged && !/^temp\b/.test(logged) ? logged : undefined);
+const spellIcon = (spell: number, logged?: string) => ITEM_ICON[ITEM_BY_SPELL[spell] ?? -1] ?? (logged && !/^temp\b/.test(logged) ? logged : undefined);
 
 const DEATH_WINDOW = 20000;
 
@@ -447,7 +447,7 @@ export function buildPreparation(report: Report, data: FightData | null, players
   if (data) {
     for (const e of data.events) {
       if (e.type === 'cast') {
-        const ab = report.abilities[e.abilityID];
+        const ab = report.abilities[e.abilityID]!;
         const kind = ab ? useKind(ab.name) : null;
         if (!kind) continue;
         const list = uses.get(e.sourceID) ?? [];
@@ -504,7 +504,7 @@ export function buildPreparation(report: Report, data: FightData | null, players
         item: { key: `w-${w.name}`, name: w.name, note: '', column: 'weapon' },
         label: w.name,
         itemID: ITEM_BY_NAME[w.name],
-        icon: ITEM_ICON[ITEM_BY_NAME[w.name]] ?? w.icon,
+        icon: ITEM_ICON[ITEM_BY_NAME[w.name] ?? -1] ?? w.icon,
         fate: { kind: 'kept' },
         weapon: w,
       });
@@ -516,8 +516,8 @@ export function buildPreparation(report: Report, data: FightData | null, players
       cells.potion.owned.push({
         item: { key: `u-${name}`, name, note: '', column: 'potion' },
         label: name,
-        itemID: ITEM_BY_SPELL[list[0].ability],
-        icon: spellIcon(list[0].ability, list[0].icon),
+        itemID: ITEM_BY_SPELL[list[0]!.ability],
+        icon: spellIcon(list[0]!.ability, list[0]!.icon),
         fate: { kind: 'kept' },
         uses: list,
       });

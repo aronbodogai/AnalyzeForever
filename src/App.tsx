@@ -3,6 +3,7 @@ import { Home } from './pages/Home';
 import { ReportPage } from './pages/ReportPage';
 import { FightPage, FIGHT_TABS } from './pages/FightPage';
 import { BossPage } from './pages/BossPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { handleRedirect, logout, signedInHosts } from './wcl/auth';
 
 // Hash routes:
@@ -89,12 +90,14 @@ export default function App() {
           <span className="muted small">Not signed in</span>
         )}
       </header>
-      {authError && <div className="error banner">{authError}</div>}
+      {authError && <div className="error banner" role="alert">{authError}</div>}
       <main>
-        {route.page === 'home' && <Home signedIn={signedIn} />}
-        {route.page === 'report' && <ReportPage code={route.code} />}
-        {route.page === 'boss' && <BossPage key={`${route.code}:${route.encounterID}`} code={route.code} encounterID={route.encounterID} />}
-        {route.page === 'fight' && <FightPage key={`${route.code}:${route.fightID}`} code={route.code} fightID={route.fightID} tab={route.tab} />}
+        <ErrorBoundary key={hash}>
+          {route.page === 'home' && <Home signedIn={signedIn} />}
+          {route.page === 'report' && <ReportPage code={route.code} />}
+          {route.page === 'boss' && <BossPage key={`${route.code}:${route.encounterID}`} code={route.code} encounterID={route.encounterID} />}
+          {route.page === 'fight' && <FightPage key={`${route.code}:${route.fightID}`} code={route.code} fightID={route.fightID} tab={route.tab} />}
+        </ErrorBoundary>
       </main>
     </div>
   );

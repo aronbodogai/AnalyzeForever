@@ -329,14 +329,14 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
     circles.sort((x, y) => y.a - x.a);
     const nc = Math.min(circles.length, MAXC), ns = Math.min(strokes.length, MAXS);
     for (let i = 0; i < nc; i++) {
-      const o = circles[i], c = hex(o.col);
-      U.uC.value[i].set(o.p[0], o.p[1], o.r, o.w ?? .3); U.uCc.value[i].set(c.r, c.g, c.b, clamp(o.a));
-      U.uCp.value[i].set(o.fill ?? 0, o.dash ?? 0, o.sp ?? 0, o.kind); U.uCa.value[i].set(o.a0 ?? 0, o.a1 ?? 0, o.glow ?? 0, 0);
+      const o = circles[i]!, c = hex(o.col);
+      U.uC.value[i]!.set(o.p[0], o.p[1], o.r, o.w ?? .3); U.uCc.value[i]!.set(c.r, c.g, c.b, clamp(o.a));
+      U.uCp.value[i]!.set(o.fill ?? 0, o.dash ?? 0, o.sp ?? 0, o.kind); U.uCa.value[i]!.set(o.a0 ?? 0, o.a1 ?? 0, o.glow ?? 0, 0);
     }
     for (let i = 0; i < ns; i++) {
-      const o = strokes[i], c = hex(o.col);
-      U.uS.value[i].set(o.a[0], o.a[1], o.b[0], o.b[1]); U.uSc.value[i].set(c.r, c.g, c.b, clamp(o.al));
-      U.uSp.value[i].set(o.w ?? .45, o.dash ?? 0, o.head ?? 2.2, o.prog ?? 1);
+      const o = strokes[i]!, c = hex(o.col);
+      U.uS.value[i]!.set(o.a[0], o.a[1], o.b[0], o.b[1]); U.uSc.value[i]!.set(c.r, c.g, c.b, clamp(o.al));
+      U.uSp.value[i]!.set(o.w ?? .45, o.dash ?? 0, o.head ?? 2.2, o.prog ?? 1);
     }
     U.uNC.value = nc; U.uNS.value = ns;
     sheet.visible = nc + ns > 0;
@@ -393,7 +393,7 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
   // ---- weather, round the boss
   const WX = look?.weather;
   const WXN = WX ? 700 : 0;
-  const wxSeed: number[][] = [];
+  const wxSeed: [number, number, number, number][] = [];
   { const r = rng(3); for (let i = 0; i < WXN; i++) wxSeed.push([r() * Math.PI * 2, 3 + Math.sqrt(r()) * 52, r() * 22, .6 + r() * .8]); }
   const wxPos = new Float32Array(Math.max(1, WXN) * 3);
   const wxGeo = own(new THREE.BufferGeometry()); wxGeo.setAttribute('position', new THREE.BufferAttribute(wxPos, 3));
@@ -423,8 +423,8 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
     }
   }
   for (const [id, track] of Object.entries(replay.data.tracks)) {
-    if (!track.length || track[0].t < 1500) continue;
-    addKey(Number(id), 'rise', track[0].t / 1000, 1.2);
+    if (!track.length || track[0]!.t < 1500) continue;
+    addKey(Number(id), 'rise', track[0]!.t / 1000, 1.2);
   }
   for (const [id, events] of replay.actorChanges) {
     const death = events.find(e => e.type === 'death');
@@ -444,7 +444,7 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
   const live: Live[] = [];
   for (const m of replay.casts) {
     const fx = FX[m.abilityID]; if (!fx) continue;
-    const lastHit = m.impacts.length ? m.impacts[m.impacts.length - 1].t : 0;
+    const lastHit = m.impacts.length ? m.impacts[m.impacts.length - 1]!.t : 0;
     const end = Math.max(m.end ?? 0, m.success ?? 0, m.start, lastHit);
     live.push({ m, fx, from: m.start - 1500, to: end + 2200 + (fx.last ?? 0) * 1000 });
   }
@@ -667,9 +667,9 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
 
     // Hazards and pulses with a known look, around their hit time.
     let lo = 0, hi = hazards.length;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (hazards[mid].t < t - 1600) lo = mid + 1; else hi = mid; }
-    for (let i = lo; i < hazards.length && hazards[i].t <= t + 700; i++) {
-      const { fx, e } = hazards[i];
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (hazards[mid]!.t < t - 1600) lo = mid + 1; else hi = mid; }
+    for (let i = lo; i < hazards.length && hazards[i]!.t <= t + 700; i++) {
+      const { fx, e } = hazards[i]!;
       const u = s - e.t / 1000;
       const col = fx.col, cnum = hex(col).getHex();
       if (fx.kind === 'nova') {
@@ -742,9 +742,9 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
       const u = s - b.t, arr = (pts.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array;
       const v = pts.userData.v as number[][];
       for (let j = 0; j < BURST_N; j++) {
-        arr[j * 3] = b.at.x + v[j][0] * u * 4 * b.spread;
-        arr[j * 3 + 1] = b.at.y + .4 + v[j][1] * u * 4 * b.up * .5 - 5 * u * u;
-        arr[j * 3 + 2] = b.at.z + v[j][2] * u * 4 * b.spread;
+        arr[j * 3] = b.at.x + v[j]![0]! * u * 4 * b.spread;
+        arr[j * 3 + 1] = b.at.y + .4 + v[j]![1]! * u * 4 * b.up * .5 - 5 * u * u;
+        arr[j * 3 + 2] = b.at.z + v[j]![2]! * u * 4 * b.spread;
       }
       pts.geometry.getAttribute('position').needsUpdate = true;
       const mat = pts.material as THREE.PointsMaterial;
@@ -757,7 +757,7 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
         const rise = WX.kind === 'motes' || WX.kind === 'spores' || WX.kind === 'embers';
         const speed = WX.kind === 'snow' ? 2.2 : WX.kind === 'embers' ? 3 : .7;
         for (let i = 0; i < WXN; i++) {
-          const [a, r, h0, sp] = wxSeed[i];
+          const [a, r, h0, sp] = wxSeed[i]!;
           const h = ((h0 + (rise ? 1 : -1) * s * speed * sp) % 22 + 22) % 22;
           const sway = Math.sin(s * .7 + i) * .8;
           wxPos[i * 3] = centre.x + Math.cos(a + s * .02 * sp) * r + sway;

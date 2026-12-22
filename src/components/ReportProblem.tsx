@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Turnstile } from './Turnstile';
 
 /** Where a problem report was raised, so the state can be rebuilt later. */
@@ -73,7 +73,7 @@ export function ReportProblem({ context, players }: { context: ReportContext; pl
 }
 
 function ReportDialog({ context, players, onClose }: { context: ReportContext; players?: string[]; onClose: () => void }) {
-  const [kind, setKind] = useState(KINDS[0]);
+  const [kind, setKind] = useState(KINDS[0]!);
   const [player, setPlayer] = useState('');
   const [description, setDescription] = useState('');
   const [sent, setSent] = useState<string | null>(null);
@@ -83,14 +83,17 @@ function ReportDialog({ context, players, onClose }: { context: ReportContext; p
   const [attempt, setAttempt] = useState(0);
   const ready = Boolean(description.trim()) && (import.meta.env.DEV || token != null);
   const titleId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
   const first = useRef<HTMLSelectElement>(null);
 
-  useEffect(() => {
+  // A native modal keeps focus inside, closes on Escape and gives focus back to the button.
+  // A layout effect, because closing must happen while the dialog is still on the page.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
     first.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    return () => element?.close();
+  }, []);
 
   const { snapshot, ...where } = context;
   const attached = {
@@ -128,8 +131,9 @@ function ReportDialog({ context, players, onClose }: { context: ReportContext; p
   }
 
   return (
-    <div className="report-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="report-dialog card" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    <dialog ref={dialog} className="report-backdrop" aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="report-dialog card">
         <div className="report-head">
           <h3 id={titleId}>Report a problem · {context.section}</h3>
           <button type="button" className="report-close" aria-label="Close" onClick={onClose}>×</button>
@@ -183,6 +187,6 @@ function ReportDialog({ context, players, onClose }: { context: ReportContext; p
           </form>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

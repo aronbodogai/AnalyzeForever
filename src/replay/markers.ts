@@ -31,7 +31,7 @@ export function markerStyle(actor: Actor, boss: boolean) {
   const initials = Array.from(actor.name.trim().normalize('NFC')).slice(0,2).join('').toLocaleUpperCase();
   return {
     className,
-    color: className ? CLASS_COLORS[className] : player ? '#A7A7B2' : '#F08B88',
+    color: className ? CLASS_COLORS[className] ?? '#A7A7B2' : player ? '#A7A7B2' : '#F08B88',
     caption: boss ? 'BOSS' : initials || '?',
     radius: boss ? 2.34 : player ? 1.46 : 1.62,
   };

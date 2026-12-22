@@ -76,11 +76,12 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
           </thead>
           <tbody>
             {rows.map((row) => {
-              const icon = iconUrl(report.abilities[row.abilityIDs[0]]?.icon);
+              const abilityID = row.abilityIDs[0]!;
+              const icon = iconUrl(report.abilities[abilityID]?.icon);
               return (
                 <tr key={row.name}>
                   <td className="mech-col">
-                    <HoverInfo source={{ kind: 'spell', id: row.abilityIDs[0] }} name={row.name}
+                    <HoverInfo source={{ kind: 'spell', id: abilityID }} name={row.name}
                       subtitle={`${row.byPull.size} of ${pulls.length} pulls`}
                       icon={icon && <img className="mechanic-icon" src={icon} alt="" />}
                       card={<MechanicCard row={row} report={report} pulls={pulls} />}>

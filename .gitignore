@@ -5,3 +5,4 @@ public/replay-assets/
 .wrangler
 .dev.vars
 *.tsbuildinfo
+.tools/

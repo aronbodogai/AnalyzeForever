@@ -586,4 +586,4 @@ export const ITEM_ICON: Record<number, string> = {
 const names = new Map(Object.entries(ITEM_BY_NAME).map(([name, item]) => [item, name]));
 
 /** Name of the consumable that casts this spell, if it is a known one. */
-export const itemName = (spell: number): string | undefined => names.get(ITEM_BY_SPELL[spell]);
+export const itemName = (spell: number): string | undefined => names.get(ITEM_BY_SPELL[spell] ?? -1);

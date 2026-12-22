@@ -15,21 +15,21 @@ const MAX_GAP = 4000;
 export const fightDuration = (data: FightData) => Math.max(0, data.fight.endTime - data.fight.startTime);
 
 const palette = ['#7BC6EA', '#B9A2F4', '#E6AA73', '#83CEB2', '#F093A9', '#DCC982', '#75CBD0'];
-export const mechanicColor = (id: number) => palette[Math.abs(id) % palette.length];
+export const mechanicColor = (id: number) => palette[Math.abs(id) % palette.length]!;
 
 export type Point = Pick<PositionSample, 'x' | 'y'>;
 export type Sample = PositionSample & { quality: 'sampled' | 'interpolated' | 'last seen' };
 
 export function positionAt(track: PositionSample[] | undefined, t: number): Sample | null {
-  if (!track?.length || track[0].t > t) return null;
+  if (!track?.length || track[0]!.t > t) return null;
   let lo = 0;
   let hi = track.length;
   while (lo + 1 < hi) {
     const mid = Math.floor((lo + hi) / 2);
-    if (track[mid].t <= t) lo = mid;
+    if (track[mid]!.t <= t) lo = mid;
     else hi = mid;
   }
-  const a = track[lo];
+  const a = track[lo]!;
   const b = track[hi];
   if (a.t === t) return { ...a, quality: 'sampled' };
   if (!b || b.t - a.t > MAX_GAP) return { ...a, quality: 'last seen' };
@@ -166,8 +166,8 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
   // the same caster, then from any enemy that cast it.
   const byName = new Map<string, string>();
   for (const [key, steps] of intervals) {
-    const name = steps[0].name;
-    byName.set(steps[0].sourceID + ':' + name, key);
+    const name = steps[0]!.name;
+    byName.set(steps[0]!.sourceID + ':' + name, key);
     if (!byName.has(name)) byName.set(name, key);
   }
   const cursors = new Map<string, number>();
@@ -182,9 +182,9 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
     const steps = intervals.get(key);
     if (!steps) continue;
     let index = cursors.get(key) ?? 0;
-    while (index + 1 < steps.length && steps[index + 1].start <= event.t) index++;
+    while (index + 1 < steps.length && steps[index + 1]!.start <= event.t) index++;
     cursors.set(key, index);
-    const step = steps[index];
+    const step = steps[index]!;
     // Delayed effects (Out With a Bang explodes about 6 s after the cast, Ruinous Blight
     // leaves pools) still belong to the latest cast of the same ability, up to 15 s.
     const next = steps[index + 1]?.start ?? Infinity;
@@ -345,7 +345,7 @@ function groundZones(report: Report, data: FightData, casts: Mechanic[], hazardH
       if (near) { near.points.push(p); near.end = event.t; }
       else clusters.push({ points: [p], start: event.t, end: event.t });
     }
-    const color = HAZARD_COLORS[colorIndex++ % HAZARD_COLORS.length];
+    const color = HAZARD_COLORS[colorIndex++ % HAZARD_COLORS.length]!;
     for (const c of clusters) {
       // Three hits or more on one spot mark ground; fewer is a stray hit.
       if (c.points.length < 3) continue;
@@ -374,11 +374,11 @@ export function recentMechanicHits(replay: ReplayData, time: number, window = 11
   let last = hits.length;
   while (first < last) {
     const middle = Math.floor((first + last) / 2);
-    if (hits[middle].t < time - window) first = middle + 1;
+    if (hits[middle]!.t < time - window) first = middle + 1;
     else last = middle;
   }
   const active: FightEvent[] = [];
-  for (let index = first; index < hits.length && hits[index].t <= time; index++) active.push(hits[index]);
+  for (let index = first; index < hits.length && hits[index]!.t <= time; index++) active.push(hits[index]!);
   return active;
 }
 
@@ -446,7 +446,7 @@ export function raidBounds(views: { replay: ReplayData; time: number | null }[])
       const track = data.tracks[id];
       const at = positionAt(track,time);
       if (at && time-at.t <= MAX_GAP) return at;
-      if (time === 0 && track?.length && track[0].t <= MAX_GAP) return track[0];
+      if (time === 0 && track?.length && track[0]!.t <= MAX_GAP) return track[0];
       return null;
     };
     for (const id of [...data.fight.friendlyPlayers,...counts.keys()]) {
@@ -457,11 +457,11 @@ export function raidBounds(views: { replay: ReplayData; time: number | null }[])
   // One player kiting far away, or an add across the room, would shrink everyone
   // else to dots: frame the group and let distant outliers sit at the edge.
   if (group.length < 4) return boundsFor([...group,...keep]);
-  const mid = (xs: number[]) => xs.sort((a,b)=>a-b)[Math.floor(xs.length/2)];
+  const mid = (xs: number[]) => xs.sort((a,b)=>a-b)[Math.floor(xs.length/2)]!;
   const cx = mid(group.map(p=>p.x)), cy = mid(group.map(p=>p.y));
   const dist = group.map(p=>Math.hypot(p.x-cx,p.y-cy));
   const limit = Math.max(2.5*mid([...dist]),15*YARDS);
-  return boundsFor([...group.filter((_,i)=>dist[i] <= limit),...keep]);
+  return boundsFor([...group.filter((_,i)=>dist[i]! <= limit),...keep]);
 }
 
 export function canReplay(data: FightData) {

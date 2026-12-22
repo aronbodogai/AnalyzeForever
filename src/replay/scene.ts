@@ -288,9 +288,9 @@ export function createReplayScene(
       // more than 3 s into the pull stays hidden until then, and a dead add is cleared
       // 5 s after it dies.
       const add = !players.has(pin.id) && pin.id !== bossID;
-      const spawnsLater = add && Boolean(track?.length) && track![0].t > 3000;
-      const sample = positionAt(track,t) ?? (track?.length && t >= 0 && t < track[0].t && !spawnsLater
-        ? { ...track[0], quality: 'interpolated' as const } : null);
+      const spawnsLater = add && Boolean(track?.length) && track![0]!.t > 3000;
+      const sample = positionAt(track,t) ?? (track?.length && t >= 0 && t < track[0]!.t && !spawnsLater
+        ? { ...track[0]!, quality: 'interpolated' as const } : null);
       const lastChange = (replay.actorChanges.get(pin.id) ?? []).filter(e=>e.t<=t).at(-1);
       const cleared = add && lastChange?.type === 'death' && t - lastChange.t > 5000;
       pin.group.visible = Boolean(sample) && !cleared;
@@ -344,7 +344,7 @@ export function createReplayScene(
           else positions.push(point(old,bounds,.035));
         }
         if (positions.length > 1) {
-          pin.trail.geometry.setFromPoints(Array.from({length:13},(_,i)=>positions[Math.min(i,positions.length-1)]));
+          pin.trail.geometry.setFromPoints(Array.from({length:13},(_,i)=>positions[Math.min(i,positions.length-1)]!));
           pin.trail.visible = true;
           pin.trail.frustumCulled = false;
         }
@@ -431,7 +431,7 @@ export function createReplayScene(
       hit.visible = Boolean(impact);
       if (!impact) return;
       // Red: hit from a listed cast. Amber: hazard. Violet, small and faint: raid-wide pulse.
-      hit.material.color.set([0xff4f4a,0xffb43c,0xa98bff][impact.kind]);
+      hit.material.color.set([0xff4f4a,0xffb43c,0xa98bff][impact.kind]!);
       hit.position.copy(point(impact.position,bounds,[.23,.21,.19][impact.kind]));
       const motion = reducedMotion.matches ? 0 : impact.age;
       const pulse = impact.kind === 2;
