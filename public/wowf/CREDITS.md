@@ -52,11 +52,15 @@ For Hyjal Summit, with its page saved as `hyjal.html` (one page holds all thirte
 
     python -I scripts/wowf/fetch_wowf.py hyjal.html public/wowf hyjal-summit
 
-The ground around the surface Hyjal rooms is cut from the guide's 4 MB Hyjal Summit zone map
-(`https://wowfguides.com/hyjal-summit/3d/map/map.json`, saved anywhere outside the project), and its
-textures go to `3d/hyjalmap/`:
+The ruins around the surface Hyjal rooms are cut from the guide's 4 MB Hyjal Summit zone map
+(`https://wowfguides.com/hyjal-summit/3d/map/map.json`, saved anywhere outside the project); their textures
+go to `3d/hyjalmap/` under numbered names. The ground under them (`context.json` terrain and `zone.jpg` in each
+room) is generated from a local WoW Forever install, which must have entered Hyjal Summit once so its cache
+holds the map's key:
 
-    python -I scripts/wowf/build_zone.py map.json public/wowf src/replay/rooms.ts
+    python -I scripts/wowf/build_zone.py map.json public/wowf src/replay/rooms.ts --game "B:/World of Warcraft"
+
+Without `--game` the ground falls back to the guide's coarser grid and picture.
 
 `build_context.py` downloads the 3 MB whole-raid map to cut the surroundings from it; delete
 `public/wowf/3d/map/map.json` afterwards, the app does not use it.

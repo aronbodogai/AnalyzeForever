@@ -27,12 +27,14 @@ pictures, from [WoWF Guides](https://wowfguides.com/), used with the author's pe
 * Hyjal rooms are outdoors: a textured terrain disc with the guide's trees, rocks and ruins placed on it,
   and water where the guide has it. Tracker Stillwind's wind plays its baked animation. Kathris's and The Wild
   King's rooms are centred from the logs (see `public/wowf/CREDITS.md`).
-* Around the eight surface Hyjal rooms, 360 yards of the zone come from the guide's Hyjal Summit map: the game's
-  terrain height grid (8.3 yd cells) draped with the stitched minimap, and the ruins and trees on it. Raids that
-  kite out (Ancient of Decay, Minderel, Gloomlurker, Anara) stand on that ground at its real height.
-  `scripts/wowf/build_zone.py` cuts it. The room's cliff skirt shows only where the zone ground is missing or
-  drops away from the rim (Gloomlurker's cave mouth). The four underground rooms have none: their caves fall
-  apart into floating pieces once cut, and raids stay inside them. The Wild King's room is off the zone map.
+* Around the eight surface Hyjal rooms, 360 yards of the zone are drawn so raids that kite out (Ancient of
+  Decay, Minderel, Gloomlurker, Anara) stand on ground at its real height. The ground is generated from the
+  game's own terrain: its height grid (points 4.17 yd apart, with its holes) and a new 1024-pixel picture per
+  room resampled from the in-game minimap (`3d/<room>/zone.jpg`). The ruins and trees on it come from the
+  guide's Hyjal Summit map. `scripts/wowf/build_zone.py` builds both. The room's cliff skirt shows only where
+  the zone ground is missing or drops away from the rim (Gloomlurker's cave mouth). The four underground rooms
+  have none: their caves fall apart into floating pieces once cut, and raids stay inside them. Neither has The
+  Wild King's platform, high in a tree above the ground.
 * Past the edge of the detailed room the surroundings come from the guide's whole-raid map, so raids that
   kite far (Amethrax, Chillhowl) still stand on real ground.
 * Boss facing is hundredths of a radian, clockwise from east (checked against the tank direction on seven

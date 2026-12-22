@@ -43,6 +43,8 @@ interface ZoneFile {
     /** Where the grid sits on the zone's ground picture: u, v, width, height. */
     uv: [number, number, number, number];
     tex: string;
+    /** Folder of the ground picture, when it is not the building textures' one. */
+    dir?: string;
   };
   parts: PackedMesh[];
 }
@@ -393,7 +395,7 @@ function buildZone(zone: ZoneFile, room: RoomInfo, floor: Floor, onTexture: () =
     geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geometry.setIndex(index);
     geometry.computeVertexNormals();
-    const map = texture(zone.tex + t.tex, onTexture);
+    const map = texture((t.dir ?? zone.tex) + t.tex, onTexture);
     map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
     const shade = new THREE.Color(room.tint ? linear(room.tint) : 0xffffff).multiplyScalar(room.contextShade ?? 1);
     group.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
