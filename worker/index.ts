@@ -1,15 +1,17 @@
 /**
  * The site's only server code. /api/wcl reads public reports (wcl.ts); /api/report takes a problem
  * report, checks its CAPTCHA and posts it to Discord. The Discord bot (gateway.ts)
- * reads what arrives in the reports channel; /api/bot starts it and says whether it is connected.
+ * reads what arrives in the reports channel; /api/bot starts it and says whether it is connected, and
+ * /api/answer takes what Claude found out (runs.ts).
  * Everything else is static files, served without running this Worker (see wrangler.jsonc).
  */
-import { type Env, reply } from './shared';
+import { type Env, record, reply } from './shared';
 import { handleWcl } from './wcl';
 
 export { DiscordConnection } from './gateway';
 
 const MAX_BODY = 1_000_000;
+const MAX_ANSWER = 20_000;
 const ACTION = 'report';
 /** Cloudflare's public test key, for local runs. It accepts only a dummy answer and names no action or site. */
 const TEST_SECRET = '1x0000000000000000000000000000000AA';
@@ -30,6 +32,10 @@ export default {
       if (request.method !== 'GET') return reply(405, 'Use GET.');
       return bot(env);
     }
+    if (pathname === '/api/answer') {
+      if (request.method !== 'POST') return reply(405, 'Use POST.');
+      return handleAnswer(request, env);
+    }
     if (pathname !== '/api/report') return reply(404, 'Not found.');
     if (request.method !== 'POST') return reply(405, 'Use POST.');
     try {
@@ -46,6 +52,21 @@ export default {
 
 /** There is one bot, whoever asks. */
 const bot = (env: Env) => env.BOT.get(env.BOT.idFromName('bot')).fetch('https://bot/');
+
+/** Only keys that look right reach the bot, which knows the ones it gave out. */
+async function handleAnswer(request: Request, env: Env) {
+  if (Number(request.headers.get('Content-Length') ?? 0) > MAX_ANSWER) return reply(413, 'The answer is too large.');
+  const text = await request.text();
+  if (text.length > MAX_ANSWER) return reply(413, 'The answer is too large.');
+  let key: unknown;
+  try {
+    key = record(JSON.parse(text)).key;
+  } catch {
+    return reply(400, 'The answer is not valid JSON.');
+  }
+  if (typeof key !== 'string' || !/^[\da-f-]{36}$/.test(key)) return reply(400, '"key" is missing or incomplete.');
+  return env.BOT.get(env.BOT.idFromName('bot')).fetch('https://bot/answer', { method: 'POST', body: text });
+}
 
 async function handleReport(request: Request, env: Env) {
   if (!env.TURNSTILE_SECRET || !env.DISCORD_WEBHOOK_URL) return reply(503, 'Problem reports are not set up yet.');
@@ -125,6 +146,3 @@ function discordMessage(report: Record<string, unknown>, id: string, description
 const plain = (text: string) => text.replace(/[\\*_~`|>[\]()#]/g, '\\$&').slice(0, 7000);
 
 const field = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
-
-const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};

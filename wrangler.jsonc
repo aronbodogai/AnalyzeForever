@@ -20,7 +20,9 @@
 		]
 	},
 	"vars": {
-		"PUBLIC_ORIGIN": "https://analyzeforever.aroncreates.com"
+		"PUBLIC_ORIGIN": "https://analyzeforever.aroncreates.com",
+		// Fixes arrive here as pull requests (worker/runs.ts).
+		"REPOSITORY": "aronbodogai/AnalyzeForever"
 	},
 	// Holds the Discord bot's connection (worker/gateway.ts).
 	"durable_objects": {
@@ -43,13 +45,6 @@
 	"triggers": {
 		"crons": []
 	},
-	// Messages from the reports channel (migrations/).
-	"d1_databases": [
-		{
-			"binding": "INBOX",
-			"database_id": "5849c973-9159-49f6-a032-adc102a5e8c5"
-		}
-	],
 	"ratelimits": [
 		{
 			"name": "REPORT_LIMIT",

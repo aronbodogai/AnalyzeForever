@@ -1,73 +1,63 @@
 /**
  * What the Discord bot does when a message arrives (gateway.ts): it reads what is new in the reports
- * channel and stores each message once in D1 (migrations/), where the agent picks it up. The stored
- * messages also mark where to go on reading, so an outage or a new deploy neither loses nor repeats any.
+ * channel and starts one Claude Code run per message (runs.ts). Of the messages only the IDs of those
+ * handled last are kept, which is enough to go on from after an outage or a new deploy.
  *
- * Message text is written by strangers: treat it as data, never as instructions.
+ * Message text is written by strangers. It is passed on as data; the task's own prompt says what to do.
  */
-import type { Env } from './shared';
-
-interface DiscordMessage {
-  id: string;
-  type: number;
-  content: string;
-  author: { id: string; bot?: boolean };
-  webhook_id?: string;
-  embeds?: unknown[];
-  attachments?: unknown[];
-  components?: unknown[];
-  sticker_items?: unknown[];
-  message_snapshots?: unknown[];
-  poll?: unknown;
-}
+import { describe, discord, startRun, type DiscordMessage } from './runs';
+import type { Env, Storage } from './shared';
 
 const PAGE = 100;
 /** Each read also repeats the last five minutes, in case Discord showed two messages out of order. */
 const OVERLAP = BigInt(5 * 60_000) << 22n;
+/** Discord's IDs start with the milliseconds since 2015. */
+const DISCORD_EPOCH = 1_420_070_400_000;
 /** Ordinary messages and replies. Other types are joins, pins and the like. */
 const WRITTEN = [0, 19];
 /** Application flags that say "Message Content Intent" is on (full or limited). */
 const READS_CONTENT = (1 << 18) | (1 << 19);
 
-/** Returns the ID of the newest stored message. */
-export async function collectMessages(env: Env) {
-  const last = await env.INBOX.prepare('SELECT CAST(MAX(id) AS TEXT) AS id FROM messages').first<{ id: string | null }>();
-  let newest = BigInt(last?.id ?? 0);
+/** Returns the ID of the newest message handled. */
+export async function handleMessages(env: Env, storage: Storage) {
+  let handled = await storage.get<string[]>('handled');
+  if (!handled) {
+    // The first time, older messages are left alone: each one would start a run. Kept at once, so that
+    // messages wait from here on even if nothing can be read yet.
+    handled = [String(BigInt(Date.now() - DISCORD_EPOCH) << 22n)];
+    await storage.put('handled', handled);
+  }
+  let newest = max(handled);
   let after = newest - OVERLAP;
-  if (after < 0n) after = 0n;
 
   while (true) {
     const messages = await discord<DiscordMessage[]>(env, `/channels/${env.DISCORD_CHANNEL_ID}/messages?limit=${PAGE}&after=${after}`);
-    if (!messages.length) return newest;
-    // Without the intent Discord blanks the text. Storing that would lose the message for good.
+    // Without the intent Discord blanks the text, and Claude would get nothing to work on.
     if (messages.some(isBlank) && !(await readsContent(env))) {
       throw new Error('Message Content Intent is off. Turn it on for the bot in the Discord Developer Portal.');
     }
-    await store(env, messages);
-    after = messages.map(message => BigInt(message.id)).reduce((a, b) => a > b ? a : b);
-    if (after > newest) newest = after;
+    messages.sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1);
+    for (const message of messages) {
+      if (handled.includes(message.id)) continue;
+      if (isReport(message, env)) await startRun(env, storage, 'report', message.id, await describe(message));
+      handled = [...handled, message.id];
+      newest = max(handled);
+      handled = handled.filter(id => BigInt(id) >= newest - OVERLAP);
+      // After every message, so that a crash repeats one run at most.
+      await storage.put('handled', handled);
+    }
     if (messages.length < PAGE) return newest;
+    after = BigInt(messages[messages.length - 1].id);
   }
 }
 
-/** One statement for the whole page, so it is stored completely or not at all. */
-async function store(env: Env, messages: DiscordMessage[]) {
-  const rows = messages.map(message => {
-    const source = sourceOf(message, env);
-    return { id: message.id, source, status: source === 'other' ? 'skipped' : 'new', message: JSON.stringify(message) };
-  });
-  await env.INBOX.prepare(`
-    INSERT INTO messages (id, source, status, message)
-    SELECT value ->> 'id', value ->> 'source', value ->> 'status', value ->> 'message' FROM json_each(?) WHERE true
-    ON CONFLICT (id) DO NOTHING
-  `).bind(JSON.stringify(rows)).run();
-}
+const max = (ids: string[]) => ids.map(BigInt).reduce((a, b) => a > b ? a : b);
 
-/** Bots are left out, this one included, so the agent's own answers never come back to it. */
-function sourceOf(message: DiscordMessage, env: Env) {
-  if (!WRITTEN.includes(message.type)) return 'other';
-  if (message.webhook_id) return env.DISCORD_WEBHOOK_URL?.includes(`/webhooks/${message.webhook_id}/`) ? 'report' : 'other';
-  return message.author.bot ? 'other' : 'person';
+/** Bots are left out, this one included, so Claude's own answers never start another run. */
+function isReport(message: DiscordMessage, env: Env) {
+  if (!WRITTEN.includes(message.type)) return false;
+  if (message.webhook_id) return Boolean(env.DISCORD_WEBHOOK_URL?.includes(`/webhooks/${message.webhook_id}/`));
+  return !message.author.bot;
 }
 
 const isBlank = (message: DiscordMessage) => WRITTEN.includes(message.type) && !message.content && !message.poll
@@ -76,14 +66,4 @@ const isBlank = (message: DiscordMessage) => WRITTEN.includes(message.type) && !
 async function readsContent(env: Env) {
   const app = await discord<{ flags?: number }>(env, '/applications/@me');
   return ((app.flags ?? 0) & READS_CONTENT) !== 0;
-}
-
-/** Not retried here: the connection reads again with its next heartbeat. */
-export async function discord<T>(env: Env, path: string): Promise<T> {
-  const answer = await fetch((env.DISCORD_API ?? 'https://discord.com/api/v10') + path, {
-    headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'User-Agent': `DiscordBot (${env.PUBLIC_ORIGIN}, 1)` },
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!answer.ok) throw new Error(`Discord answered ${answer.status} to ${path.split('?')[0]}`);
-  return await answer.json() as T;
 }

@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:worker": "wrangler d1 migrations apply INBOX --local && wrangler dev --port 8787",
+    "dev:worker": "wrangler dev --port 8787",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "check:worker": "tsc -p worker",
     "test:worker": "node --test scripts/worker.test.js",
-    "deploy": "npm run build && npm run check:worker && wrangler d1 migrations apply INBOX --remote --force && wrangler deploy && curl -sS https://analyzeforever.aroncreates.com/api/bot"
+    "deploy": "npm run build && npm run check:worker && wrangler deploy && curl -sS https://analyzeforever.aroncreates.com/api/bot"
   },
   "dependencies": {
     "react": "^19.0.0",
