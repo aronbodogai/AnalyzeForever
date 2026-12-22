@@ -3,6 +3,8 @@
  * read 22 Dec 2026). Many pages call the level 60 order provisional, since the beta
  * stopped at level 30. Keyed by Warcraft Logs' class and spec names.
  */
+import { guideFor, type Guides } from './gameVersion';
+
 /**
  * The hit target the page gives, and how much of it must come from gear once the talents
  * the page names are taken off. Only gear hit can be read from a log.
@@ -21,7 +23,7 @@ const FERAL: StatPriority = {
   note: 'Cat Form order, marked speculative. For tanking in Bear Form the page puts Stamina first.',
 };
 
-export const STAT_PRIORITIES: Record<string, StatPriority> = {
+const V1_60_1: Record<string, StatPriority> = {
   'Warrior:Arms': { hit: { kind: 'melee', target: 8, gear: 8 },  priority: ['Hit 8%', 'Expertise 6.5%', 'Crit', 'Strength', 'Agility', 'Haste', 'Hit past 8%'], url: page('warrior', 'arms'), note: 'No talent in the build adds hit, so all 8% comes from gear.' },
   'Warrior:Fury': { hit: { kind: 'melee', target: 9, gear: 9 },  priority: ['Weapon Skill 305', 'Hit 9%', 'Crit', 'Strength', 'Agility', 'Stamina'], url: page('warrior', 'fury'), note: 'Hit 9% is the working target for dual wield.' },
   'Warrior:Protection': {
@@ -59,4 +61,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   'Druid:Restoration': { priority: ['Spell healing', 'Crit', 'Spell haste', 'Spirit', 'Intellect', 'Mp5', 'Stamina'], url: page('druid', 'restoration'), note: 'HoTs can crit in Forever.' },
 };
 
-export const statPriorityOf = (className: string, spec?: string) => (spec ? STAT_PRIORITIES[`${className}:${spec.replace(/\s+/g, '')}`] : undefined);
+const STAT_PRIORITIES: Guides<StatPriority> = { '1.60.1': V1_60_1 };
+
+export const statPriorityOf = (className: string, spec: string | undefined, version: string) =>
+  (spec ? guideFor(STAT_PRIORITIES, `${className}:${spec.replace(/\s+/g, '')}`, version) : undefined);

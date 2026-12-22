@@ -9,6 +9,7 @@ export const QUERIES = {
         startTime
         owner { name }
         zone { name }
+        region { slug }
         fights(killType: Encounters) {
           id name encounterID kill startTime endTime
           bossPercentage difficulty size

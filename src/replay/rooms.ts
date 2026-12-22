@@ -51,6 +51,8 @@ export interface RoomInfo {
   standalone?: boolean;
   /** Highest walkable floor over the pin, in yards (default 5). */
   walk?: number;
+  /** Portrait file, when it is not boss-face.png. */
+  face?: string;
   models: ModelSpec[];
   art: Record<string, string>;
 }
@@ -75,7 +77,7 @@ const ROOMS: RoomInfo[] = [
     models:[{match:/^Amethrax$/,file:'amethrax.json',scale:1.15,height:12.8}],
     art:{'Geode Pulse':'geode.jpg','Amethyst Attunement':'attune.jpg','Crystal Breaker':'breaker.jpg',
       'Amethyst Expulsion':'expulsion.jpg','Unstable Amethyst':'unstable.jpg'} },
-  { key:'khalith', name:'Khalith the Dreadspinner', encounterID:3489, pin:[-285,1200,529.3], radius:50,
+  { key:'khalith', name:'Khalith the Dreadspinner', encounterID:3489, pin:[-285,1200,529.3], radius:50, face:'khalith-face.png',
     models:[
       {match:/^Broodweaver Arrax$/,file:'arrax.json',scale:3,height:5.4},
       {match:/^Khalith/,file:'khalith.json',scale:1.7,height:3},
@@ -150,6 +152,12 @@ export function abilityArt(fight: Pick<Fight,'encounterID'|'name'>, abilityName:
   const room = roomFor(fight);
   const file = room?.art[abilityName];
   return room && file ? `${wowfBase()}img/${room.key}/${file}` : undefined;
+}
+
+/** The boss's round portrait, or undefined for a boss without a room. */
+export function bossPortrait(fight: Pick<Fight,'encounterID'|'name'>) {
+  const room = roomFor(fight);
+  return room ? `${wowfBase()}img/${room.key}/${room.face ?? 'boss-face.png'}` : undefined;
 }
 
 export function modelFor(room: RoomInfo | null, actor: Actor | undefined) {

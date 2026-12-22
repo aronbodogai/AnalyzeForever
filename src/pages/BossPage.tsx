@@ -5,6 +5,7 @@ import { CLASS_COLORS, fmtNum, fmtTime } from '../analysis/overview';
 import { getFight, getReport } from '../data';
 import type { Fight, FightData, Report } from '../types';
 import { iconUrl, NotSignedIn } from '../wcl/api';
+import { BackToFights } from '../components/BackToFights';
 import { LoadError } from '../components/LoadError';
 import { HoverInfo } from '../components/InfoCard';
 import type { MechanicRow } from '../analysis/bossSummary';
@@ -46,19 +47,22 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
 
   const rows = useMemo(() => (report ? mechanicsAcrossPulls(report, loaded) : []), [report, loaded]);
 
-  if (error) return <LoadError message={error} signInTo={needLogin} />;
-  if (!report) return <Loading>{progress}</Loading>;
+  if (error) return <><BackToFights code={code} /><LoadError message={error} signInTo={needLogin} /></>;
+  if (!report) return <><BackToFights code={code} /><Loading>{progress}</Loading></>;
   const pulls = report.fights.filter((f) => f.encounterID === encounterID);
   const bossName = pulls[0]?.name ?? 'Boss';
   const loadedIDs = new Set(loaded.map((p) => p.fight.id));
 
   return (
     <div className="boss-page">
-      <div className="page-head">
-        <h2>{bossName} · all pulls</h2>
-        <div className="muted">
-          {pulls.length} pull{pulls.length === 1 ? '' : 's'} · Mechanics that damaged players, and who they hit in each pull
-          {progress && <> · {progress}</>}
+      <div className="page-head with-back">
+        <BackToFights code={code} />
+        <div>
+          <h2>{bossName} · all pulls</h2>
+          <div className="muted">
+            {pulls.length} pull{pulls.length === 1 ? '' : 's'} · Mechanics that damaged players, and who they hit in each pull
+            {progress && <> · {progress}</>}
+          </div>
         </div>
       </div>
       <section className="card table-card">

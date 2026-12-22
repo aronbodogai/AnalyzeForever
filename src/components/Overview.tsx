@@ -15,6 +15,7 @@ import type { FightData, Report } from '../types';
 import { iconUrl } from '../wcl/api';
 import { abilityArt } from '../replay/rooms';
 import { ITEM_BY_SPELL } from '../analysis/itemIds';
+import { versionOf } from '../analysis/gameVersion';
 import { HoverInfo, InfoCard } from './InfoCard';
 import { ReportProblem, type ReportContext } from './ReportProblem';
 import { useHoverCard } from './useHoverCard';
@@ -79,7 +80,7 @@ function DamageSummary({ report, players, death }: { report: Report; players: Re
 
 export function Overview({ report, data }: { report: Report; data: FightData }) {
   const enc = data.fight.encounterID;
-  const [avoidable, setAvoid] = useState(() => getAvoidable(enc));
+  const [avoidable, setAvoid] = useState(() => getAvoidable(enc, versionOf(report, data.fight)));
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'avoidable', desc: true });
 
   const rows = useMemo(() => buildOverview(report, data, avoidable), [report, data, avoidable]);

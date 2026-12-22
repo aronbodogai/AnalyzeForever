@@ -28,7 +28,7 @@ npm run check      # types, tests, build, licence list, secret scan
      fight while the player was alive, or did nothing because another elixir already gave that stat. A buff
      removed because the player died is not counted against them. A gray dashed icon is something that
      player's role should use but did not. The role lists follow Wowhead's WoW: Forever consumables guide and
-     live in `needsFor` in `src/analysis/preparation.ts`. Hover any icon for its card.
+     live in `NEEDS` in `src/analysis/preparation.ts`. Hover any icon for its card.
    * **Raid buffs**: icon grid plus a warning box (class missing from the raid, or a buff missing on some
      players). Hover a buff for how the log shows it; a yellow ? means the log does not.
    * **Enchants**: the permanent enchant in every slot. Hover one for the item it is on.
@@ -51,7 +51,9 @@ npm run check      # types, tests, build, licence list, secret scan
 ## Documentation
 
 * `docs/replay.md` - how the positioning replay, hover cards and add focus work, and what the logs cannot tell.
+* `docs/game-versions.md` - how a pull is matched to the guides of its patch, and what to do when a patch comes out.
 * `docs/discord-bot.md` - the Discord bot that starts Claude on reports: how it works, setup and local runs.
+* `docs/live-logging.md` - plan for following a log while it is uploaded; not built yet.
 * `docs/NON_FUNCTIONAL_REQUIREMENTS.md` - requirements; `docs/DECISIONS.md` - trade-offs, with dates.
 * `docs/design.md` - colors, type and layout.
 * `docs/THIRD_PARTY.md` - licences of the npm packages.
@@ -118,4 +120,5 @@ such endpoint and always needs a sign-in.
 * `src/replay/rooms.ts` - boss room table (pins, models, ability art).
 * `src/replay/wowf.ts` - packed mesh decoder, floor heights, room and model loading.
 * `src/replay/effects.ts` - spell effects, weather and model poses after the WoWF Guides engine, placed at logged cast and hit times and positions.
+* `src/analysis/gameVersion.ts` - game versions, and picking the guides that belong to a pull.
 * `src/analysis/mechanicRules.ts` - who each boss ability should hit.

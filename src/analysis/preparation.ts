@@ -1,6 +1,7 @@
 import type { FightData, Report } from '../types';
 import type { GearItem, PlayerPrep, PlayerStats, PullAura } from '../wcl/api';
 import { raidBuffsAtPull, type BuffProof, type EarlierBuff } from './raidBuffs';
+import { guideFor, versionOf, type Guides } from './gameVersion';
 import { ITEM_BY_NAME, ITEM_BY_SPELL, ITEM_ICON, itemName } from './itemIds';
 
 // Everything here is inferred from names and spell IDs, because Warcraft Logs'
@@ -264,14 +265,16 @@ export interface Need {
 
 const STONES = ['Dense Sharpening Stone', 'Dense Weightstone', 'Elemental Sharpening Stone'];
 
-function needsFor(p: PlayerPrep, profile: Profile): Need[] {
-  const flask = (items: string[]): Need => ({ column: 'flask', label: 'Flask', items });
-  const elixir = (group: string, optional = false): Need => ({ column: 'elixir', label: `${ELIXIR_GROUPS[group]} elixir`, group, optional });
-  const food: Need = { column: 'food', label: 'Well Fed food', items: ['well-fed'] };
-  const weapon = (items: string[]): Need => ({ column: 'weapon', label: items[0]!, items });
-  const potion: Need = { column: 'potion', label: 'Combat potion', optional: true };
-  switch (profile) {
-    case 'tank': {
+const flask = (items: string[]): Need => ({ column: 'flask', label: 'Flask', items });
+const elixir = (group: string, optional = false): Need => ({ column: 'elixir', label: `${ELIXIR_GROUPS[group]} elixir`, group, optional });
+const food: Need = { column: 'food', label: 'Well Fed food', items: ['well-fed'] };
+const weapon = (items: string[]): Need => ({ column: 'weapon', label: items[0]!, items });
+const potion: Need = { column: 'potion', label: 'Combat potion', optional: true };
+
+/** What each profile should bring, from Wowhead's consumables guide. */
+const NEEDS: Guides<(p: PlayerPrep) => Need[]> = {
+  '1.60.1': {
+    tank: (p) => {
       const pal = p.className === 'Paladin';
       return [
         flask(['titans', 'chromatic', 'petrify', 'nat-pre']),
@@ -284,8 +287,8 @@ function needsFor(p: PlayerPrep, profile: Profile): Need[] {
         weapon(pal ? ['Shadow Oil', 'Frost Oil', ...STONES] : STONES),
         potion,
       ];
-    }
-    case 'physical': {
+    },
+    physical: (p) => {
       const rogue = p.className === 'Rogue';
       return [
         flask(['titans', 'nat-pre']),
@@ -296,21 +299,19 @@ function needsFor(p: PlayerPrep, profile: Profile): Need[] {
         weapon(STONES),
         potion,
       ];
-    }
-    case 'hybrid':
-      return [
-        flask(['supreme', 'titans', 'nat-pre']),
-        elixir('str'),
-        elixir('agi'),
-        elixir('ap'),
-        food,
-        { column: 'food', label: 'Dragonbreath Chili', items: ['chili'], optional: true },
-        weapon(['Shadow Oil', 'Frost Oil', ...STONES]),
-        potion,
-      ];
-    case 'hunter':
-      return [flask(['nat-acc', 'nat-agg']), elixir('agi'), food, potion];
-    case 'caster': {
+    },
+    hybrid: () => [
+      flask(['supreme', 'titans', 'nat-pre']),
+      elixir('str'),
+      elixir('agi'),
+      elixir('ap'),
+      food,
+      { column: 'food', label: 'Dragonbreath Chili', items: ['chili'], optional: true },
+      weapon(['Shadow Oil', 'Frost Oil', ...STONES]),
+      potion,
+    ],
+    hunter: () => [flask(['nat-acc', 'nat-agg']), elixir('agi'), food, potion],
+    caster: (p) => {
       const school =
         p.className === 'Warlock' || p.spec === 'Shadow' ? 'shadow'
         : p.spec === 'Fire' ? 'fire'
@@ -326,19 +327,18 @@ function needsFor(p: PlayerPrep, profile: Profile): Need[] {
         weapon(['Brilliant Wizard Oil', 'Wizard Oil', 'Blessed Wizard Oil']),
         potion,
       ];
-    }
-    case 'healer':
-      return [
-        flask(['wisdom', 'nat-agg', 'nat-swi']),
-        elixir('heal'),
-        elixir('mregen'),
-        food,
-        { column: 'food', label: "Kreeg's Stout Beatdown", items: ['kreeg'], optional: true },
-        weapon(['Brilliant Mana Oil', 'Lesser Mana Oil']),
-        potion,
-      ];
-  }
-}
+    },
+    healer: () => [
+      flask(['wisdom', 'nat-agg', 'nat-swi']),
+      elixir('heal'),
+      elixir('mregen'),
+      food,
+      { column: 'food', label: "Kreeg's Stout Beatdown", items: ['kreeg'], optional: true },
+      weapon(['Brilliant Mana Oil', 'Lesser Mana Oil']),
+      potion,
+    ],
+  },
+};
 
 // ---------- Buff timeline in the pull ----------
 export type Fate =
@@ -412,6 +412,8 @@ export interface PrepRow extends PlayerPrep {
   group: Group;
   profile: Profile;
   cells: Record<Column, ColumnCell>;
+  /** Game version of the guide the missing consumables come from. */
+  needsVersion?: string;
   /** Raid buff key -> the aura that gave it, or null when the player lacked it or the log does not show it. */
   raid: Record<string, PullAura | null>;
   /** Raid buff key -> how the log shows the player had it. */
@@ -437,7 +439,7 @@ const spellIcon = (spell: number, logged?: string) => ITEM_ICON[ITEM_BY_SPELL[sp
 
 const DEATH_WINDOW = 20000;
 
-export function buildPreparation(report: Report, data: FightData | null, players: PlayerPrep[], earlier: EarlierBuff[] = []): Preparation {
+export function buildPreparation(report: Report, data: FightData, players: PlayerPrep[], earlier: EarlierBuff[] = []): Preparation {
   const fightLength = data ? data.fight.endTime - data.fight.startTime : 0;
   const uses = new Map<number, Use[]>();
   const deaths = new Map<number, number[]>();
@@ -477,12 +479,15 @@ export function buildPreparation(report: Report, data: FightData | null, players
     return { kind: 'fell', t, beforeEnd: Math.max(0, fightLength - t), back };
   };
 
-  const buffStates = raidBuffsAtPull(RAID_BUFFS, players, data?.events ?? [], earlier, report.abilities);
+  const buffStates = raidBuffsAtPull(RAID_BUFFS, players, data.events, earlier, report.abilities);
   const present = new Set(players.map((p) => p.className));
+
+  const version = versionOf(report, data.fight);
 
   const rows: PrepRow[] = players.map((p) => {
     const profile = profileOf(p);
-    const needs = needsFor(p, profile);
+    const role = guideFor(NEEDS, profile, version);
+    const needs = role?.guide(p) ?? [];
     const cells = Object.fromEntries(COLUMNS.map((c) => [c.key, { owned: [], missing: [] } as ColumnCell])) as Record<Column, ColumnCell>;
 
     // Buffs at the pull.
@@ -569,6 +574,7 @@ export function buildPreparation(report: Report, data: FightData | null, players
       group: groupOf(p),
       profile,
       cells,
+      needsVersion: role?.version,
       raid,
       raidProof,
       raidUnseen,

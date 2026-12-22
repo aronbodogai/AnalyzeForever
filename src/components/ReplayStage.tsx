@@ -87,6 +87,16 @@ function drawFallback(canvas: HTMLCanvasElement, frame: StageFrame, replay: Repl
   }
 }
 
+/** Small line icons for what the mouse does to the camera: turn around an axis, move on X and Y, zoom. */
+const CAMERA_ICONS = {
+  rotate: <><path d="M8 1.5v13" strokeDasharray="1.5 1.5" /><path d="M10.7 5.6c2.2.4 3.8 1.3 3.8 2.4 0 1.5-2.9 2.7-6.5 2.7S1.5 9.5 1.5 8c0-1.1 1.6-2 3.8-2.4" /><path d="m3.6 4 2 1.5-1.3 2.1" /></>,
+  move: <path d="M8 1.5v13M1.5 8h13M6.2 3.3 8 1.5l1.8 1.8M6.2 12.7 8 14.5l1.8-1.8M3.3 6.2 1.5 8l1.8 1.8M12.7 6.2 14.5 8l-1.8 1.8" />,
+  zoom: <><circle cx="6.8" cy="6.8" r="4.8" /><path d="m10.4 10.4 4.1 4.1M6.8 4.7v4.2M4.7 6.8h4.2" /></>,
+};
+function CameraHint({ icon, children }: { icon: keyof typeof CAMERA_ICONS; children: string }) {
+  return <span><svg viewBox="0 0 16 16" aria-hidden="true">{CAMERA_ICONS[icon]}</svg>{children}</span>;
+}
+
 export function ReplayStage({ replay, report, chillhowl, sync, frame, step, pull, command, adds, linger, onFollow }: {
   replay: ReplayData;
   report: Report;
@@ -210,10 +220,16 @@ export function ReplayStage({ replay, report, chillhowl, sync, frame, step, pull
       </div>}
       {adds && time != null && <AddPanel focus={adds} data={replay.data} report={report} time={time} linger={linger} hovered={hovered} />}
       {onFollow && <div className="stage-footer">
-        <label title="Pans and zooms with the raid and its mechanics. Turns off when you move the camera yourself.">
-          <input type="checkbox" checked={Boolean(frame.follow)} onChange={event=>onFollow(event.target.checked)} /> Follow raid and mechanics
+        <label title="Locks the camera on the raid and its mechanics: it pans and zooms with them. Turns off when you move the camera yourself.">
+          <input type="checkbox" checked={Boolean(frame.follow)} onChange={event=>onFollow(event.target.checked)} /> Lock camera
         </label>
-        <span>{fallback ? 'Top down' : touch ? 'Drag rotates · two fingers move' : 'Left-drag rotates · right-drag moves'}</span>
+        <div className="camera-hints">
+          {fallback ? <span>Top down</span> : touch ? <span>Drag rotates · two fingers move</span> : <>
+            <CameraHint icon="rotate">Left-click and drag to rotate</CameraHint>
+            <CameraHint icon="move">Right-click and drag to move</CameraHint>
+            <CameraHint icon="zoom">Scroll to zoom</CameraHint>
+          </>}
+        </div>
       </div>}
     </section>
   );

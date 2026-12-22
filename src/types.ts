@@ -40,6 +40,8 @@ export interface Report {
   title: string;
   owner?: string;
   zone?: string;
+  /** Warcraft Logs' region, such as "EU": patches do not go live everywhere at once. */
+  region?: string;
   startTime: number;
   fights: Fight[];
   actors: Record<number, Actor>;

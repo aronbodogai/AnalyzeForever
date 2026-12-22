@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 const checks = {
   'App types': ['node_modules/typescript/bin/tsc', '--noEmit', '-p', '.'],
   'Worker types': ['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'worker'],
+  'Game version tests': ['--test', 'test/game-version.test.mjs'],
   'Worker tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/worker.test.mjs'],
   'Raid buff tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/raid-buffs.test.mjs'],
   'Build and size': ['scripts/bundle-size.mjs'],
