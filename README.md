@@ -98,8 +98,8 @@ damage dealer's casts, then their damage, over the last 3 seconds.
 ## Deploying
 
 `npm run deploy` builds the site and publishes it to Cloudflare (`wrangler.jsonc`). The build bakes in
-`VITE_WCL_CLIENT_ID` from `.env.local`, and that Warcraft Logs client must list the site's address, with the final
-slash, as a redirect URL. Class icons (`public/replay-assets/`) are not in Git, so deploy from a folder that has them.
+`VITE_WCL_CLIENT_ID` from `.env.production`, and that Warcraft Logs client must list the site's address, with the
+final slash, as a redirect URL. The dev server uses the client in `.env.local`. Class icons (`public/replay-assets/`) are not in Git, so deploy from a folder that has them.
 
 "Report a problem" posts to `/api/report` (`worker/index.ts`), which checks the CAPTCHA (Cloudflare Turnstile),
 allows 5 reports a minute per address and posts to Discord. It needs two secrets, set with `npx wrangler secret put`:
