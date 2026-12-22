@@ -10,7 +10,7 @@ Live at https://analyzeforever.aroncreates.com
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # static files in dist/
-npm run check      # types, Worker tests, build size, licence list, secret scan
+npm run check      # types, Worker tests, build, licence list, secret scan
 ```
 
 ## Pages

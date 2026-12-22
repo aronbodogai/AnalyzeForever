@@ -19,6 +19,7 @@ const run = ([name, args]) => new Promise((done) => {
   child.stderr.on('data', (data) => { output += data; });
   child.on('close', (code) => {
     console.log(`${code ? 'FAILED' : 'ok    '} ${name} (${((Date.now() - start) / 1000).toFixed(1)}s)`);
+    for (const note of output.match(/^Note: .*$/gm) ?? []) console.log('       ' + note);
     if (code) failed.push(`\n--- ${name} ---\n${output}`);
     done(code);
   });

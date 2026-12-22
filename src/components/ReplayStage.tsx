@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { fmtTime } from '../analysis/overview';
 import { YARDS, activeChannel, fightDuration, impactPosition, positionAt, recentMechanicHits, type Mechanic, type ReplayData } from '../analysis/replay';
 import type { AddFocus } from '../analysis/adds';
@@ -6,7 +6,7 @@ import type { Report } from '../types';
 import { AddPanel } from './AddPanel';
 import { createReplayScene, type Bounds, type CameraCommand, type CameraSync, type StageFrame } from '../replay/scene';
 import { bossActorID, createPuckFace, markerStyle } from '../replay/markers';
-import { loadFloor, roomFor, type Floor } from '../replay/wowf';
+import { loadFloor, roomFor, stageFiles, type Floor } from '../replay/wowf';
 
 type FallbackPuck = ReturnType<typeof createPuckFace> & { radius: number };
 
@@ -107,6 +107,7 @@ export function ReplayStage({ replay, report, chillhowl, sync, frame, step, pull
   const scene = useRef<ReturnType<typeof createReplayScene> | null>(null);
   const lastFrame = useRef(frame);
   const [fallback,setFallback] = useState(false);
+  const loading = useSyncExternalStore(stageFiles.subscribe,stageFiles.loading);
   const [hovered,setHovered] = useState<number | null>(null);
   const [floor,setFloor] = useState<Floor | null>(null);
   useEffect(() => {
@@ -183,6 +184,7 @@ export function ReplayStage({ replay, report, chillhowl, sync, frame, step, pull
         onPointerMove={event=>setHovered(event.buttons ? null : scene.current?.actorAt(event.clientX,event.clientY) ?? null)}>
         {fallback && <canvas className="fallback-map" ref={canvas} aria-hidden="true" />}
       </div>
+      {loading && <div className="stage-loading" role="status"><span className="spinner" aria-hidden="true" />Loading room and models…</div>}
       <div className="stage-head">
         <div className="stage-kicker">
           <span>Pull {pull}</span>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Loading } from '../components/Loading';
 import { mechanicsAcrossPulls } from '../analysis/bossSummary';
 import { CLASS_COLORS, fmtNum, fmtTime } from '../analysis/overview';
 import { getFight, getReport } from '../data';
@@ -46,7 +47,7 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
   const rows = useMemo(() => (report ? mechanicsAcrossPulls(report, loaded) : []), [report, loaded]);
 
   if (error) return <LoadError message={error} signInTo={needLogin} />;
-  if (!report) return <div className="loading">{progress}</div>;
+  if (!report) return <Loading>{progress}</Loading>;
   const pulls = report.fights.filter((f) => f.encounterID === encounterID);
   const bossName = pulls[0]?.name ?? 'Boss';
   const loadedIDs = new Set(loaded.map((p) => p.fight.id));

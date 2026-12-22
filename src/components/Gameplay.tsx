@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Loading } from './Loading';
 import { CLASS_COLORS, fmtTime } from '../analysis/overview';
 import { buildGameplay, LONG_GAP, type GameplayRow } from '../analysis/gameplay';
 import { referenceFor } from '../analysis/rotationReference';
@@ -38,7 +39,7 @@ export function Gameplay({ report, data }: { report: Report; data: FightData }) 
   const result = useMemo(() => (players ? buildGameplay(report, data, players) : null), [report, data, players]);
 
   if (error) return <div className="error">{error}</div>;
-  if (!result) return <div className="loading">Loading players…</div>;
+  if (!result) return <Loading>Loading players…</Loading>;
   const { end: length } = result;
   const value = (r: GameplayRow) => (r.group === 'healer' ? output?.get(r.id)?.hps : output?.get(r.id)?.dps) ?? 0;
   const rows = [...result.rows].sort((a, b) => value(b) - value(a));

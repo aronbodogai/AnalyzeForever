@@ -32,6 +32,29 @@ function positions(mesh: PackedMesh) {
   return out;
 }
 
+// How many room, model and texture files are still on their way, so the stage can say so.
+let waiting = 0, busy = false, quiet = 0;
+const listeners = new Set<() => void>();
+function setBusy(value: boolean) {
+  if (busy === value) return;
+  busy = value;
+  listeners.forEach(listener => listener());
+}
+function track(file: Promise<unknown>) {
+  waiting++;
+  clearTimeout(quiet);
+  setBusy(true);
+  const done = () => {
+    // A model's textures are asked for only once its mesh is here, so wait a moment for them.
+    if (!--waiting) quiet = window.setTimeout(() => setBusy(false),150);
+  };
+  file.then(done,done);
+}
+export const stageFiles = {
+  subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  loading: () => busy,
+};
+
 const cache = new Map<string, Promise<unknown>>();
 function json<T>(path: string): Promise<T> {
   let load = cache.get(path);
@@ -42,6 +65,7 @@ function json<T>(path: string): Promise<T> {
     });
     load.catch(() => cache.delete(path));
     cache.set(path, load);
+    track(load);
   }
   return load as Promise<T>;
 }
@@ -61,6 +85,7 @@ function texture(path: string, onLoad: () => void) {
     tex.anisotropy = 8;
     entry = { texture: tex, ready };
     textures.set(path, entry);
+    track(ready);
   }
   void entry.ready.then(onLoad);
   return entry.texture;

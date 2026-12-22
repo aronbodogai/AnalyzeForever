@@ -2,6 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-22, owner:** quality comes before speed and size targets. They are recommendations, so the JavaScript size is reported but never fails a build, and slow parts get a loading spinner instead of simpler animations.
 - **2026-12-22, owner:** phones are out of scope. Targets are for PCs, and the touch target requirement (UX-6) is dropped. The existing small-screen layout stays, but it is no longer tested.
 - **2026-12-22, owner:** the app does not call damage "avoidable" for now. Overview shows damage from ticked abilities and total damage taken. A list of who should be hit by which ability comes later.
 - **2026-12-22, owner:** no requirement to match Warcraft Logs' own totals, and no limit on loaded pulls (DATA-1 and CAP-4 dropped).

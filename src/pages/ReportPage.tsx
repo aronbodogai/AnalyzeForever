@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Loading } from '../components/Loading';
 import { navigate } from '../App';
 import { fmtTime } from '../analysis/overview';
 import { getReport, type Async } from '../data';
@@ -38,7 +39,7 @@ export function ReportPage({ code }: { code: string }) {
     if (bosses.length === 1) setOpen(bosses[0]!.encounterID);
   }, [bosses]);
 
-  if (state.status === 'loading') return <div className="loading">Loading report…</div>;
+  if (state.status === 'loading') return <Loading>Loading report…</Loading>;
   if (state.status === 'error') return <LoadError message={state.error} signInTo={needLogin} />;
   const report = state.value;
 

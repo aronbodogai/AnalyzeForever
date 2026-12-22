@@ -6,6 +6,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 - **Out of scope:** phones and tablets, accounts of our own, storing logs or analysis on a server, offline use, languages other than English, access for AI agents.
 - **Origin:** *As is* keeps the template's intent, with game-only wording removed. *Adapted* means the requirement was rewritten for this project. *New* means it was written for this project.
 - **Status** is from a code read, typecheck and build on 2026-12-22: *Met*, *Partly*, *Gap* or *Not checked*. Update it when the work is done.
+- **Quality comes first.** Speed and size targets are recommendations. When one conflicts with visual quality, such as smooth, detailed animations, keep the quality and show a loading indicator instead. Requirements for accurate results, security and privacy stay firm.
 - Targets marked † are proposed starting values that have not been measured yet.
 
 ## Accurate results
@@ -32,7 +33,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
 | NFR-PERF-2 | Pull analysis is fast | Each tab's analysis takes ≤ 1 s† after the events have loaded, for the longest saved test pull | Timer around the analysis functions | Adapted | Not checked |
-| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a PC; all JavaScript ≤ 300 KB gzip, with the replay loaded only when opened | `vite build` size report; browser performance panel | As is | Partly: `npm run check` enforces the size, now 295 KB in total; load time not measured |
+| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a PC; JavaScript around 300 KB gzip as a guide, with the replay loaded only when opened; anything slower shows a loading indicator | `vite build` size report; browser performance panel | As is | Partly: `npm run check` reports the size, now 295 KB in total; pages and the replay stage show a spinner while loading; load time not measured |
 | NFR-PERF-4 | Smooth replay | 60 fps on a mid-range PC; honours `prefers-reduced-motion` | Browser performance panel with both motion settings | As is | Partly: 60 fps on one PC with real logs, including Onyxia with 40 players; not measured on a weaker PC |
 | NFR-PERF-6 | Report endpoint rate | ≤ 5 reports per minute per address; excess gets a 429 and is not sent on | Send 6 reports within a minute | Adapted | Met: Worker test |
 | NFR-PERF-7 | Replay download size | The files in each boss room's own folder total ≤ 1 MB† | Folder sizes under `public/wowf/3d` | New | Partly: largest is about 660 KB; shared textures are not counted |
@@ -134,7 +135,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 
 ## Quality gate
 
-`npm run check` runs its checks at the same time, shows every failure and takes ≤ 3 minutes: typecheck of app and Worker, Worker tests, Discord bot tests, build with the size limit, licence list check, and secret scan. CI runs the same command on every pull request. Still to add: analysis tests on saved logs, and one browser test that opens a saved log and visits every tab.
+`npm run check` runs its checks at the same time, shows every failure and takes ≤ 3 minutes: typecheck of app and Worker, Worker tests, Discord bot tests, build with a size report, licence list check, and secret scan. CI runs the same command on every pull request. Still to add: analysis tests on saved logs, and one browser test that opens a saved log and visits every tab.
 
 ## Versioning and backup
 

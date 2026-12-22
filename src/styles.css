@@ -34,7 +34,11 @@ code { background: #000; padding: 1px 5px; border-radius: 3px; }
 .bad { color: var(--wipe); }
 .error { color: var(--wipe); padding: 12px 0; }
 .error.banner { background: var(--wipe-bg); padding: 10px 24px; }
-.loading { padding: 60px; text-align: center; color: var(--muted); }
+.loading { padding: 60px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; animation: appear .3s ease-out .15s backwards; }
+.spinner { flex: none; width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(from 90deg, transparent 15%, var(--gold)); mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes appear { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .spinner, .loading, .stage-loading { animation: none; } }
 .tag { margin-left: 8px; background: var(--panel-2); color: var(--secondary); font-size: 11px; padding: 1px 6px; border-radius: 3px; font-weight: 600; }
 .chip { display: inline-block; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; font-size: 12px; margin-right: 4px; }
 
