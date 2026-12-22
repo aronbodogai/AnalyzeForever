@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { navigate } from '../App';
-import { parseFightParam, parseReportCode, parseReportHost, setReportHost } from '../wcl/api';
+import { parseFightParam, parseReportCode, parseReportHost, setReportHost, SITE_READS_REPORTS } from '../wcl/api';
 import { getClientId, getToken, login, redirectUri, setClientId } from '../wcl/auth';
 
 export function Home({ signedIn }: { signedIn: boolean }) {
@@ -19,7 +19,7 @@ export function Home({ signedIn }: { signedIn: boolean }) {
     setReportHost(code, host);
     const fight = parseFightParam(input);
     const target = fight && /^\d+$/.test(fight) ? `/report/${code}/fight/${fight}` : `/report/${code}`;
-    if (!getToken(host)) {
+    if (!getToken(host) && !SITE_READS_REPORTS) {
       if (!getClientId()) {
         setErr('Set up a Warcraft Logs API client first (API setup below).');
         setShowSetup(true);
@@ -57,7 +57,7 @@ export function Home({ signedIn }: { signedIn: boolean }) {
       <div className="home-actions">
         {!signedIn && (
           <button className="secondary" disabled={!clientId} onClick={() => login().catch((e) => setErr(e.message))}>
-            Sign in with Warcraft Logs
+            {SITE_READS_REPORTS ? 'Sign in for private reports' : 'Sign in with Warcraft Logs'}
           </button>
         )}
         <button className="ghost" onClick={() => setShowSetup((s) => !s)}>

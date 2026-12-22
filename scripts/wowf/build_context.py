@@ -16,7 +16,7 @@ def get(rel):
     if os.path.exists(dest):
         return dest
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    req = urllib.request.Request(BASE + rel, headers={'User-Agent': 'Mozilla/5.0 AnalyzeForever asset sync'})
+    req = urllib.request.Request(BASE + rel, headers={'User-Agent': 'Mozilla/5.0'})
     with urllib.request.urlopen(req, timeout=60) as r:
         data = r.read()
     open(dest, 'wb').write(data)

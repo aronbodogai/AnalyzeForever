@@ -1,7 +1,7 @@
 # AnalyzeForever
 
 Client-side Warcraft Logs analyzer (single-page app, Vite + React + TypeScript). Logs are read and analyzed in the
-browser. The only server code is a small Worker that passes problem reports to Discord.
+browser. The only server code is a small Worker that reads public reports and passes problem reports to Discord.
 
 Live at https://analyzeforever.aroncreates.com
 
@@ -36,8 +36,8 @@ npm run check      # types, Worker tests, build size, licence list, secret scan
    Buffs at the pull and stats come from each player's `combatantinfo` event; gear, enchant names, role and spec
    come from `playerDetails`; buff removals and deaths come from the fight's events. Warcraft Logs' API does not
    say which auras are consumables, so `src/analysis/preparation.ts` matches them by name and spell ID.
-5. **Gameplay** - the share of the pull each player spent alive but not casting, channelling or on the global
-   cooldown, with a timeline and the longest gaps. The log has no global cooldown or channel end, so
+5. **Gameplay** - each player's DPS or HPS, Warcraft Logs parse and item level, and the share of time alive they were not
+   casting, channelling or on the global cooldown, with a timeline and the longest gaps. The log has no global cooldown or channel end, so
    `src/analysis/gameplay.ts` works them out; its `OFF_GCD` list names the abilities that never fill time.
    Click a player to compare casts, cooldowns and buffs with a simulated rotation. The numbers are from
    [SixtySim](https://sixtysim.com) (free to use with credit) and live in `src/analysis/rotationReference.ts`.
@@ -57,10 +57,10 @@ Out With a Bang pools and Corrupted Tear fel puddles are placed by rules taken f
 Other ground is inferred where players kept taking the same enemy damage in one spot (three hits or more,
 from a source that stood still).
 
-### Barrow Deeps rooms (WoWF Guides)
+### Boss rooms (WoWF Guides)
 
-All nine Barrow Deeps bosses replay in their real room with 3D boss and add models and the guide's ability
-pictures, from [WoWF Guides](https://wowfguides.com/barrow-deeps/), used with the author's permission. See
+All nine Barrow Deeps bosses and Onyxia replay in their real room with 3D boss and add models and the guide's ability
+pictures, from [WoWF Guides](https://wowfguides.com/), used with the author's permission. See
 `public/wowf/CREDITS.md` for what is there and how to rebuild it (`scripts/wowf/`).
 
 * Each room is centred on the guide's map pin for that boss. Log positions are world east/north, so a
@@ -73,7 +73,11 @@ pictures, from [WoWF Guides](https://wowfguides.com/barrow-deeps/), used with th
   Fit raid frames the raid a little above centre, clear of the cast bar.
 * `contextShade` in the room table brightens the surrounding map where its textures are greyer than the
   room's (Chillhowl's snow), so the seam between the two does not show.
-* Bosses outside Barrow Deeps fall back to an open floor with a grid.
+* Bosses without a guide room fall back to an open floor with a grid.
+* Onyxia (`src/analysis/onyxia.ts`): the log does not say when she flies. She takes off from one fixed spot at
+  65% health and lands right before the first ground cast after her last Fireball, so the replay swaps to the
+  flying model between those two moments. The Breath lane is the path she then flew, 25 yards to each side.
+  A Fireball often lands during the next cast; its hits go to the cast that had finished.
 
 ### Local replay art
 
@@ -103,7 +107,7 @@ Use Node 24 (`.nvmrc`). `npm run check` runs every check at once, and CI runs th
 * The secret scan needs [TruffleHog](https://github.com/trufflesecurity/trufflehog) 3.100.1 in `.tools/trufflehog/`, on the
   PATH, or named by `TRUFFLEHOG_PATH`. `.tools/` is ignored by Git.
 * After changing packages, run `node scripts/third-party.mjs` to update `THIRD_PARTY.md`.
-* Worker tests run in Cloudflare's own runtime with Turnstile and Discord replaced, so they never send a real report.
+* Worker tests run in Cloudflare's own runtime with Turnstile, Discord and Warcraft Logs replaced, so they never reach the real services.
 * Requirements are in `NON_FUNCTIONAL_REQUIREMENTS.md` and trade-offs in `DECISIONS.md`.
 
 ## Deploying
@@ -115,6 +119,14 @@ final slash, as a redirect URL. The dev server uses the client in `.env.local`. 
 "Report a problem" posts to `/api/report` (`worker/index.ts`), which checks the CAPTCHA (Cloudflare Turnstile),
 allows 5 reports a minute per address and posts to Discord. It needs two secrets, set with `npx wrangler secret put`:
 `TURNSTILE_SECRET` and `DISCORD_WEBHOOK_URL`. On the dev server reports stay in the browser instead.
+
+Public reports open without a sign-in: `/api/wcl` (`worker/wcl.ts`) reads them with the site's own Warcraft Logs
+client. That client must have a secret ("Public Client" not ticked), set as `WCL_CLIENT_ID` and `WCL_CLIENT_SECRET`
+with `npx wrangler secret put`. The endpoint runs only the queries in `src/wcl/queries.ts`. All visitors share that
+client's hourly allowance, so answers are kept in Cloudflare's cache: a pull for a day, parses for an hour, the pull
+list for a minute. Each address may pass on 60 questions a minute. Private reports, and any report when the allowance
+runs out, need the visitor's own sign-in; signed-in visitors always use their own allowance. The dev server has no
+such endpoint and always needs a sign-in.
 
 ## Warcraft Logs access
 
@@ -151,7 +163,7 @@ allows 5 reports a minute per address and posts to Discord. It needs two secrets
   hiding the red and amber rings.
 * Enemies without a guide model (trash that joins the pull, such as Amethrax's Frost Elementals) keep a puck
   with their name and health always shown. Hits between two position samples under 4 s apart are placed on the line between them.
-* In Barrow Deeps rooms the mechanics list only holds casts from bosses and the guide's adds, so trash
+* In rooms from the guide the mechanics list only holds casts from bosses and the guide's adds, so trash
   that joins the pull (Fungal Brutes and their Curative Spores) stays out.
 * Ticked abilities and potions: potions are matched by ability name; ticked abilities default to a
   per-boss list in `src/analysis/overview.ts` and can be ticked in the UI.
@@ -165,6 +177,6 @@ allows 5 reports a minute per address and posts to Discord. It needs two secrets
 * `src/components/Replay.tsx` - playback, mechanic selection, and pull comparison.
 * `src/analysis/replay.ts` - sample interpolation, cast pairing, and hit attribution.
 * `src/replay/scene.ts` - 3D positioning, shared cameras, and local art.
-* `src/replay/rooms.ts` - Barrow Deeps room table (pins, models, ability art).
+* `src/replay/rooms.ts` - boss room table (pins, models, ability art).
 * `src/replay/wowf.ts` - packed mesh decoder, floor heights, room and model loading.
 * `src/replay/effects.ts` - spell effects, weather and model poses after the WoWF Guides engine, placed at logged cast and hit times and positions.

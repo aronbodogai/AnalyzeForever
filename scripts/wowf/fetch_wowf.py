@@ -1,12 +1,14 @@
-"""Download the WoWF Guides Barrow Deeps 3D rooms, models, textures and ability art
-(used with the author's permission) into the project's public/wowf folder.
+"""Download the WoWF Guides 3D rooms, models, textures and ability art of one raid page
+(used with the author's permission) into the project's public/wowf folder. Bosses from
+other pages already in the manifest are kept.
 
-usage: python -I fetch_wowf.py <guide.html> <out dir>
+usage: python -I fetch_wowf.py <guide.html> <out dir> [page, default barrow-deeps]
 """
 import json, os, re, sys, time, urllib.request
 
-BASE = 'https://wowfguides.com/barrow-deeps/'
 html_path, out = sys.argv[1], sys.argv[2]
+PAGE = sys.argv[3] if len(sys.argv) > 3 else 'barrow-deeps'
+BASE = f'https://wowfguides.com/{PAGE}/'
 s = open(html_path, encoding='utf-8').read()
 
 def get(rel):
@@ -14,7 +16,7 @@ def get(rel):
     if os.path.exists(dest):
         return dest
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    req = urllib.request.Request(BASE + rel, headers={'User-Agent': 'Mozilla/5.0 AnalyzeForever asset sync'})
+    req = urllib.request.Request(BASE + rel, headers={'User-Agent': 'Mozilla/5.0'})
     with urllib.request.urlopen(req, timeout=60) as r:
         data = r.read()
     open(dest, 'wb').write(data)
@@ -66,16 +68,26 @@ for rel in sorted(imgs):
 
 # ability name -> picture, from the tooltip tables
 tips = {}
-for m in re.finditer(r"LTIPS\((\{.*?\})\)", s):
+decoder = json.JSONDecoder()
+for m in re.finditer(r"LTIPS\(", s):
     try:
-        table = json.loads(m.group(1))
+        table, _ = decoder.raw_decode(s, m.end())
     except ValueError:
         continue
     for img, tip in table.items():
-        if tip.get('n'):
+        if tip.get('n') and img.startswith('img/'):
             tips.setdefault(img.split('/')[1], {})[tip['n']] = img
 
-pins = json.loads(re.search(r"const MAP=(\{.*?\});", s).group(1))['pins']
-meta = {'source': BASE, 'bosses': bosses, 'pins': {p['id']: p['at'] for p in pins}, 'abilityArt': tips}
-open(os.path.join(out, 'manifest.json'), 'w', encoding='utf-8').write(json.dumps(meta, indent=1))
+# Pages with a single boss have no raid map; their room centre is in src/replay/rooms.ts.
+raid_map = re.search(r"const MAP=(\{.*?\});", s)
+pins = json.loads(raid_map.group(1))['pins'] if raid_map else []
+manifest = os.path.join(out, 'manifest.json')
+meta = json.load(open(manifest, encoding='utf-8')) if os.path.exists(manifest) else {}
+meta['source'] = 'https://wowfguides.com/'
+for b in bosses.values():
+    b['page'] = PAGE
+meta.setdefault('bosses', {}).update(bosses)
+meta.setdefault('pins', {}).update({p['id']: p['at'] for p in pins})
+meta.setdefault('abilityArt', {}).update(tips)
+open(manifest, 'w', encoding='utf-8', newline='\n').write(json.dumps(meta, indent=1))
 print('bosses', list(bosses), 'props', sorted(props))

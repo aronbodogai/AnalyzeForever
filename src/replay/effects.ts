@@ -1,5 +1,5 @@
 // Spell effects and model poses for the replay, after the procedural effects of
-// WoWF Guides (https://wowfguides.com/barrow-deeps/), used with the author's
+// WoWF Guides (https://wowfguides.com/), used with the author's
 // permission. The guide draws every effect in code: one shader over the floor
 // for rings, discs, arcs, arrows, a vortex, an ice or poison patch and a
 // shockwave; ground spikes, projectiles, particle bursts, see-through orbs and
@@ -10,7 +10,8 @@
 // hit, spawn and death in the replay picks its effect from the ability table
 // below, so every effect sits at the logged time and the logged positions.
 import * as THREE from 'three';
-import type { Mechanic, ReplayData } from '../analysis/replay';
+import type { Mechanic, Point, ReplayData } from '../analysis/replay';
+import { BREATH, LAVA, liftAt } from '../analysis/onyxia';
 import type { FightEvent } from '../types';
 import type { BossKey } from './rooms';
 
@@ -63,6 +64,8 @@ type Kind =
   | 'volley'     // projectiles from the caster to each player hit
   | 'summon'     // burst at the caster
   | 'blink'      // vanish and appear
+  | 'eruption'   // fire and rock up from a crack under each player hit
+  | 'run'        // fire on the ground along a flight across the room
   | 'portal';    // a lasting vortex at the caster
 
 interface Fx {
@@ -77,6 +80,10 @@ interface Fx {
   spikes?: boolean;
   /** Cone half-angle in radians. */
   half?: number;
+  /** Cone behind the caster instead of in front. */
+  rear?: boolean;
+  /** Flames fill the cone when it lands. */
+  fire?: boolean;
 }
 
 // Colours and radii follow the guide's diagrams for each ability.
@@ -149,12 +156,25 @@ const FX: Record<number, Fx> = {
   1296695: { kind: 'summon', col: '#7be05a', pose: 'roar' },                                  // Fel Infusion
   1295983: { kind: 'summon', col: '#b9a06a', pose: 'roar', spikes: true, shake: .4 },         // Cave In
   1295981: { kind: 'nova', col: '#7be05a', r: 16, pose: 'roar', shake: .3 },                  // Might of the Legion
+  // Onyxia. Reaches are a little longer than the guide's diagrams: measured from her centre
+  // to the players hit in seven logs.
+  19983: { kind: 'melee', col: '#ffb36b', pose: 'lunge' },                                    // Cleave
+  18435: { kind: 'cone', col: '#ff6a3d', r: 30, half: 1, fire: true, pose: 'throw', shake: .15 },         // Flame Breath
+  15847: { kind: 'cone', col: '#ffb36b', r: 30, half: 1.4, rear: true, pose: 'spin', shake: .2 }, // Tail Sweep
+  18500: { kind: 'cone', col: '#ffe0b0', r: 20, half: .6, pose: 'lunge', shake: .15 },        // Wing Buffet
+  19633: { kind: 'melee', col: '#ffb36b', pose: 'lunge', shake: .2 },                         // Knock Away
+  18392: { kind: 'toss', col: '#ff8a3d', r: 6, pose: 'throw', shake: .1 },                    // Fireball
+  [BREATH]: { kind: 'run', col: '#ff8c32', r: 25, pose: 'chan', last: 6 },                    // Breath
+  22686: { kind: 'nova', col: '#b48cff', r: 35, pose: 'roar', shake: .5 },                    // Bellowing Roar
+  20279: { kind: 'summon', col: '#b48cff' },                                                  // Summon Player
+  1298437: { kind: 'summon', col: '#ff6a3d', pose: 'roar' },                                  // Ignite Weapon
+  1298428: { kind: 'nova', col: '#ff7a4a', r: 12, pose: 'chan', shake: .2 },                  // Blast Nova
 };
 
 /** True when the ability has its own drawn effect (the scene then skips its plain footprint). */
 export const hasEffect = (abilityID: number) => abilityID in FX;
 /** True when the effect already draws a line from caster to target. */
-export const effectDrawsLine = (abilityID: number) => ['toss', 'mark', 'bolt', 'chain'].includes(FX[abilityID]?.kind ?? '');
+export const effectDrawsLine = (abilityID: number) => ['toss', 'mark', 'bolt', 'chain', 'run'].includes(FX[abilityID]?.kind ?? '');
 
 /** Effects for hits that no listed cast explains (totems, adds, pools), by damage ability. */
 const HAZARD_FX: Record<number, Fx> = {
@@ -163,6 +183,7 @@ const HAZARD_FX: Record<number, Fx> = {
   1296422: { kind: 'volley', col: '#7be05a' },          // Fel Blast (imps)
   1306262: { kind: 'aoe', col: '#c39bff', r: 2 },       // Unstable Amethyst
   1295641: { kind: 'aoe', col: '#7fb2ff', r: 2 },       // Arcane Cascade
+  [LAVA]: { kind: 'eruption', col: '#ff8c32', r: 3 },   // Lava Eruption
 };
 
 /** The guide's weather and spike colours per room. */
@@ -176,6 +197,7 @@ const ROOM_LOOK: Partial<Record<BossKey, { weather?: { kind: 'snow' | 'motes' | 
   ravus: { spike: 0xff7ad9, glow: 0x5a1440 },
   sonya: { weather: { kind: 'motes', color: 0xb9a6ff, base: .1 }, spike: 0x8a6cff, glow: 0x24145a },
   umbrinoth: { weather: { kind: 'embers', color: 0xff7a33, base: .35 }, spike: 0xff6a2a, glow: 0x6b1d05 },
+  onyxia: { weather: { kind: 'embers', color: 0xff8a3d, base: .16 }, spike: 0xff7a2a, glow: 0x6a1a00 },
 };
 
 // ---------------------------------------------------------------- ground shader
@@ -223,9 +245,11 @@ void main(){
       float edge=C.z*(0.88+0.16*noise(vec2(ang*2.2+3.0, 3.1)));
       float inside=1.0-smoothstep(edge-0.6, edge+0.2, r);
       float cr=smoothstep(0.6,0.66,noise(p*1.25+7.0));
-      vec3 c=mix(col.rgb, vec3(1.0), 0.3*n + 0.45*cr);
+      // P.x marks burning ground: it glows toward yellow instead of white.
+      vec3 hot=mix(vec3(1.0), vec3(1.0,0.72,0.12), P.x);
+      vec3 c=mix(col.rgb, hot, 0.3*n + 0.45*cr);
       over(c, inside*col.a*(0.5+0.4*n));
-      over(mix(col.rgb,vec3(1.0),0.6), (1.0-smoothstep(0.0,0.45+px,abs(r-edge)))*col.a*0.85);
+      over(mix(col.rgb,hot,0.6), (1.0-smoothstep(0.0,0.45+px,abs(r-edge)))*col.a*mix(0.85,0.3,P.x));
     } else {
       float w=max(C.w,0.1);
       float band=exp(-pow((r-C.z)/w,2.0));
@@ -285,7 +309,7 @@ const hex = (c: string) => new THREE.Color(c);
 const v2 = (p: THREE.Vector3): V2 => [p.x, p.z];
 const BURST_N = 40;
 
-export function createEffects(scene: THREE.Scene, replay: ReplayData, room: BossKey | null) {
+export function createEffects(scene: THREE.Scene, replay: ReplayData, room: BossKey | null, weatherCentre?: Point) {
   const disposables: { dispose(): void }[] = [];
   const own = <T extends { dispose(): void }>(o: T) => { disposables.push(o); return o; };
   const look = room ? ROOM_LOOK[room] : undefined;
@@ -311,7 +335,7 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
   const strokes: Stroke[] = [];
   const ring = (p: THREE.Vector3, r: number, col: string, a: number, o: RingOpts = {}) => circles.push({ p: v2(p), r, col, a, kind: 0, ...o });
   const vort = (p: THREE.Vector3, r: number, col: string, a: number, sp = 3) => circles.push({ p: v2(p), r, col, a, kind: 1, sp, w: 0 });
-  const patch = (p: THREE.Vector3, r: number, col: string, a: number) => circles.push({ p: v2(p), r, col, a, kind: 2 });
+  const patch = (p: THREE.Vector3, r: number, col: string, a: number, fire = 0) => circles.push({ p: v2(p), r, col, a, kind: 2, fill: fire });
   const wave = (p: THREE.Vector3, r: number, w: number, col: string, a: number, fill = 0) => circles.push({ p: v2(p), r, col, a, kind: 3, w, fill });
   const arrow = (a: THREE.Vector3, b: THREE.Vector3, col: string, al: number, o: Partial<Stroke> = {}) => strokes.push({ a: v2(a), b: v2(b), col, al, ...o });
   const bolt = (a: THREE.Vector3, b: THREE.Vector3, col: string, al: number, s: number, seed = 1, w = .32) => {
@@ -390,7 +414,7 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
     p.userData.v = v; return p;
   });
 
-  // ---- weather, round the boss
+  // ---- weather, round the boss, or filling a closed room from its centre
   const WX = look?.weather;
   const WXN = WX ? 700 : 0;
   const wxSeed: [number, number, number, number][] = [];
@@ -508,7 +532,9 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
           break;
         }
         case 'toss': {
-          const land = m.impacts[0] ? ctx.hitAt(m.impacts[0]) : tgtAtCast;
+          // It bursts on its target; the splash can be logged first.
+          const main = m.impacts.find(e => e.targetID === m.targetID) ?? m.impacts[0];
+          const land = main ? ctx.hitAt(main) : tgtAtCast;
           const spot = land ?? tgtAtCast; if (!spot || !src) break;
           const r = fx.r ?? 4;
           const k = clamp((s - s0) / cast);
@@ -518,7 +544,7 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
             arrow(src, spot, '#ffe1a6', .55, { w: .22, dash: .9, head: 1.1 });
           }
           const flight = Math.min(.9, Math.max(.35, hit - s1 + .5));
-          projs.push({ t0: hit - flight, t1: hit, from: src.clone().setY(src.y + 3.2), to: spot, col: cnum, r: fx.r && fx.r > 3 ? 1.5 : .8, arc: 4 });
+          projs.push({ t0: hit - flight, t1: hit, from: src.clone().setY(src.y + 3.2 + 7 * liftAt(replay.flights, m.sourceID, t)), to: spot, col: cnum, r: fx.r && fx.r > 3 ? 1.5 : .8, arc: 4 });
           const u = s - hit;
           if (u >= 0 && u < 1.2) ring(spot, r, '#ffffff', (1 - u / 1.2), { w: .45, fill: .35 * (1 - u / 1.2), glow: 1 });
           bursts.push({ t: hit, at: spot, col: 0xffffff, up: 2.2, spread: 1.4 });
@@ -550,10 +576,50 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
           const face = ctx.facingOf(m.sourceID, Math.min(t, (m.end ?? m.success ?? m.start)));
           if (face == null) break;
           // Logged facing is clockwise from east; the shader's angle is atan2(z, x) with z south, the same sense.
-          const d = face, half = fx.half ?? .5, R = fx.r ?? 12;
+          const d = face + (fx.rear ? Math.PI : 0), half = fx.half ?? .5, R = fx.r ?? 12;
           if (s >= s0 - .2 && s < hit) ring(src, R, col, .8, { w: .34, fill: .2, a0: d - half, a1: d + half, glow: .6 });
           const u = s - hit;
-          if (u >= 0 && u < 1) ring(src, R, '#ffffff', (1 - u), { w: .4, fill: .45 * (1 - u), a0: d - half, a1: d + half, glow: 1 });
+          if (u >= 0 && u < 1) ring(src, R, fx.fire ? '#ffb347' : '#ffffff', (1 - u), { w: .4, fill: .45 * (1 - u), a0: d - half, a1: d + half, glow: 1 });
+          if (fx.fire && u >= -.5 && u < 1.3) {
+            // Flames roll outward from her head across the cone.
+            const at = (a: number, r: number) => new THREE.Vector3(src.x + Math.cos(a) * r, src.y, src.z + Math.sin(a) * r);
+            const mouth = at(d, 8).setY(src.y + 7);
+            for (let i = 0; i < 7; i++) {
+              const a = d + half * .78 * (i / 3 - 1), r = R * (i % 2 ? .52 : .8), t0 = hit - .5 + .05 * i;
+              projs.push({ t0, t1: t0 + .45, from: mouth, to: at(a, r), col: cnum, r: 1.1, arc: 0 });
+              const v = s - t0 - .3;
+              if (v > 0) patch(at(a, r), R * .22 * eout(v / .3), '#ff8c32', .8 * clamp((1.3 - u) / .7), 1);
+            }
+          }
+          break;
+        }
+        case 'run': {
+          const run = replay.breaths.find(b => b.id === m.sourceID && b.castStart === m.start);
+          if (!run) { if (src && s >= s0 && s < s1) ring(src, 6, col, .9, { w: .45, dash: .9, sp: 1.2, fill: .12, glow: 1 }); break; }
+          const from = ctx.ground(run.from), to = ctx.ground(run.to), half = fx.r ?? 25;
+          const along = to.clone().sub(from).setY(0), length = along.length(); along.normalize();
+          const side = new THREE.Vector3(-along.z, 0, along.x);
+          const spot = (d: number, off: number) => { const p = from.clone().addScaledVector(along, d).addScaledVector(side, off); p.y = from.y + (to.y - from.y) * d / length; return p; };
+          const r0 = run.start / 1000, r1 = run.end / 1000, gone = r1 + 4;
+          // The lane while she draws breath, taken from where she then flew.
+          if (s >= s0 && s < r1) {
+            const k = clamp((s - s0) / Math.max(.3, r0 - s0));
+            for (const e of [-half, half]) arrow(spot(0, e), spot(length, e), '#ff4a2a', .35 + .55 * k, { w: .5, dash: 2.4, head: 0 });
+            if (s < r0) arrow(spot(4, 0), spot(length, 0), '#ffe1a6', .4 + .4 * k, { w: .5, dash: 2, head: 4 });
+          }
+          if (s < r0 || s > gone) break;
+          // Fire below her, row by row as she passes, then burning out.
+          const rows = Math.max(2, Math.round(length / 14)), here = ctx.posOf(m.sourceID, t);
+          for (let i = 0; i <= rows; i++) {
+            const d = length * i / rows, at = r0 + (r1 - r0) * i / rows;
+            if (s < at) {
+              if (at - s < .3 && here) projs.push({ t0: at - .3, t1: at, from: here.clone().setY(here.y + 9), to: spot(d, 0), col: cnum, r: 1.2, arc: 0 });
+              continue;
+            }
+            const a = clamp((s - at) / .25) * clamp((gone - s) / 2.5);
+            for (const off of [-16, 0, 16]) patch(spot(d, off), 10, col, .75 * a, 1);
+            bursts.push({ t: at, at: spot(d, 0), col: 0xffb36b, up: 2.6, spread: 3 });
+          }
           break;
         }
         case 'chain': {
@@ -678,6 +744,11 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
       } else if (fx.kind === 'volley') {
         const from = ctx.posOf(e.sourceID, e.t), at = ctx.hitAt(e); if (!from || !at || u > .5) continue;
         projs.push({ t0: e.t / 1000 - .4, t1: e.t / 1000, from: from.clone().setY(from.y + 1.2), to: at, col: cnum, r: .35, arc: .8 });
+      } else if (fx.kind === 'eruption') {
+        const at = ctx.hitAt(e); if (!at || u < 0 || u > 1.6) continue;
+        patch(at, (fx.r ?? 3) * eout(u / .2), col, .85 * clamp((1.6 - u) / .8), 1);
+        spikes.push({ t: e.t / 1000, at });
+        bursts.push({ t: e.t / 1000, at, col: cnum, up: 2.4, spread: .9 });
       } else {
         const at = ctx.hitAt(e); if (!at || u < 0 || u > 1) continue;
         ring(at, fx.r ?? 2, col, (1 - u) * .7, { w: .3, fill: .15 * (1 - u), glow: .6 });
@@ -752,7 +823,7 @@ export function createEffects(scene: THREE.Scene, replay: ReplayData, room: Boss
     });
     // Weather drifts with fight time, so it freezes when the replay pauses.
     if (WX && wx.visible) {
-      const centre = ctx.posOf(bossID, t);
+      const centre = weatherCentre ? ctx.ground(weatherCentre) : ctx.posOf(bossID, t);
       if (centre) {
         const rise = WX.kind === 'motes' || WX.kind === 'spores' || WX.kind === 'embers';
         const speed = WX.kind === 'snow' ? 2.2 : WX.kind === 'embers' ? 3 : .7;

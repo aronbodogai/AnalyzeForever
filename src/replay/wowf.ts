@@ -1,5 +1,5 @@
-// Barrow Deeps rooms, boss models and ability art from WoWF Guides
-// (https://wowfguides.com/barrow-deeps/), used with the author's permission.
+// Boss rooms, models and ability art from WoWF Guides (Barrow Deeps and
+// Onyxia's Lair, https://wowfguides.com/), used with the author's permission.
 // The files live in public/wowf; scripts that rebuild them are described in
 // public/wowf/CREDITS.md.
 //
@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { wowfBase as base, type ModelSpec, type RoomInfo } from './rooms';
 
-export { abilityArt, modelFor, roomFor, toLocal, type BossKey, type ModelSpec, type RoomInfo } from './rooms';
+export { abilityArt, guideURL, modelFor, roomFor, toLocal, type BossKey, type ModelSpec, type RoomInfo } from './rooms';
 
 // ---------- packed mesh files
 
@@ -249,7 +249,7 @@ export async function loadRoom(room: RoomInfo, onTexture: () => void): Promise<L
   const dir = `3d/${room.key}/`;
   const [arena, context] = await Promise.all([
     json<{ wmo: PackedMesh }>(dir + 'arena.json'),
-    json<PackedMesh>(dir + 'context.json').catch(() => null),
+    room.standalone ? null : json<PackedMesh>(dir + 'context.json').catch(() => null),
   ]);
   const root = new THREE.Group();
   root.add(buildMesh(arena.wmo, { dir, onTexture, tint: room.tint }));
@@ -260,7 +260,7 @@ export async function loadRoom(room: RoomInfo, onTexture: () => void): Promise<L
     for (const part of context.m) rasterFloor(floor, p, decode(part.i, Uint16Array), y => y < 6 && y > -12, 1);
   }
   const p = positions(arena.wmo);
-  for (const part of arena.wmo.m) rasterFloor(floor, p, decode(part.i, Uint16Array), y => y <= 5, 2);
+  for (const part of arena.wmo.m) rasterFloor(floor, p, decode(part.i, Uint16Array), y => y <= (room.walk ?? 5), 2);
   closeHoles(floor);
   return { root, floor, dispose: () => disposeGroup(root) };
 }
@@ -272,7 +272,7 @@ export async function loadFloor(room: RoomInfo): Promise<Floor> {
   return loaded.floor;
 }
 
-export async function loadModel(room: RoomInfo, spec: ModelSpec, onTexture: () => void) {
+export async function loadModel(room: RoomInfo, spec: Pick<ModelSpec, 'file' | 'scale' | 'ghost'>, onTexture: () => void) {
   const dir = `3d/${room.key}/`;
   const mesh = await json<PackedMesh>(dir + spec.file);
   const model = buildMesh(mesh, { dir, onTexture, ghost: spec.ghost });

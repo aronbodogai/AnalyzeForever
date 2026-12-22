@@ -1,22 +1,27 @@
 /**
- * The site's only server code: takes a problem report, checks its CAPTCHA and posts it to Discord.
+ * The site's only server code. /api/wcl reads public reports (wcl.ts); /api/report takes a problem
+ * report, checks its CAPTCHA and posts it to Discord.
  * Everything else is static files, served without running this Worker (see wrangler.jsonc).
  */
-export interface Env {
-  /** The site's own address, e.g. https://analyzeforever.aroncreates.com. */
-  PUBLIC_ORIGIN: string;
-  /** Secrets, set with `npx wrangler secret put <name>`. */
-  TURNSTILE_SECRET?: string;
-  DISCORD_WEBHOOK_URL?: string;
-  REPORT_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
-}
+import { type Env, reply } from './shared';
+import { handleWcl } from './wcl';
 
 const MAX_BODY = 1_000_000;
 const ACTION = 'report';
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    if (new URL(request.url).pathname !== '/api/report') return reply(404, 'Not found.');
+  async fetch(request: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api/wcl') {
+      if (request.method !== 'GET') return reply(405, 'Use GET.');
+      try {
+        return await handleWcl(request, env, ctx);
+      } catch (error) {
+        console.error('Warcraft Logs request failed', error instanceof Error ? error.message : 'unknown error');
+        return reply(502, 'Warcraft Logs did not answer. Try again in a minute, or sign in with Warcraft Logs.', { signIn: true });
+      }
+    }
+    if (pathname !== '/api/report') return reply(404, 'Not found.');
     if (request.method !== 'POST') return reply(405, 'Use POST.');
     try {
       return await handleReport(request, env);
@@ -107,7 +112,3 @@ const field = (value: unknown, max: number) => typeof value === 'string' ? value
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-
-const reply = (status: number, error?: string) => Response.json(error ? { error } : { ok: true }, {
-  status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
-});

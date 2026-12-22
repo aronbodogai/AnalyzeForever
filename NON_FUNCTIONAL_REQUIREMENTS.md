@@ -2,7 +2,7 @@
 
 Draft for review, 2026-12-22. It combines the party game template's requirements that apply here with new ones for this project. Template requirements keep their IDs, so gaps in the numbering are requirements that do not apply or were dropped.
 
-- **Scope:** a React single-page app that reads and analyzes Warcraft Logs reports in the browser, and one Cloudflare Worker endpoint, `/api/report`, that passes problem reports to Discord.
+- **Scope:** a React single-page app that reads and analyzes Warcraft Logs reports in the browser, and a small Cloudflare Worker with two endpoints: `/api/wcl` reads public reports with the site's own Warcraft Logs client, and `/api/report` passes problem reports to Discord.
 - **Out of scope:** accounts of our own, server-side storage, offline use, languages other than English, access for AI agents.
 - **Origin:** *As is* keeps the template's intent, with game-only wording removed. *Adapted* means the requirement was rewritten for this project. *New* means it was written for this project.
 - **Status** is from a code read, typecheck and build on 2026-12-22: *Met*, *Partly*, *Gap* or *Not checked*. Update it when the work is done.
@@ -32,9 +32,9 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
 | NFR-PERF-2 | Pull analysis is fast | Each tab's analysis takes ≤ 1 s† after the events have loaded, for the longest saved test pull | Timer around the analysis functions | Adapted | Not checked |
-| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a phone; all JavaScript ≤ 300 KB gzip, with the replay loaded only when opened | `vite build` size report; phone stopwatch | As is | Partly: `npm run check` enforces the size, now 283 KB in total; load time not measured |
-| NFR-PERF-4 | Smooth replay | 60 fps on a mid-range phone; honours `prefers-reduced-motion` | Browser performance panel with both motion settings | As is | Partly: reduced motion handled in the replay; frame rate not measured |
-| NFR-PERF-6 | Report endpoint rate | ≤ 5 reports per minute per address; excess gets a 429 and is not sent on | Send 6 reports within a minute | Adapted | Met in code |
+| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a phone; all JavaScript ≤ 300 KB gzip, with the replay loaded only when opened | `vite build` size report; phone stopwatch | As is | Partly: `npm run check` enforces the size, now 289 KB in total; load time not measured |
+| NFR-PERF-4 | Smooth replay | 60 fps on a mid-range phone; honours `prefers-reduced-motion` | Browser performance panel with both motion settings | As is | Partly: 60 fps on a PC with real logs, including Onyxia with 40 players; not measured on a phone |
+| NFR-PERF-6 | Report endpoint rate | ≤ 5 reports per minute per address; excess gets a 429 and is not sent on | Send 6 reports within a minute | Adapted | Met: Worker test |
 | NFR-PERF-7 | Replay download size | The files in each boss room's own folder total ≤ 1 MB† | Folder sizes under `public/wowf/3d` | New | Partly: largest is about 660 KB; shared textures are not counted |
 
 ## Capacity
@@ -61,9 +61,9 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | --- | --- | --- | --- | --- | --- |
 | NFR-SEC-3 | Sign-in tokens | PKCE sign-in with ≥ 128 random bits in both `state` and verifier; tokens stay in the browser and go only to Warcraft Logs | Review `src/wcl/auth.ts`; network tab | Adapted | Partly: `state` has 96 random bits |
 | NFR-SEC-4 | LAN exposure | The dev server listens on this machine only, unless started with an explicit `--host` | Check the address Vite prints | As is | Met: the dev server listens on this machine only |
-| NFR-SEC-5 | Secrets | Secrets live only in ignored local files or Cloudflare secrets; the public Warcraft Logs client ID is not a secret | Secret scan locally and in CI | As is | Met: scanned by `npm run check` and CI |
+| NFR-SEC-5 | Secrets | Secrets live only in ignored local files or Cloudflare secrets; the sign-in client's ID is not a secret, but the Worker's own Warcraft Logs client has one | Secret scan locally and in CI | As is | Met: scanned by `npm run check` and CI |
 | NFR-SEC-6 | Personal data | No analytics or trackers; the report form says that character names and table data are sent | Network tab; read the report form | Adapted | Partly: no trackers found; the form does not mention character names |
-| NFR-SEC-7 | Report spam | Every report passes a CAPTCHA checked on the server, plus the NFR-PERF-6 limit | Send a report without a valid token; expect a 403 | Adapted | Met in code |
+| NFR-SEC-7 | Report spam | Every report passes a CAPTCHA checked on the server, plus the NFR-PERF-6 limit | Send a report without a valid token; expect a 403 | Adapted | Met: Worker tests |
 | NFR-SEC-8 | Content security policy | The browser may run scripts from, and connect to, only the hosts the app needs | Read the response headers; every tab and the report form still work | New | Gap: the policy only blocks embedding |
 | NFR-SEC-9 | Outside text | Text from logs, Wowhead and users is never rendered as HTML | Search check in the quality gate | New | Met in code |
 
@@ -72,11 +72,11 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
 | NFR-UX-1 | Screen sizes | 360 px to 1920 px wide; the page never scrolls sideways, wide tables scroll in their own area | Emulate 360, 1440 and 1920 px | Adapted | Not checked |
-| NFR-UX-2 | Accessibility | WCAG 2.2 AA contrast; everything works by keyboard; icon buttons are labelled; state is never shown by colour alone | axe scan; keyboard-only pass over all tabs | As is | Partly: axe finds nothing on any tab with a made-up log, and sorting and the dialog work by keyboard; no full keyboard pass on a real log |
+| NFR-UX-2 | Accessibility | WCAG 2.2 AA contrast; everything works by keyboard; icon buttons are labelled; state is never shown by colour alone | axe scan; keyboard-only pass over all tabs | As is | Partly: with a real log, axe finds only class and parse colours below 4.5:1 (shaman blue 3.9, epic purple 3.9); sorting and the dialog work by keyboard; no full keyboard pass |
 | NFR-UX-3 | Design system | `design.md` is the visual source of truth: dark theme, colour tokens on `:root`, amber for actions, focus and selection | Visual review against `design.md` | Adapted | Not checked |
 | NFR-UX-4 | Onboarding | A new user gets from a report link to results in ≤ 2 minutes; sign-in, advanced combat logging and the ticked abilities are explained where they come up | Watch one new user | Adapted | Not checked |
 | NFR-UX-5 | Dialogs | Every dialog closes with its close button, Escape and a click outside | Manual check per dialog | As is | Met: checked in the browser |
-| NFR-UX-6 | Touch targets | ≥ 44×44 px on phones | Measure in device emulation | As is | Met: measured at 390 px on every tab |
+| NFR-UX-6 | Touch targets | ≥ 44×44 px on phones | Measure in device emulation | As is | Met: measured at 390 px on every tab with a real log |
 | NFR-UX-7 | Favicon | Transparent and legible on light and dark tabs; SVG plus 16, 32 and 48 px | Look at the icon on both tab colours | As is | Partly: files added; not yet seen on both tab colours |
 | NFR-UX-10 | Shareable views | A link reopens the same view, including the replay's time and selected mechanic | Open a copied link in another browser | New | Partly: links carry the pull and tab only |
 | NFR-UX-11 | Changed ability ticks | Overview shows when the ticked abilities differ from the defaults and has a "Reset to default" button | Tick an ability, reload, reset | New | Gap |
@@ -128,7 +128,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
-| NFR-DONE-1 | Credentials checked | Before a deploy: Warcraft Logs client ID set, and `TURNSTILE_SECRET` and `DISCORD_WEBHOOK_URL` present on the Worker | Script that reports what is missing, never the values | Adapted | Gap: no script |
+| NFR-DONE-1 | Credentials checked | Before a deploy: Warcraft Logs client ID set, and `TURNSTILE_SECRET`, `DISCORD_WEBHOOK_URL`, `WCL_CLIENT_ID` and `WCL_CLIENT_SECRET` present on the Worker | Script that reports what is missing, never the values | Adapted | Gap: no script |
 | NFR-DONE-2 | Checked on a real log | Replay changes are checked on a real report, Chillhowl first, for positions, cast timing and hits; other changes on a real kill and wipe | Note in the pull request naming the log | Adapted | Replay rule is in `AGENTS.md`; the rest is new |
 | NFR-DONE-3 | Findings closed | No open blocking finding from that check or from problem reports about the changed area | Pull request review | Adapted | New |
 | NFR-DONE-4 | Quality gate passes | `npm run check` passes locally and in CI | CI status on the pull request | As is | Partly: `npm run check` passes locally; CI has not run yet |

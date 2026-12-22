@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CLASS_COLORS, fmtTime } from '../analysis/overview';
 import { ReportProblem, type ReportContext } from './ReportProblem';
 import {
-  buildPreparation, COLUMNS, ELIXIR_GROUPS, GROUPS, groupMedians, ITEMS, RAID_BUFFS, SLOTS, STAT_COLUMNS,
+  buildPreparation, COLUMNS, ELIXIR_GROUPS, GROUPS, ITEMS, RAID_BUFFS, SLOTS, specLabel, STAT_PROFILES, statProfileOf,
   type Need, type Owned, type PrepRow, type Profile,
 } from '../analysis/preparation';
 import type { FightData, Report } from '../types';
@@ -10,6 +10,8 @@ import { ITEM_BY_NAME, ITEM_ICON } from '../analysis/itemIds';
 import { iconUrl, loadPreparation, type PlayerPrep } from '../wcl/api';
 import type { CardSource } from '../wcl/wowhead';
 import { HoverInfo } from './InfoCard';
+import { gearHit, type GearHit } from '../analysis/gearHit';
+import { statPriorityOf, type HitTarget } from '../analysis/statPriorities';
 
 const PROFILE_LABEL: Record<Profile, string> = {
   tank: 'tank',
@@ -210,50 +212,152 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
   );
 }
 
+/** Warcraft Logs' own page for a player in this pull, where the character sheet values come from. */
+const wclPlayerUrl = (context: ReportContext, id: number) =>
+  `https://forever.warcraftlogs.com/reports/${context.reportCode}?fight=${context.fightID}&type=summary&source=${id}`;
+
+/** Share of a Timesaver target below which a value is marked red. */
+const TARGET_SHARE = 0.8;
+
 function StatsCard({ rows, context }: { rows: PrepRow[]; context: ReportContext }) {
-  const medians = useMemo(() => groupMedians(rows), [rows]);
+  // The log has no hit value, so hit is read off each player's gear.
+  const [hit, setHit] = useState<Map<number, GearHit>>(new Map());
+  useEffect(() => {
+    let live = true;
+    Promise.all(rows.map((r) => gearHit(r.gear).then((h) => [r.id, h] as const))).then((list) => { if (live) setHit(new Map(list)); });
+    return () => { live = false; };
+  }, [rows]);
   if (!rows.some((r) => r.stats)) return null;
-  // Columns the game logged as zero for everyone (haste in most logs) say nothing.
-  const cols = STAT_COLUMNS.filter((c) => rows.some((r) => r.stats?.[c.key]));
   return (
     <section className="card table-card">
       <h3 className="prep-title">Stats<ReportProblem context={context} players={rows.map((r) => r.name)} /></h3>
       <p className="muted small prep-note">
-        Character sheet values the game logged at the pull, buffs included. Red marks a value well below others of the same role (under 85% of the role's median). Hit chance is not in the log.
+        Character sheet values the game logged at the pull, buffs included, in one table per stat profile: specs that
+        want the same stats. Players are checked against their own spec's targets from Timesaver's guides, not against
+        each other: red marks hit from gear under 80% of what the spec needs from gear. Hover a value for the spec's stat
+        priority. Hit is read off gear; expertise, defense and spell power are not in the log.
       </p>
-      <table className="players prep-table">
-        <thead>
-          <tr>
-            <th>Player</th>
-            <th className="num">Item level</th>
-            {cols.map((c) => (
-              <th key={c.key} className="num">
-                {c.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <Grouped rows={rows} cols={cols.length + 2}>
-            {(r) => (
-              <>
-                <td className="num">{r.itemLevel ?? '—'}</td>
-                {cols.map((c) => {
-                  const v = r.stats?.[c.key];
-                  const med = medians.get(r.group)?.[c.key];
-                  const low = v !== undefined && med && c.matters.includes(r.group) && v < med * 0.85;
+      {STAT_PROFILES.map((profile) => {
+        const list = rows.filter((r) => r.stats && statProfileOf(r) === profile.key);
+        if (!list.length) return null;
+        // Columns the game logged as zero for everyone here (haste in most logs) say nothing.
+        const cols = profile.columns.filter((c) => list.some((r) => r.stats?.[c.key]));
+        const withHit = list.some((r) => statPriorityOf(r.className, r.spec)?.hit) || profile.key === 'tank';
+        return (
+          <div key={profile.key} className="stat-profile">
+            <h4 className="stat-profile-title">
+              {profile.label} <span className="muted small">{profile.specs}</span>
+            </h4>
+            <table className="players prep-table stat-table">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th className="num">Item level</th>
+                  {cols.map((c) => <th key={c.key} className="num">{c.label}</th>)}
+                  {withHit && <th className="num">Hit from gear</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((r) => {
+                  const h = hit.get(r.id);
+                  const target = statPriorityOf(r.className, r.spec)?.hit;
+                  const value = h && (target?.kind === 'spell' ? h.spell : h.melee);
+                  const low = target && value != null && value < target.gear * TARGET_SHARE;
                   return (
-                    <td key={c.key} className={`num ${c.matters.includes(r.group) ? '' : 'muted'} ${low ? 'bad' : ''}`} title={med ? `Role median ${med}` : undefined}>
-                      {v ?? '—'}
-                    </td>
+                    <tr key={r.id}>
+                      <td className="prep-player">
+                        <span className="cls-dot" style={{ background: CLASS_COLORS[r.className] ?? '#999' }} />
+                        <span style={{ color: CLASS_COLORS[r.className] ?? undefined }}>{r.name}</span>{' '}
+                        <span className="muted small">{specLabel(r)}</span>
+                      </td>
+                      <td className="num">{r.itemLevel ?? '—'}</td>
+                      {cols.map((c) => {
+                        const v = r.stats?.[c.key];
+                        return (
+                          <td key={c.key} className="num">
+                            <HoverInfo name={`${c.label}: ${v ?? '—'}`} subtitle={`${r.name}, ${specLabel(r)}`}
+                              card={<StatCard context={context} player={r} value={v} />}>
+                              {v ?? '—'}
+                            </HoverInfo>
+                          </td>
+                        );
+                      })}
+                      {withHit && (
+                        <td className={`num ${low ? 'bad' : ''}`}>
+                          {!h ? '…' : (
+                            <HoverInfo name={`${target?.kind === 'spell' ? 'Spell hit' : 'Hit'} from gear: ${value}%`} subtitle={`${r.name}, ${specLabel(r)}`}
+                              card={<HitCard hit={h} target={target} player={r} low={!!low} />}>
+                              {value}%{target && <span className="muted"> / {target.gear}%</span>}
+                            </HoverInfo>
+                          )}
+                        </td>
+                      )}
+                    </tr>
                   );
                 })}
-              </>
-            )}
-          </Grouped>
-        </tbody>
-      </table>
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
     </section>
+  );
+}
+
+function StatCard({ context, player, value }: { context: ReportContext; player: PrepRow; value?: number }) {
+  return (
+    <div className="stat-card">
+      <SpecPriority player={player} />
+      <p className="muted small">
+        Value {value ?? '—'} from the game's character sheet at the pull.{' '}
+        <a href={wclPlayerUrl(context, player.id)} target="_blank" rel="noreferrer">Open {player.name} on Warcraft Logs</a>
+      </p>
+    </div>
+  );
+}
+
+function SpecPriority({ player }: { player: PrepRow }) {
+  const p = statPriorityOf(player.className, player.spec);
+  if (!p) return null;
+  return (
+    <p className="small">
+      <a href={p.url} target="_blank" rel="noreferrer">Timesaver's {specLabel(player)} priority</a>: {p.priority.slice(0, 6).join(' > ')}
+      {p.priority.length > 6 ? ' > …' : ''}. <span className="muted">{p.note}</span>
+    </p>
+  );
+}
+
+function HitCard({ hit, target, player, low }: { hit: GearHit; target?: HitTarget; player: PrepRow; low: boolean }) {
+  const p = statPriorityOf(player.className, player.spec);
+  const kind = target?.kind ?? 'melee';
+  const items = hit.sources.filter((s) => s[kind]);
+  return (
+    <div className="stat-card">
+      {target && p ? (
+        <p>
+          <a href={p.url} target="_blank" rel="noreferrer">Timesaver</a> sets {specLabel(player)} {kind} hit at {target.target}%
+          {target.talents ? `, of which ${target.talents} comes from talents, so ${target.gear}% from gear` : ''}.{' '}
+          {low ? `Under 80% of it (${Math.round(target.gear * TARGET_SHARE * 10) / 10}%), so marked red.` : `Red below ${Math.round(target.gear * TARGET_SHARE * 10) / 10}%.`}
+        </p>
+      ) : <p>Timesaver gives no hit target for {specLabel(player)}, so this is not checked.</p>}
+      {items.length ? (
+        <table className="info-card-table">
+          <thead><tr><th>Item</th><th className="num">Hit</th></tr></thead>
+          <tbody>
+            {items.map((s) => (
+              <tr key={`${s.item.slot}:${s.name}`}>
+                <td><a href={`https://www.wowhead.com/forever/item=${s.item.id}`} target="_blank" rel="noreferrer">{s.name}</a></td>
+                <td className="num">{s[kind]}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>No worn item adds {kind} hit.</p>}
+      <p className="muted small">
+        Summed from each item's Wowhead text ("chance to hit by 1%"). Set bonuses count when enough pieces are worn; talents and buffs are not counted.
+        {hit.unread ? ` ${hit.unread} item${hit.unread > 1 ? 's' : ''} could not be read.` : ''}
+      </p>
+    </div>
   );
 }
 
@@ -336,11 +440,6 @@ function IconOrText({ icon, label }: { icon?: string; label: string }) {
   const [broken, setBroken] = useState(false);
   if (!icon || broken) return <span className="cons-text">{label}</span>;
   return <img className="cons-icon" src={iconUrl(icon)} alt={label} onError={() => setBroken(true)} />;
-}
-
-/** Hover card with only the content passed in, for things that are not a spell or item. */
-export function Hover({ card, children }: { card: ReactNode; children: ReactNode }) {
-  return <HoverInfo card={card}>{children}</HoverInfo>;
 }
 
 function Stat({ label, value, of, hint }: { label: string; value: number; of: number; hint?: string }) {

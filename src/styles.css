@@ -215,6 +215,14 @@ input[type=checkbox] { accent-color: var(--gold); }
 .prep-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .report-btn { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 3px 9px; font-size: 12px; font-weight: 400; }
 .report-btn:hover { color: var(--text); background: var(--hover); }
+/* The report button sits in the top right corner of every panel. */
+.report-btn { flex: none; }
+.overview-title { padding-bottom: 10px; }
+.sources .prep-title { align-items: flex-start; }
+.card.sources .prep-title, .rotation .prep-title, .position-review .prep-title { padding: 0; }
+.position-review .replay-title { margin: 0 0 10px; }
+.replay-damage { position: relative; }
+.replay-damage > .report-btn { position: absolute; top: 11px; right: 16px; }
 .report-backdrop { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: var(--text); background: rgba(0, 0, 0, .55); display: grid; place-items: center; padding: 16px; overflow: auto; font-size: 14px; font-weight: 400; }
 .report-backdrop::backdrop { background: none; }
 .report-dialog { width: min(440px, 100%); padding: 16px 18px; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
@@ -270,6 +278,13 @@ table.boss-mechanics th.pull-col a { text-decoration: underline; }
 .info-card-table { border-collapse: collapse; margin-top: 6px; font-size: 12px; width: 100%; }
 .info-card-table td { padding: 1px 8px 1px 0; white-space: nowrap; }
 .info-card-table td:last-child { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+.parse { font-size: 16px; }
+/* Stats: one table per stat profile. */
+.stat-profile + .stat-profile { margin-top: 6px; }
+.stat-profile-title { margin: 0; padding: 10px 16px 4px; font-size: 13px; color: var(--gold); font-weight: 600; }
+.stat-profile-title .muted { font-weight: 400; margin-left: 6px; }
+.stat-card p { margin: 0 0 6px; }
+.stat-card a { color: inherit; text-decoration: underline dotted; }
 
 /* Error screen and notice */
 .crash { max-width: 560px; margin: 40px auto; text-align: center; }

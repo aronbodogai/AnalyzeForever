@@ -1,15 +1,13 @@
 // Runs worker/index.ts in workerd, Cloudflare's own runtime, with the bindings from wrangler.jsonc.
-// Turnstile and Discord are replaced here, so no test ever reaches either service.
+// Turnstile, Discord and Warcraft Logs are replaced here, so no test ever reaches them.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
 import { after, before, beforeEach, test } from 'node:test';
 import { convertV4MiniflareOptions, Miniflare, Response } from 'miniflare';
+import { build } from 'vite';
 import { unstable_getMiniflareWorkerOptions as readConfig } from 'wrangler';
 
 const ORIGIN = 'https://analyzeforever.aroncreates.com';
-const script = stripTypeScriptTypes(readFileSync(new URL('../worker/index.ts', import.meta.url), 'utf8'));
-let mf, bare, calls, human, discordStatus, address = 0;
+let mf, bare, calls, human, discordStatus, wcl, address = 0;
 
 function outside(request) {
   const url = new URL(request.url);
@@ -23,10 +21,23 @@ function outside(request) {
       return new Response(null, { status: discordStatus });
     });
   }
+  if (url.hostname === 'www.warcraftlogs.com') {
+    if (url.pathname === '/oauth/token') return Response.json({ access_token: 'test-token' });
+    return request.json().then((question) => {
+      calls.push({ question, signedAs: request.headers.get('Authorization') });
+      return wcl(question);
+    });
+  }
   throw new Error('Unexpected request to ' + url.hostname);
 }
 
 before(async () => {
+  const { output } = await build({
+    configFile: false, publicDir: false, logLevel: 'error',
+    build: { ssr: 'worker/index.ts', write: false, rollupOptions: { output: { format: 'es' } } },
+  });
+  assert.equal(output.length, 1);
+  const script = output[0].code;
   const { workerOptions } = readConfig('wrangler.jsonc');
   const { compatibilityDate, compatibilityFlags, ratelimits, bindings } = workerOptions;
   const make = (secrets) => new Miniflare(convertV4MiniflareOptions({
@@ -35,7 +46,7 @@ before(async () => {
     bindings: { ...bindings, ...secrets },
     outboundService: outside,
   }));
-  mf = make({ TURNSTILE_SECRET: 'test', DISCORD_WEBHOOK_URL: 'https://discord.test/hook' });
+  mf = make({ TURNSTILE_SECRET: 'test', DISCORD_WEBHOOK_URL: 'https://discord.test/hook', WCL_CLIENT_ID: 'id', WCL_CLIENT_SECRET: 'test' });
   bare = make({});
   await Promise.all([mf.ready, bare.ready]);
 });
@@ -44,6 +55,7 @@ beforeEach(() => {
   calls = [];
   human = { success: true, action: 'report', hostname: new URL(ORIGIN).hostname };
   discordStatus = 204;
+  wcl = () => Response.json({ data: { reportData: { report: { code: 'x' } } } });
   address++;
 });
 
@@ -104,4 +116,52 @@ test('other paths, methods and missing secrets', async () => {
   assert.equal((await send({}, { path: '/api/other' })).status, 404);
   assert.equal((await send(null, { method: 'GET' })).status, 405);
   assert.equal((await send({ report: report(), token: 'ok' }, { to: bare })).status, 503);
+});
+
+const ask = (query, to = mf) => send(null, { to, path: '/api/wcl?' + query, method: 'GET' });
+const code = (letter) => letter.repeat(16);
+
+test('a public report is read with the site\'s client and then kept', async () => {
+  const first = await ask('q=report&code=' + code('a'));
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).data.reportData.report.code, 'x');
+  assert.equal(calls[0].signedAs, 'Bearer test-token');
+  assert.deepEqual(calls[0].question.variables, { code: code('a') });
+  // The copy is stored after the answer is sent.
+  for (let i = 0; i < 20 && calls.length < 2; i++) {
+    const before = calls.length;
+    assert.equal((await ask(`q=report&code=${code('a')}&extra=${i}`)).status, 200);
+    if (calls.length === before) return;
+  }
+  assert.fail('The answer was not kept.');
+});
+
+test('only the app\'s own questions are passed on', async () => {
+  for (const query of ['', 'q=other&code=' + code('b'), 'q=toString&code=' + code('b'), 'q=report&code=short',
+    'q=prep&code=' + code('b'), `q=events&code=${code('b')}&fight=1&start=9&end=1`]) {
+    assert.equal((await ask(query)).status, 400, query);
+  }
+  assert.equal((await send({}, { path: '/api/wcl' })).status, 405);
+  assert.deepEqual(calls, []);
+});
+
+test('private reports, an empty allowance and missing secrets ask for a sign-in', async () => {
+  const refused = async (query, status, to) => {
+    const answer = await ask(query, to);
+    assert.equal(answer.status, status);
+    assert.equal((await answer.json()).signIn, true);
+  };
+  wcl = () => Response.json({ data: { reportData: { report: null } } });
+  await refused('q=report&code=' + code('c'), 404);
+  wcl = () => new Response('', { status: 429 });
+  await refused('q=report&code=' + code('c'), 503);
+  wcl = () => new Response('', { status: 500 });
+  await refused('q=report&code=' + code('c'), 502);
+  await refused('q=report&code=' + code('c'), 503, bare);
+});
+
+test('one address can pass on 60 questions a minute', async () => {
+  const seen = [];
+  for (let i = 1; i <= 61; i++) seen.push((await ask(`q=prep&code=${code('d')}&fight=${i}`)).status);
+  assert.deepEqual([seen.filter((status) => status === 200).length, seen[60]], [60, 429]);
 });

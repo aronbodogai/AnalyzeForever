@@ -1,5 +1,5 @@
 {
- "source": "https://wowfguides.com/barrow-deeps/",
+ "source": "https://wowfguides.com/",
  "bosses": {
   "chillhowl": {
    "name": "Chillhowl",
@@ -124,6 +124,22 @@
     "infernal.json",
     "umbrinoth.json"
    ]
+  },
+  "onyxia": {
+   "name": "Onyxia",
+   "dir": "3d/onyxia/",
+   "origin": [
+    0.0,
+    -30.0
+   ],
+   "boss": "onyxia.json",
+   "files": [
+    "guard.json",
+    "onyfly.json",
+    "onyxia.json",
+    "whelp.json"
+   ],
+   "page": "onyxias-lair"
   }
  },
  "pins": {
@@ -247,6 +263,16 @@
    "Nether Tear": "img/umbrinoth/tear.jpg",
    "Fel Infusion": "img/umbrinoth/infusion.jpg",
    "Phase Explosion": "img/umbrinoth/phasex.jpg"
+  },
+  "onyxia": {
+   "Flame Breath": "img/onyxia/flamebreath.jpg",
+   "Tail Sweep": "img/onyxia/tailsweep.jpg",
+   "Ignite Weapon": "img/onyxia/ignite.jpg",
+   "Fireball": "img/onyxia/fireball.jpg",
+   "Breath": "img/onyxia/deepbreath.jpg",
+   "Bellowing Roar": "img/onyxia/roar.jpg",
+   "Blast Nova": "img/onyxia/blastnova.jpg",
+   "Wing Buffet": "img/onyxia/wingbuffet.jpg"
   }
  },
  "contextTextures": "3d/map/"

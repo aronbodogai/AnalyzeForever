@@ -4,7 +4,8 @@ import { ReportPage } from './pages/ReportPage';
 import { FightPage, FIGHT_TABS } from './pages/FightPage';
 import { BossPage } from './pages/BossPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { handleRedirect, logout, signedInHosts } from './wcl/auth';
+import { reportHost } from './wcl/api';
+import { getClientId, handleRedirect, login, logout, signedInHosts } from './wcl/auth';
 
 // Hash routes:
 //   #/                                  home
@@ -87,7 +88,10 @@ export default function App() {
             Sign out of Warcraft Logs
           </button>
         ) : (
-          <span className="muted small">Not signed in</span>
+          getClientId() && <button className="ghost" title="Only needed for private reports, or when the site is busy"
+            onClick={() => login(route.page === 'home' ? 'www' : reportHost(route.code)).catch((e) => setAuthError(String(e.message ?? e)))}>
+            Sign in
+          </button>
         )}
       </header>
       {authError && <div className="error banner" role="alert">{authError}</div>}

@@ -6,6 +6,7 @@ import type { RotationReference } from '../analysis/rotationReference';
 import type { FightData, Report } from '../types';
 import { iconUrl } from '../wcl/api';
 import { HoverInfo } from './InfoCard';
+import { ReportProblem } from './ReportProblem';
 
 /** Below this share of the simulated number, a value is marked as low. */
 const LOW = 0.75;
@@ -26,6 +27,10 @@ export function RotationCompare({ report, data, row, end, reference }: { report:
 
   return (
     <div className="rotation">
+      <h3 className="prep-title">Rotation · {row.name}<ReportProblem players={[row.name]} context={{
+        reportCode: report.code, fightID: data.fight.id, fightName: data.fight.name, tab: 'Gameplay', section: `Rotation of ${row.name}`,
+        snapshot: () => ({ player: row.name, spec: row.spec, reference: reference.url, ...rotation }),
+      }} /></h3>
       <p className="muted small">
         Compared with a simulated fight by <a href={reference.url} target="_blank" rel="noreferrer">SixtySim ↗</a> ({reference.updated}): one boss, 3 minutes, standing still, full raid buffs{reference.talents && `, talents ${reference.talents}`}. {reference.caveat && `${reference.caveat} `}Movement, extra targets or other talents change what is right, so read it as a guide.
       </p>

@@ -598,38 +598,82 @@ function listText(xs: string[]): string {
 }
 
 // ---------- Stats ----------
+/**
+ * Stat profiles: specs that want the same stats share a table, so a low value can be
+ * compared with players who gear the same way.
+ */
+export type StatProfile = 'tank' | 'strength' | 'agility' | 'caster' | 'healer';
+
 export interface StatColumn {
   key: keyof PlayerStats;
   label: string;
-  /** Groups for which this stat matters; low values there are flagged. */
-  matters: Group[];
 }
 
-export const STAT_COLUMNS: StatColumn[] = [
-  { key: 'stamina', label: 'Stamina', matters: ['tank'] },
-  { key: 'armor', label: 'Armor', matters: ['tank'] },
-  { key: 'strength', label: 'Strength', matters: ['melee'] },
-  { key: 'agility', label: 'Agility', matters: ['melee'] },
-  { key: 'intellect', label: 'Intellect', matters: ['ranged', 'healer'] },
-  { key: 'spirit', label: 'Spirit', matters: ['healer'] },
-  { key: 'critMelee', label: 'Melee crit', matters: ['melee'] },
-  { key: 'hasteMelee', label: 'Melee haste', matters: [] },
-  { key: 'hasteSpell', label: 'Spell haste', matters: [] },
+export const STAT_PROFILES: { key: StatProfile; label: string; specs: string; columns: StatColumn[] }[] = [
+  {
+    key: 'tank', label: 'Tanks', specs: 'Protection Warrior, Protection Paladin, Feral (bear)',
+    columns: [
+      { key: 'stamina', label: 'Stamina' },
+      { key: 'armor', label: 'Armor' },
+      { key: 'dodge', label: 'Dodge rating' },
+      { key: 'parry', label: 'Parry rating' },
+      { key: 'block', label: 'Block rating' },
+    ],
+  },
+  {
+    key: 'strength', label: 'Strength melee', specs: 'Arms, Fury, Retribution, Enhancement',
+    columns: [
+      { key: 'strength', label: 'Strength' },
+      { key: 'agility', label: 'Agility' },
+      { key: 'critMelee', label: 'Melee crit rating' },
+      { key: 'hasteMelee', label: 'Melee haste rating' },
+      { key: 'stamina', label: 'Stamina' },
+    ],
+  },
+  {
+    key: 'agility', label: 'Agility melee and ranged', specs: 'Rogue, Feral (cat), Hunter',
+    columns: [
+      { key: 'agility', label: 'Agility' },
+      { key: 'strength', label: 'Strength' },
+      { key: 'critMelee', label: 'Melee crit rating' },
+      { key: 'critRanged', label: 'Ranged crit rating' },
+      { key: 'hasteMelee', label: 'Melee haste rating' },
+      { key: 'stamina', label: 'Stamina' },
+    ],
+  },
+  {
+    key: 'caster', label: 'Casters', specs: 'Mage, Warlock, Shadow, Balance, Elemental',
+    columns: [
+      { key: 'intellect', label: 'Intellect' },
+      { key: 'critSpell', label: 'Spell crit rating' },
+      { key: 'hasteSpell', label: 'Spell haste rating' },
+      { key: 'spirit', label: 'Spirit' },
+      { key: 'stamina', label: 'Stamina' },
+    ],
+  },
+  {
+    key: 'healer', label: 'Healers', specs: 'Holy and Discipline Priest, Holy Paladin, Restoration Druid and Shaman',
+    columns: [
+      { key: 'intellect', label: 'Intellect' },
+      { key: 'spirit', label: 'Spirit' },
+      { key: 'critSpell', label: 'Spell crit rating' },
+      { key: 'hasteSpell', label: 'Spell haste rating' },
+      { key: 'stamina', label: 'Stamina' },
+    ],
+  },
 ];
 
-/** Median of a stat among players of the same group, to flag outliers. */
-export function groupMedians(rows: PrepRow[]): Map<Group, Partial<Record<keyof PlayerStats, number>>> {
-  const out = new Map<Group, Partial<Record<keyof PlayerStats, number>>>();
-  for (const g of GROUPS) {
-    const list = rows.filter((r) => r.group === g.key && r.stats);
-    const med: Partial<Record<keyof PlayerStats, number>> = {};
-    for (const c of STAT_COLUMNS) {
-      const v = list.map((r) => r.stats![c.key]).sort((a, b) => a - b);
-      if (v.length >= 2) med[c.key] = v[Math.floor(v.length / 2)];
-    }
-    out.set(g.key, med);
-  }
-  return out;
+// Enhancement Shamans stack Strength here (347 Strength against 112 Agility in the test log).
+const STRENGTH_CLASSES = new Set(['Warrior', 'Paladin', 'DeathKnight', 'Shaman']);
+
+export function statProfileOf(p: PlayerPrep): StatProfile {
+  if (p.role === 'tank') return 'tank';
+  if (p.role === 'healer') return 'healer';
+  if (groupOf(p) === 'melee') return STRENGTH_CLASSES.has(p.className) ? 'strength' : 'agility';
+  return p.className === 'Hunter' ? 'agility' : 'caster';
 }
+
+/** "Fury Warrior", or the class alone when the log names no spec. */
+export const specLabel = (p: Pick<PlayerPrep, 'className' | 'spec'>) => (p.spec ? `${p.spec} ${p.className}` : p.className);
 
 export { ITEM };

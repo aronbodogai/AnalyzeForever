@@ -1,6 +1,10 @@
-// Warcraft Logs v2 GraphQL client. Uses the user endpoint (token from PKCE login).
+// Warcraft Logs v2 GraphQL client: with the visitor's own sign-in, or else through the site's server.
 import type { Ability, Actor, Fight, FightData, FightEvent, PositionSample, Report } from '../types';
 import { getToken, type Host } from './auth';
+import { QUERIES, type QueryName } from './queries';
+
+/** Only the published site has a server that can read public reports; the dev server needs a sign-in. */
+export const SITE_READS_REPORTS = !import.meta.env.DEV;
 
 /** Flavor host from a pasted link: www, classic, forever, sod, fresh, ... */
 export function parseReportHost(input: string): Host {
@@ -32,8 +36,8 @@ export function parseFightParam(input: string): string | null {
 }
 
 export class NotSignedIn extends Error {
-  constructor(public host: Host) {
-    super(`Not signed in to ${host}.warcraftlogs.com.`);
+  constructor(public host: Host, message = `Not signed in to ${host}.warcraftlogs.com.`) {
+    super(message);
   }
 }
 
@@ -44,44 +48,35 @@ function apiHost(host: Host): Host {
   return HOSTS_WITH_API.has(host) ? host : 'www';
 }
 
-async function gql<T>(host: Host, query: string, variables: Record<string, unknown>): Promise<T> {
-  const token = getToken(host);
-  if (!token) throw new NotSignedIn(host);
+/** Asks the site's own server, which reads public reports without a sign-in. */
+async function askSite(host: Host, name: QueryName, variables: Record<string, string | number>) {
+  const params = new URLSearchParams({ q: name });
+  for (const [key, value] of Object.entries(variables)) params.set(key, String(value));
+  const res = await fetch(`/api/wcl?${params}`);
+  if (res.ok) return res.json();
+  const body = await res.json().catch(() => null) as { error?: string; signIn?: boolean } | null;
+  if (body?.signIn) throw new NotSignedIn(host, body.error);
+  throw new Error(body?.error ?? `The site could not load this report (${res.status}).`);
+}
+
+/** Signed-in visitors ask Warcraft Logs themselves: that opens their private reports and uses their own allowance. */
+async function askWarcraftLogs(host: Host, token: string, name: QueryName, variables: Record<string, string | number>) {
   const res = await fetch(`https://${apiHost(host)}.warcraftlogs.com/api/v2/user`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ query, variables }),
+    body: JSON.stringify({ query: QUERIES[name], variables }),
   });
   if (!res.ok) throw new Error(`Warcraft Logs API error ${res.status}`);
-  const json = await res.json();
+  return res.json();
+}
+
+async function gql<T>(host: Host, name: QueryName, variables: Record<string, string | number>): Promise<T> {
+  const token = getToken(host);
+  if (!token && !SITE_READS_REPORTS) throw new NotSignedIn(host);
+  const json = token ? await askWarcraftLogs(host, token, name, variables) : await askSite(host, name, variables);
   if (json.errors?.length) throw new Error(json.errors.map((e: { message: string }) => e.message).join('; '));
   return json.data as T;
 }
-
-const REPORT_QUERY = /* GraphQL */ `
-  query Report($code: String!) {
-    reportData {
-      report(code: $code) {
-        code
-        title
-        startTime
-        owner { name }
-        zone { name }
-        fights(killType: Encounters) {
-          id name encounterID kill startTime endTime
-          bossPercentage difficulty size
-          friendlyPlayers enemyNPCs { id }
-          boundingBox { minX maxX minY maxY }
-          maps { id }
-        }
-        masterData {
-          actors { id name type subType petOwner gameID }
-          abilities { gameID name icon type }
-        }
-      }
-    }
-  }
-`;
 
 interface RawReport {
   code: string;
@@ -97,7 +92,7 @@ const reportCache = new Map<string, Promise<Report>>();
 
 export function loadReport(code: string): Promise<Report> {
   if (!reportCache.has(code)) {
-    const p = gql<{ reportData: { report: RawReport | null } }>(reportHost(code), REPORT_QUERY, { code }).then(({ reportData }) => {
+    const p = gql<{ reportData: { report: RawReport | null } }>(reportHost(code), 'report', { code }).then(({ reportData }) => {
       const r = reportData.report;
       if (!r) throw new Error('Report not found or private.');
       const actors: Record<number, Actor> = {};
@@ -125,25 +120,6 @@ export function loadReport(code: string): Promise<Report> {
   }
   return reportCache.get(code)!;
 }
-
-const EVENTS_QUERY = /* GraphQL */ `
-  query Events($code: String!, $fight: Int!, $start: Float!, $end: Float!) {
-    reportData {
-      report(code: $code) {
-        events(
-          fightIDs: [$fight]
-          startTime: $start
-          endTime: $end
-          includeResources: true
-          limit: 10000
-        ) {
-          data
-          nextPageTimestamp
-        }
-      }
-    }
-  }
-`;
 
 // Shape of one raw WCL event (only the fields we read).
 interface RawEvent {
@@ -189,7 +165,7 @@ async function fetchAllEvents(
   for (let page = 0; page < 200; page++) {
     const data = await gql<{ reportData: { report: { events: { data: RawEvent[]; nextPageTimestamp: number | null } } } }>(
       reportHost(code),
-      EVENTS_QUERY,
+      'events',
       { code, fight: fight.id, start, end: fight.endTime },
     );
     const ev = data.reportData.report.events;
@@ -213,7 +189,13 @@ export function loadFight(report: Report, fight: Fight, onProgress?: (msg: strin
       const all = await fetchAllEvents(report.code, fight, (x) =>
         onProgress?.(`Loading events… ${Math.round(x * 100)}%`),
       );
-      const data = normalize(fight, all);
+      // Some reports list one NPC under two actor ids and name only one of them in the
+      // fight (Onyxian Lair Guards): count the other as an enemy too when it took part.
+      const listed = new Set(fight.enemyNPCs);
+      const kinds = new Set(fight.enemyNPCs.map((id) => report.actors[id]?.gameID).filter(Boolean));
+      const seen = new Set(all.flatMap((e) => [e.sourceID ?? -1, e.targetID ?? -1]));
+      const twins = [...seen].filter((id) => !listed.has(id) && report.actors[id]?.type === 'NPC' && kinds.has(report.actors[id].gameID));
+      const data = normalize({ ...fight, enemyNPCs: [...fight.enemyNPCs, ...twins] }, all);
       // Each extra add copy is listed as an actor of its own, named like the first.
       for (const id of data.fight.enemyNPCs) {
         const base = report.actors[baseActorID(id)];
@@ -344,17 +326,6 @@ export interface PlayerStats {
 
 const STAT_KEYS: (keyof PlayerStats)[] = ['strength', 'agility', 'stamina', 'intellect', 'spirit', 'armor', 'critMelee', 'critRanged', 'critSpell', 'hasteMelee', 'hasteSpell', 'dodge', 'parry', 'block'];
 
-const PREP_QUERY = /* GraphQL */ `
-  query Prep($code: String!, $fight: Int!) {
-    reportData {
-      report(code: $code) {
-        playerDetails(fightIDs: [$fight], includeCombatantInfo: true)
-        events(fightIDs: [$fight], dataType: CombatantInfo, startTime: 0, endTime: 1e13, limit: 1000) { data }
-      }
-    }
-  }
-`;
-
 interface RawPlayerDetail {
   id: number;
   name: string;
@@ -376,7 +347,7 @@ export function loadPreparation(code: string, fightID: number): Promise<PlayerPr
   if (!prepCache.has(key)) {
     const p = gql<{
       reportData: { report: { playerDetails: { data: { playerDetails: Record<string, RawPlayerDetail[]> } }; events: { data: ({ sourceID: number; auras?: PullAura[] } & Partial<Record<keyof PlayerStats, number>>)[] } } };
-    }>(reportHost(code), PREP_QUERY, { code, fight: fightID }).then(({ reportData }) => {
+    }>(reportHost(code), 'prep', { code, fight: fightID }).then(({ reportData }) => {
       const { playerDetails, events } = reportData.report;
       const auras = new Map<number, PullAura[]>();
       const stats = new Map<number, PlayerStats>();
@@ -407,4 +378,60 @@ export function loadPreparation(code: string, fightID: number): Promise<PlayerPr
     prepCache.set(key, p);
   }
   return prepCache.get(key)!;
+}
+
+// ---------- Damage, healing and parses ----------
+export interface Parse {
+  /** Warcraft Logs' percentile against everyone's best on this boss with the same spec. */
+  percent: number;
+  /** "~" in front when Warcraft Logs estimates it. */
+  rank: string;
+  of: number;
+}
+export interface PlayerOutput {
+  /** Per second over the whole pull, as on Warcraft Logs. */
+  dps: number;
+  hps: number;
+  /** Missing for wipes and unranked kills. */
+  dpsParse?: Parse;
+  hpsParse?: Parse;
+}
+
+interface RawTable { data?: { totalTime?: number; entries?: { id: number; name: string; type: string; total: number }[] } }
+interface RawRankings {
+  data?: { roles?: Record<string, { characters?: { name: string; class?: string; rank: number | string; totalParses: number; rankPercent?: number | null }[] }> }[];
+}
+
+const outputCache = new Map<string, Promise<Map<number, PlayerOutput>>>();
+
+/** DPS, HPS and parses by actor id. */
+export function loadOutput(code: string, fightID: number): Promise<Map<number, PlayerOutput>> {
+  const key = `${code}:${fightID}`;
+  if (!outputCache.has(key)) {
+    const p = gql<{ reportData: { report: { damage: RawTable; healing: RawTable; dps: RawRankings | null; hps: RawRankings | null } } }>(
+      reportHost(code), 'output', { code, fight: fightID },
+    ).then(({ reportData: { report } }) => {
+      const out = new Map<number, PlayerOutput>();
+      for (const metric of ['dps', 'hps'] as const) {
+        const table = (metric === 'dps' ? report.damage : report.healing).data;
+        // Rankings use the site-wide character id, so players are matched by name and class.
+        const parses = new Map<string, Parse>();
+        for (const role of Object.values(report[metric]?.data?.[0]?.roles ?? {})) {
+          for (const c of role.characters ?? []) {
+            if (typeof c.rankPercent === 'number') parses.set(`${c.name} ${c.class}`, { percent: c.rankPercent, rank: String(c.rank), of: c.totalParses });
+          }
+        }
+        for (const e of table?.entries ?? []) {
+          const row = out.get(e.id) ?? { dps: 0, hps: 0 };
+          row[metric] = table?.totalTime ? e.total / (table.totalTime / 1000) : 0;
+          row[`${metric}Parse`] = parses.get(`${e.name} ${e.type}`);
+          out.set(e.id, row);
+        }
+      }
+      return out;
+    });
+    p.catch(() => outputCache.delete(key));
+    outputCache.set(key, p);
+  }
+  return outputCache.get(key)!;
 }
