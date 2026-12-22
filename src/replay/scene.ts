@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { bossActorID, createPuckFace, createPuckOutline, markerStyle } from './markers';
-import { loadModel, loadRoom, modelFor, roomFor, toLocal, type Floor, type LoadedRoom } from './wowf';
+import { animateModel, loadModel, loadRoom, modelFor, roomFor, toLocal, type Floor, type LoadedRoom } from './wowf';
 import { createEffects, effectDrawsLine, hasEffect } from './effects';
 import {
   YARDS, estimatedFootprint, impactPosition, mechanicColor, positionAt, recentMechanicHits,
@@ -420,6 +420,8 @@ export function createReplayScene(
         model.position.set(Math.cos(yaw)*pose.fwd + Math.sin(t*.05)*jitter,pose.dy-pose.sink-drop+hover,
           -Math.sin(yaw)*pose.fwd + Math.cos(t*.043)*jitter);
         model.scale.setScalar(model.userData.baseScale*pose.sc);
+        // Baked loops (the Wind's wing beats) play on the replay clock, in seconds.
+        animateModel(model,t/1000);
       }
       pin.face.rotation.y = capAngle;
       if (pin.overBoss) {

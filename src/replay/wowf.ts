@@ -9,16 +9,31 @@
 // east/north in hundredths of a yard, so a report point (x, y) sits at
 // local (x/100 - pin east, -(y/100 - pin north)).
 import * as THREE from 'three';
-import { wowfBase as base, type ModelSpec, type RoomInfo } from './rooms';
+import { wowfBase as base, type ModelSpec, type OutdoorLook, type RoomInfo } from './rooms';
 
 export { abilityArt, guideURL, modelFor, roomFor, toLocal, type BossKey, type ModelSpec, type RoomInfo } from './rooms';
 
 // ---------- packed mesh files
 
 interface MaterialPart { t: string; t2?: string | null; b?: number; i: string }
-interface PackedMesh { q: number[]; p: string; n?: string; u?: string; u2?: string; w?: string; c?: string; us?: number; m: MaterialPart[] }
+interface PackedMesh {
+  q: number[]; p: string; n?: string; u?: string; u2?: string; w?: string; c?: string; us?: number; m: MaterialPart[];
+  /** Textures packed into the file itself, by name (Hyjal Summit files). */
+  tx?: Record<string, string>;
+  /** Baked animation: vertex positions per frame (Int16, same scale as p), normals per frame, loop length in seconds. */
+  f?: string[]; fn?: string[]; fd?: number;
+}
 
-function decode<T extends Int16Array | Int8Array | Uint8Array | Uint16Array>(text: string, Type: new (buffer: ArrayBuffer) => T): T {
+/** Hyjal Summit rooms are outdoor: a terrain disc, a platform model and placed props, with their textures inside. */
+interface ArenaFile {
+  wmo?: PackedMesh;
+  platform?: PackedMesh;
+  terrain?: { R: number; q: number[]; p: string; i: string; ring: string; tex: string };
+  props?: { k: string; p: [number, number, number]; r: [number, number, number]; s: number }[];
+  tx?: Record<string, string>;
+}
+
+function decode<T extends Int16Array | Int8Array | Uint8Array | Uint16Array | Float32Array>(text: string, Type: new (buffer: ArrayBuffer) => T): T {
   const binary = atob(text);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -73,12 +88,17 @@ function json<T>(path: string): Promise<T> {
 const textureLoader = new THREE.TextureLoader();
 // Textures are shared between scenes (two pulls side by side) and never disposed.
 const textures = new Map<string, { texture: THREE.Texture; ready: Promise<void> }>();
+// Texture paths whose picture came packed inside a room or model file, as a data URL.
+const packed = new Map<string, string>();
+function registerPacked(dir: string, table?: Record<string, string>) {
+  for (const [name, url] of Object.entries(table ?? {})) packed.set(dir + name, url);
+}
 function texture(path: string, onLoad: () => void) {
   let entry = textures.get(path);
   if (!entry) {
     let done!: () => void;
     const ready = new Promise<void>(resolve => { done = resolve; });
-    const tex = textureLoader.load(base() + path, () => done(), undefined, () => done());
+    const tex = textureLoader.load(packed.get(path) ?? base() + path, () => done(), undefined, () => done());
     tex.flipY = false;
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -98,10 +118,16 @@ interface BuildOptions {
   ghost?: string;
   /** Multiplies the colour; the surroundings are drawn darker than the room. */
   shade?: number;
+  /** Texture swaps for a recoloured copy of a model. */
+  swap?: Record<string, string>;
 }
+
+/** A model's baked loop, played by `animateModel`. */
+interface Morph { frames: Float32Array[]; normals: Float32Array[] | null; position: THREE.BufferAttribute; normal?: THREE.BufferAttribute; duration: number }
 
 function buildMesh(mesh: PackedMesh, options: BuildOptions) {
   const group = new THREE.Group();
+  registerPacked(options.dir, mesh.tx);
   const attributes: Record<string, THREE.BufferAttribute> = {
     position: new THREE.BufferAttribute(positions(mesh), 3),
   };
@@ -135,6 +161,18 @@ function buildMesh(mesh: PackedMesh, options: BuildOptions) {
     for (let i = 0; i < c.length; i++) colors[i] = .5 + .5 * c[i]! / 255;
     attributes.color = new THREE.BufferAttribute(colors, 3);
   }
+  if (mesh.f?.length) {
+    const frames = mesh.f.map(text => {
+      const p = decode(text, Int16Array), out = new Float32Array(p.length);
+      for (let i = 0; i < p.length; i++) out[i] = p[i]! * mesh.q[i % 3]! + mesh.q[3 + i % 3]!;
+      return out;
+    });
+    const normals = mesh.fn?.map(text => Float32Array.from(decode(text, Int8Array), v => v / 127)) ?? null;
+    // Each copy of the model plays its own loop, so the attributes are not shared.
+    attributes.position = attributes.position!.clone();
+    if (attributes.normal) attributes.normal = attributes.normal.clone();
+    group.userData.morph = { frames, normals, position: attributes.position, normal: attributes.normal, duration: mesh.fd || 1 } satisfies Morph;
+  }
   const tint = new THREE.Color(options.tint ?? 0xffffff).multiplyScalar(options.shade ?? 1);
   for (const part of mesh.m) {
     const geometry = new THREE.BufferGeometry();
@@ -147,7 +185,7 @@ function buildMesh(mesh: PackedMesh, options: BuildOptions) {
         depthWrite: false, side: THREE.DoubleSide,
       })
       : new THREE.MeshLambertMaterial({
-        map: texture(options.dir + part.t, options.onTexture), side: THREE.DoubleSide,
+        map: texture(options.dir + (options.swap?.[part.t] ?? part.t), options.onTexture), side: THREE.DoubleSide,
         vertexColors: Boolean(attributes.color), color: tint,
       });
     if (!options.ghost && part.t2 && attributes.uv2b) {
@@ -167,6 +205,7 @@ function buildMesh(mesh: PackedMesh, options: BuildOptions) {
     else if (part.b === 2) { material.transparent = true; material.depthWrite = false; }
     const object = new THREE.Mesh(geometry, material);
     if (part.b === 2) object.renderOrder = 2;
+    if (mesh.f?.length) object.frustumCulled = false;
     group.add(object);
   }
   return group;
@@ -176,6 +215,9 @@ export function disposeGroup(group: THREE.Object3D) {
   const geometries = new Set<THREE.BufferGeometry>();
   group.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return;
+    let shared = false;
+    for (let o: THREE.Object3D | null = object; o && o !== group.parent; o = o.parent) if (o.userData.shared) shared = true;
+    if (shared) return;
     geometries.add(object.geometry);
     // Materials are per mesh; their textures stay cached for the next scene.
     for (const material of [object.material].flat()) material.dispose();
@@ -273,21 +315,142 @@ export interface LoadedRoom {
 export async function loadRoom(room: RoomInfo, onTexture: () => void): Promise<LoadedRoom> {
   const dir = `3d/${room.key}/`;
   const [arena, context] = await Promise.all([
-    json<{ wmo: PackedMesh }>(dir + 'arena.json'),
+    json<ArenaFile>(dir + 'arena.json'),
     room.standalone ? null : json<PackedMesh>(dir + 'context.json').catch(() => null),
   ]);
+  registerPacked(dir, arena.tx);
   const root = new THREE.Group();
-  root.add(buildMesh(arena.wmo, { dir, onTexture, tint: room.tint }));
-  if (context) root.add(buildMesh(context, { dir: '3d/map/', onTexture, tint: room.tint, shade: room.contextShade }));
   const floor = makeFloor();
+  if (arena.terrain) root.add(buildTerrain(arena.terrain, room, dir, floor, onTexture));
+  if (arena.wmo) root.add(buildMesh(arena.wmo, { dir, onTexture, tint: room.tint }));
+  if (arena.platform) root.add(buildMesh(arena.platform, { dir, onTexture }));
+  if (room.outdoor) root.add(buildEdge(arena, room));
+  if (room.outdoor?.cover) root.add(buildCover(room.outdoor.cover, dir, onTexture));
+  if (room.outdoor?.water) root.add(buildWater(room.outdoor.water, arena.terrain?.R ?? room.radius));
+  if (arena.props?.length) void addProps(root, arena.props, onTexture);
+  if (context) root.add(buildMesh(context, { dir: '3d/map/', onTexture, tint: room.tint, shade: room.contextShade }));
   if (context) {
     const p = positions(context);
     for (const part of context.m) rasterFloor(floor, p, decode(part.i, Uint16Array), y => y < 6 && y > -12, 1);
   }
-  const p = positions(arena.wmo);
-  for (const part of arena.wmo.m) rasterFloor(floor, p, decode(part.i, Uint16Array), y => y <= (room.walk ?? 5), 2);
+  for (const mesh of [arena.wmo, arena.platform]) {
+    if (!mesh) continue;
+    const p = positions(mesh);
+    for (const part of mesh.m) rasterFloor(floor, p, decode(part.i, Uint16Array), y => y <= (room.walk ?? 5), 2);
+  }
+  if (room.outdoor?.cover) coverFloor(floor, room.outdoor.cover);
   closeHoles(floor);
   return { root, floor, dispose: () => disposeGroup(root) };
+}
+
+// ---------- outdoor rooms (port of the guide's buildArena)
+
+const linear = (color: number) => new THREE.Color(color).convertSRGBToLinear();
+
+function buildTerrain(terrain: NonNullable<ArenaFile['terrain']>, room: RoomInfo, dir: string, floor: Floor, onTexture: () => void) {
+  const p = positions(terrain as unknown as PackedMesh), R = terrain.R;
+  // The ground picture is laid over the whole disc from above.
+  const uv = new Float32Array(p.length / 3 * 2);
+  for (let i = 0, j = 0; i < p.length; i += 3, j += 2) { uv[j] = (p[i]! + R) / (2 * R); uv[j + 1] = (p[i + 2]! + R) / (2 * R); }
+  const index = decode(terrain.i, Uint16Array);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  geometry.computeVertexNormals();
+  const map = texture(dir + terrain.tex, onTexture);
+  map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
+  rasterFloor(floor, p, index, () => true, 2);
+  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map, color: room.tint ? linear(room.tint) : 0xffffff }));
+}
+
+/** The cliff around the disc, from its rim heights down to the base, shaded from `edgeTop` to dark. */
+function buildEdge(arena: ArenaFile, room: RoomInfo) {
+  const n = 360, outdoor = room.outdoor!, R = arena.terrain?.R ?? room.radius, water = outdoor.water;
+  const ring = arena.terrain ? decode(arena.terrain.ring, Float32Array) : new Float32Array(n).fill(water ? water.y : 0);
+  const base = outdoor.base ?? -7, top = linear(outdoor.edgeTop ?? 0x4a3a2a), bottom = linear(0x0e1415);
+  const vertices: number[] = [], colors: number[] = [], index: number[] = [];
+  for (let k = 0; k <= n; k++) {
+    const a = k / n * Math.PI * 2, h = Math.max(ring[k % n]!, water ? water.y : -1e9) + .04;
+    const x = Math.cos(a) * (R + .03), z = Math.sin(a) * (R + .03);
+    vertices.push(x, h, z, x, base, z);
+    colors.push(top.r, top.g, top.b, bottom.r, bottom.g, bottom.b);
+    if (k < n) { const b = k * 2; index.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  if (!arena.terrain) {
+    const bed = new THREE.Mesh(new THREE.CircleGeometry(R, 96), new THREE.MeshLambertMaterial({ color: linear(0x101718) }));
+    bed.rotation.x = -Math.PI / 2;
+    bed.position.y = base + .02;
+    group.add(bed);
+  }
+  return group;
+}
+
+function buildWater(water: NonNullable<OutdoorLook['water']>, R: number) {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(R + .02, 120), new THREE.MeshPhongMaterial({
+    color: linear(water.color), transparent: true, opacity: water.opacity ?? .62, shininess: 40, specular: 0x223030, depthWrite: false,
+  }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = water.y;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+/** A closed disc drawn over a platform model that is open on one side (Bandalar). */
+function buildCover(cover: NonNullable<OutdoorLook['cover']>, dir: string, onTexture: () => void) {
+  const geometry = new THREE.CircleGeometry(cover.r, 72), uv = geometry.attributes.uv!, p = geometry.attributes.position!;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / cover.yd, p.getY(i) / cover.yd);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
+    map: texture(dir + cover.tex, onTexture), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = cover.y;
+  return mesh;
+}
+
+function coverFloor(floor: Floor, cover: NonNullable<OutdoorLook['cover']>) {
+  const { size, reach } = floor;
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    if (Math.hypot(i - reach, j - reach) > cover.r) continue;
+    const cell = j * size + i;
+    if (floor.kind[cell] !== 2 || floor.heights[cell]! < cover.y) { floor.heights[cell] = cover.y; floor.kind[cell] = 2; }
+  }
+}
+
+const propFiles = new Map<string, Promise<THREE.Group>>();
+async function addProps(root: THREE.Group, props: NonNullable<ArenaFile['props']>, onTexture: () => void) {
+  const kinds = [...new Set(props.map(prop => prop.k))];
+  const sources = new Map<string, THREE.Group>();
+  await Promise.all(kinds.map(async kind => {
+    let load = propFiles.get(kind);
+    if (!load) {
+      load = json<PackedMesh>(`3d/props/${kind}.json`).then(mesh => buildMesh(mesh, { dir: '3d/props/', onTexture }));
+      load.catch(() => propFiles.delete(kind));
+      propFiles.set(kind, load);
+    }
+    const source = await load.catch(() => null);
+    if (source) sources.set(kind, source);
+  }));
+  const d = Math.PI / 180;
+  for (const prop of props) {
+    const source = sources.get(prop.k);
+    if (!source) continue;
+    // Props share geometry and materials with the cached source; disposing the room must not free them.
+    const copy = source.clone(true);
+    copy.userData.shared = true;
+    copy.position.set(...prop.p);
+    copy.rotation.set(-prop.r[2] * d, (prop.r[1] - 90) * d, prop.r[0] * d, 'YZX');
+    copy.scale.setScalar(prop.s);
+    root.add(copy);
+  }
+  onTexture();
 }
 
 /** Floor cells only, for the flat fallback map. */
@@ -297,10 +460,26 @@ export async function loadFloor(room: RoomInfo): Promise<Floor> {
   return loaded.floor;
 }
 
-export async function loadModel(room: RoomInfo, spec: Pick<ModelSpec, 'file' | 'scale' | 'ghost'>, onTexture: () => void) {
+export async function loadModel(room: RoomInfo, spec: Pick<ModelSpec, 'file' | 'scale' | 'ghost' | 'tex'>, onTexture: () => void) {
   const dir = `3d/${room.key}/`;
   const mesh = await json<PackedMesh>(dir + spec.file);
-  const model = buildMesh(mesh, { dir, onTexture, ghost: spec.ghost });
+  const model = buildMesh(mesh, { dir, onTexture, ghost: spec.ghost, swap: spec.tex });
   model.scale.setScalar(spec.scale);
   return model;
+}
+
+/** Play a model's baked loop (wing beats) at `seconds`; models without one are left alone. */
+export function animateModel(model: THREE.Object3D, seconds: number) {
+  const morph = model.userData.morph as Morph | undefined;
+  if (!morph) return false;
+  const n = morph.frames.length, x = ((seconds / morph.duration) % 1 + 1) % 1 * n;
+  const i = Math.floor(x) % n, j = (i + 1) % n, f = x - Math.floor(x);
+  const blend = (out: THREE.BufferAttribute, a: Float32Array, b: Float32Array) => {
+    const array = out.array as Float32Array;
+    for (let k = 0; k < array.length; k++) array[k] = a[k]! + (b[k]! - a[k]!) * f;
+    out.needsUpdate = true;
+  };
+  blend(morph.position, morph.frames[i]!, morph.frames[j]!);
+  if (morph.normals && morph.normal) blend(morph.normal, morph.normals[i]!, morph.normals[j]!);
+  return true;
 }

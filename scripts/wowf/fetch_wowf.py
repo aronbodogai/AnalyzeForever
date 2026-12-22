@@ -4,7 +4,7 @@ other pages already in the manifest are kept.
 
 usage: python -I fetch_wowf.py <guide.html> <out dir> [page, default barrow-deeps]
 """
-import json, os, re, sys, time, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.request
 
 html_path, out = sys.argv[1], sys.argv[2]
 PAGE = sys.argv[3] if len(sys.argv) > 3 else 'barrow-deeps'
@@ -17,8 +17,12 @@ def get(rel):
         return dest
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     req = urllib.request.Request(BASE + rel, headers={'User-Agent': 'Mozilla/5.0'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = r.read()
+    except urllib.error.HTTPError as e:
+        print('missing', e.code, rel)
+        return None
     open(dest, 'wb').write(data)
     print(f'{len(data):>9}  {rel}')
     time.sleep(0.15)
@@ -40,22 +44,29 @@ for m in re.finditer(r"const BOSS=\{", s):
     block = s[m.start():s.find('actors:', m.start())]
     name = re.search(r"name:(['\"])(.+?)\1", block).group(2)
     d = re.search(r"dir:'([^']+)'", block).group(1)
-    origin = [float(v) for v in re.search(r"origin:\[([^\]]+)\]", block).group(1).split(',')]
+    # Some Hyjal rooms write the origin as an expression (W(32,0)); the app does not use it.
+    om = re.search(r"origin:\[([^\]]+)\]", block)
+    origin = [float(v) for v in om.group(1).split(',')] if om else None
     files = sorted(set(re.findall(r"file:'([^']+\.json)'", block)))
     boss_file = re.search(r"boss:\{file:'([^']+)'", block).group(1)
     bosses[d.split('/')[1]] = {'name': name, 'dir': d, 'origin': origin, 'boss': boss_file, 'files': files}
+    bosses[d.split('/')[1]]['block'] = block
 
 props = set()
 for key, b in bosses.items():
     arena = json.load(open(get(b['dir'] + 'arena.json'), encoding='utf-8'))
     for part in ('wmo', 'platform'):
         if arena.get(part):
-            textures(arena[part], b['dir'])
+            # Hyjal rooms embed their textures in the arena file's top-level tx table.
+            textures({**arena[part], 'tx': arena[part].get('tx') or arena.get('tx')}, b['dir'])
     if arena.get('terrain', {}).get('tex'):
         get(b['dir'] + arena['terrain']['tex'])
     props.update(p['k'] for p in arena.get('props', []))
     for f in b['files']:
         textures(json.load(open(get(b['dir'] + f), encoding='utf-8')), b['dir'])
+    # Retextured copies of a model (tex:{'a.jpg':'b.jpg'}) and covers name their own textures.
+    for t in sorted(set(re.findall(r"'(t_\d+\.(?:jpg|png))'", b['block'])) | set(re.findall(r"tex:'([^']+\.(?:jpg|png))'", b['block']))):
+        get(b['dir'] + t)
 
 for k in sorted(props):
     textures(json.load(open(get('3d/props/' + k + '.json'), encoding='utf-8')), '3d/props/')
@@ -86,6 +97,7 @@ meta = json.load(open(manifest, encoding='utf-8')) if os.path.exists(manifest) e
 meta['source'] = 'https://wowfguides.com/'
 for b in bosses.values():
     b['page'] = PAGE
+    del b['block']
 meta.setdefault('bosses', {}).update(bosses)
 meta.setdefault('pins', {}).update({p['id']: p['at'] for p in pins})
 meta.setdefault('abilityArt', {}).update(tips)

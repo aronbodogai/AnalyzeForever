@@ -169,6 +169,134 @@ const FX: Record<number, Fx> = {
   20279: { kind: 'summon', col: '#b48cff' },                                                  // Summon Player
   1298437: { kind: 'summon', col: '#ff6a3d', pose: 'roar' },                                  // Ignite Weapon
   1298428: { kind: 'nova', col: '#ff7a4a', r: 12, pose: 'chan', shake: .2 },                  // Blast Nova
+
+  // ---------- Hyjal Summit. Colours are the guide's per-step colours; radii come from the
+  // Method and WoWF Guides texts (yards).
+  // Bandalar
+  1250494: { kind: 'melee', col: '#ff655a', pose: 'lunge' },                                  // Wild Slash
+  1250316: { kind: 'summon', col: '#cdaa72', pose: 'roar' },                                  // Force of Nature
+  1250381: { kind: 'aoe', col: '#78dca2', r: 1.6 },                                           // Entangling Roots
+  1250387: { kind: 'mark', col: '#ff655a', r: 10, pose: 'chan', last: 5 },                    // Heaven's Wrath
+  // Ancient of Decay
+  1258277: { kind: 'melee', col: '#72b4ff', pose: 'lunge', shake: .15 },                      // Putrid Strike
+  1258747: { kind: 'aoe', col: '#e0a85c', r: 2 },                                             // Mycosis
+  1258572: { kind: 'cone', col: '#9fd86b', r: 20, half: .6, pose: 'throw' },                  // Rotting Breath
+  1259287: { kind: 'vortex', col: '#b98cff', r: 30, pose: 'chan' },                           // Putrefaction (channel)
+  // Old Gloomlurker
+  1271848: { kind: 'nova', col: '#ff655a', r: 30, pose: 'roar', shake: .3 },                  // Gruesome Wail
+  1315307: { kind: 'summon', col: '#e8a35c', pose: 'chan' },                                  // Beseech the Mists
+  1306438: { kind: 'melee', col: '#72b4ff', pose: 'lunge', shake: .3 },                       // Mournful Blow
+  // Gharalis the Abyssal
+  1263726: { kind: 'volley', col: '#b98cff', pose: 'throw' },                                 // Rotting Spit
+  1263738: { kind: 'toss', col: '#b98cff', r: 3, pose: 'throw' },                             // Rotting Spit (globs)
+  1263086: { kind: 'nova', col: '#ff655a', r: 60, pose: 'roar', shake: .35 },                 // Boiling Scream
+  1298627: { kind: 'aoe', col: '#9fd86b', r: 2, pose: 'chan' },                               // Reeking Miasma
+  1263129: { kind: 'melee', col: '#72b4ff', pose: 'lunge', shake: .2 },                       // Vicious Bite
+  1287664: { kind: 'summon', col: '#e8a35c', pose: 'roar' },                                  // Unstable Possession
+  1287735: { kind: 'nova', col: '#bcd8ff', r: 30, pose: 'roar' },                             // Piercing Wail
+  // Kathris the Haunted
+  1269404: { kind: 'bolt', col: '#72b4ff', pose: 'throw' },                                   // Shrouding Bolt
+  1269546: { kind: 'nova', col: '#ff8fb0', r: 40, pose: 'roar' },                             // Shriek
+  1289435: { kind: 'aoe', col: '#c9a4ff', r: 2, pose: 'chan' },                               // Tortured Mind
+  1269872: { kind: 'nova', col: '#9f7bff', r: 40, pose: 'chan' },                             // Haunt
+  1270498: { kind: 'vortex', col: '#bcd8ff', r: 10, pose: 'chan' },                           // Soul Tether
+  1289433: { kind: 'aoe', col: '#9f7bff', r: 3 },                                             // Shadow Vent
+  // Time-Lost Battalion
+  1290729: { kind: 'mark', col: '#8fe36a', r: 10, pose: 'throw', last: 6 },                   // Fel Kindling
+  1290793: { kind: 'patch', col: '#8fe36a', r: 4, last: 8 },                                  // Chaos Brand
+  1313148: { kind: 'patch', col: '#8fe36a', r: 3, last: 8 },                                  // Fel Fire
+  1291019: { kind: 'summon', col: '#a98cff', pose: 'roar', shake: .2 },                       // Metamorphosis
+  1291080: { kind: 'toss', col: '#e2c48a', r: 4, pose: 'throw', shake: .2 },                  // Boulder Toss
+  1291082: { kind: 'toss', col: '#e2c48a', r: 4, pose: 'throw', shake: .2 },
+  1291084: { kind: 'toss', col: '#e2c48a', r: 4, pose: 'throw', shake: .2 },
+  1291107: { kind: 'nova', col: '#c9b48a', r: 40, pose: 'roar', shake: .3 },                  // Avalanche Wave
+  1291138: { kind: 'nova', col: '#c9b48a', r: 40, pose: 'roar', shake: .3 },
+  1291139: { kind: 'nova', col: '#c9b48a', r: 40, pose: 'roar', shake: .3 },
+  1313152: { kind: 'aoe', col: '#c9b48a', r: 2 },                                             // Curse of the Mountain
+  1291146: { kind: 'melee', col: '#d7a4ff', pose: 'lunge' },                                  // Phasic Rend
+  1313321: { kind: 'mark', col: '#d7a4ff', r: 6, pose: 'throw', last: 6 },                    // Arcane Bloom
+  1291148: { kind: 'vortex', col: '#9fd8ff', r: 10, pose: 'chan' },                           // Prismatic Aegis
+  1294122: { kind: 'bolt', col: '#ffb36a' },                                                  // Time-Lost Arrow
+  // Sylvestris Dusksong
+  1272758: { kind: 'chain', col: '#ffb36a', pose: 'throw' },                                  // Ricochet
+  1272771: { kind: 'bolt', col: '#ffd27a', pose: 'throw', shake: .3 },                        // Charged Shot
+  1272606: { kind: 'patch', col: '#ff8a5c', r: 8, last: 20 },                                 // Rain of Arrows
+  1272959: { kind: 'toss', col: '#8fd0ff', r: 10, pose: 'leap', shake: .3 },                  // Storm Leap
+  1272962: { kind: 'toss', col: '#8fd0ff', r: 10, pose: 'leap', shake: .3 },
+  1272973: { kind: 'mark', col: '#c9a4ff', r: 2, last: 10 },                                  // Ruination
+  1272982: { kind: 'melee', col: '#8fd0ff', pose: 'lunge' },                                  // Rupture
+  1272794: { kind: 'summon', col: '#ffd27a', pose: 'roar' },                                  // Elune's Grace
+  // Anara Chillwind
+  1270650: { kind: 'mark', col: '#9fc4ff', r: 3, last: 8 },                                   // Lunar Fire
+  1271351: { kind: 'mark', col: '#cfe0ff', r: 3, pose: 'throw', last: 8 },                    // Lunar Mark
+  1271357: { kind: 'patch', col: '#cfe0ff', r: 4, last: 15 },                                 // Collapsing Star
+  1286114: { kind: 'meteors', col: '#b9d0ff', r: 3, pose: 'chan', shake: .15 },               // Starfall
+  1288388: { kind: 'nova', col: '#ffd27a', r: 60, pose: 'roar', shake: .4 },                  // Lunar Cascade
+  1271352: { kind: 'mark', col: '#b48cff', r: 3, pose: 'throw', last: 8 },                    // Umbral Mark
+  1270651: { kind: 'mark', col: '#b48cff', r: 3, last: 8 },                                   // Umbral Fire
+  1293989: { kind: 'vortex', col: '#ff7ab0', r: 25, pose: 'chan' },                           // Singularity
+  1271632: { kind: 'summon', col: '#cfe0ff', pose: 'roar' },                                  // Astral Bulwark
+  // Elder Minderel
+  1288471: { kind: 'chain', col: '#ffb36a', pose: 'throw' },                                  // Glaive
+  1288490: { kind: 'bolt', col: '#e0c2ff', pose: 'chan' },                                    // Lucent Beam
+  1300821: { kind: 'bolt', col: '#e0c2ff', pose: 'chan' },
+  1306794: { kind: 'nova', col: '#e0c2ff', r: 12, pose: 'roar', shake: .2 },                  // Lunar Rage
+  1307882: { kind: 'bolt', col: '#9fd86b', pose: 'chan' },                                    // Debilitate
+  1331089: { kind: 'summon', col: '#ff655a', pose: 'roar' },                                  // Berserk
+  1293889: { kind: 'summon', col: '#9fe3ff', pose: 'chan' },                                  // Crystallize
+  1289916: { kind: 'toss', col: '#cdeccf', r: 3, pose: 'throw' },                             // Cyclone
+  1288561: { kind: 'melee', col: '#cdeccf', pose: 'throw' },                                  // Faerie Fire
+  1331079: { kind: 'aoe', col: '#cdeccf', r: 2, pose: 'throw' },                              // Moonfire
+  1286043: { kind: 'nova', col: '#9fd86b', r: 60, pose: 'chan' },                             // Prismatic Affliction
+  // Tracker Stillwind
+  1288961: { kind: 'cone', col: '#ffb36a', r: 30, half: .5, pose: 'throw' },                  // Multi-Shot
+  1293958: { kind: 'cone', col: '#ffb36a', r: 30, half: .5, pose: 'throw' },
+  1287976: { kind: 'volley', col: '#ff655a', pose: 'throw' },                                 // Serrated Barb
+  1288850: { kind: 'toss', col: '#bfefff', r: 3, pose: 'throw' },                             // Freezing Arrow
+  1285990: { kind: 'vortex', col: '#d8f0ff', r: 40, pose: 'chan' },                           // Howling Wind
+  1288908: { kind: 'melee', col: '#8fd0ff', pose: 'lunge' },                                  // Pierce Armor
+  1294270: { kind: 'summon', col: '#ff9a5c', pose: 'roar' },                                  // Fiery Armaments
+  1294274: { kind: 'summon', col: '#8fd0ff', pose: 'roar' },                                  // Frosted Armaments
+  1288972: { kind: 'summon', col: '#ff5a5a', pose: 'roar', shake: .3 },                       // Enrage
+  // Council of Thorns
+  1280471: { kind: 'bolt', col: '#c9e07a' },                                                  // Arcane Wrath
+  1280472: { kind: 'bolt', col: '#c9e07a', pose: 'throw', shake: .1 },                        // Starsurge
+  1280468: { kind: 'aoe', col: '#c9e07a', r: 2 },                                             // Moonfire
+  1335345: { kind: 'patch', col: '#c9e07a', r: 4, last: 20 },                                 // Arcane Weakness
+  1289133: { kind: 'nova', col: '#c9e07a', r: 40, pose: 'chan' },                             // Mass Insect Swarm
+  1280669: { kind: 'bolt', col: '#ffcf7a' },                                                  // Sunfire
+  1280634: { kind: 'vortex', col: '#9fd86b', r: 20, pose: 'chan' },                           // Tranquility
+  1281765: { kind: 'summon', col: '#cdaa72', pose: 'roar' },                                  // Force of Nature
+  1289129: { kind: 'patch', col: '#cdeccf', r: 8, last: 30 },                                 // Hurricane
+  1289128: { kind: 'summon', col: '#cdaa72' },                                                // Barkskin
+  1289140: { kind: 'melee', col: '#ffcf7a', pose: 'lunge' },                                  // Rake
+  1289141: { kind: 'melee', col: '#ffcf7a', pose: 'lunge' },                                  // Rip
+  1289142: { kind: 'melee', col: '#ffcf7a', pose: 'lunge' },                                  // Ferocious Bite
+  1289144: { kind: 'melee', col: '#ffcf7a', pose: 'lunge', shake: .2 },                       // Maul
+  1289145: { kind: 'nova', col: '#ff8a5c', r: 30, pose: 'roar', shake: .2 },                  // Empowering Roar
+  1289238: { kind: 'summon', col: '#ffcf7a', pose: 'roar' },                                  // Tiger's Fury
+  // Nythus the Dreambound
+  1270262: { kind: 'chain', col: '#7ae0a8', pose: 'throw' },                                  // Emerald Lightning
+  1296416: { kind: 'chain', col: '#7ae0a8', pose: 'throw' },
+  1315237: { kind: 'cone', col: '#b6e07a', r: 40, half: .6, pose: 'throw', shake: .2 },       // Breath of Decay
+  1334278: { kind: 'aoe', col: '#cdaa72', r: 2 },                                             // Crushing Embrace
+  1270643: { kind: 'nova', col: '#8fe36a', r: 50, pose: 'roar' },                             // Unstable Dream
+  1270648: { kind: 'summon', col: '#ffd27a', pose: 'roar' },                                  // Dreamless Waking
+  1270257: { kind: 'nova', col: '#b6e07a', r: 60, pose: 'roar' },                             // Rootbound Agony
+  // The Wild King
+  1270178: { kind: 'bolt', col: '#b48cff', pose: 'throw' },                                   // Cosmic Wrath
+  1269603: { kind: 'melee', col: '#ff9a6a', pose: 'lunge' },                                  // Dire Laceration
+  1269585: { kind: 'nova', col: '#c9a4ff', r: 30, pose: 'roar', shake: .2 },                  // Dreadful Screech
+  1268826: { kind: 'summon', col: '#8fd0ff', pose: 'roar' },                                  // Thunder Lizard Form
+  1268774: { kind: 'summon', col: '#c9a4ff', pose: 'roar' },                                  // Dread Raven Form
+  1269904: { kind: 'chain', col: '#8fd0ff', pose: 'throw' },                                  // Chain Lightning
+  1269868: { kind: 'toss', col: '#ff9a6a', r: 8, pose: 'leap', shake: .4 },                   // Savage Slam
+  1269045: { kind: 'nova', col: '#cfe8a8', r: 60, pose: 'chan' },                             // Dreamfall
+  1269047: { kind: 'summon', col: '#9fd8ff', pose: 'chan' },                                  // Convoke the Spirits
+  1327369: { kind: 'mark', col: '#9fd8ff', r: 4, last: 8 },                                   // Fixate (Wild Spirit)
+  1269150: { kind: 'summon', col: '#ffb36a', pose: 'roar', shake: .4 },                       // Wild Form
+  1269048: { kind: 'patch', col: '#8fe36a', r: 5, last: 30 },                                 // Assimilation
+  1269624: { kind: 'aoe', col: '#8fe3a8', r: 2 },                                             // Malignancy
 };
 
 /** True when the ability has its own drawn effect (the scene then skips its plain footprint). */
@@ -189,6 +317,25 @@ const HAZARD_FX: Record<number, Fx> = {
   1306262: { kind: 'aoe', col: '#c39bff', r: 2 },       // Unstable Amethyst
   1295641: { kind: 'aoe', col: '#7fb2ff', r: 2 },       // Arcane Cascade
   [LAVA]: { kind: 'eruption', col: '#ff8c32', r: 3 },   // Lava Eruption
+  // Hyjal Summit
+  1315458: { kind: 'aoe', col: '#b98cff', r: 3 },       // Spore Explosion (Putrefaction mushrooms)
+  1259290: { kind: 'aoe', col: '#b98cff', r: 3 },       // Putrefaction
+  1263733: { kind: 'aoe', col: '#9fd86b', r: 3 },       // Rotting Spit pools
+  1294592: { kind: 'aoe', col: '#a98cff', r: 3 },       // Chaotic Attack
+  1294208: { kind: 'aoe', col: '#9fd86b', r: 1.6 },     // Slow Poison
+  1270830: { kind: 'aoe', col: '#cfe0ff', r: 2 },       // Lunar Expulsion
+  1271100: { kind: 'aoe', col: '#cfe0ff', r: 2 },       // Lunar Venting
+  1294914: { kind: 'aoe', col: '#b48cff', r: 3 },       // Umbral Collapse
+  1289941: { kind: 'aoe', col: '#cdeccf', r: 3 },       // Cyclonic Winds
+  1288559: { kind: 'aoe', col: '#9fd86b', r: 1.6 },     // Bloom
+  1288560: { kind: 'aoe', col: '#9fd86b', r: 1.6 },     // Wither
+  1294269: { kind: 'aoe', col: '#ff9a5c', r: 2 },       // Burning Blade
+  1294273: { kind: 'aoe', col: '#8fd0ff', r: 1.6 },     // Chilling Blade
+  1294353: { kind: 'aoe', col: '#bfefff', r: 3 },       // Freezing Trap
+  1294444: { kind: 'aoe', col: '#bfefff', r: 3 },       // Freezing Trap
+  1289130: { kind: 'aoe', col: '#cdeccf', r: 2 },       // Hurricane
+  1271000: { kind: 'aoe', col: '#cdaa72', r: 1.6 },     // Crushing Brambles
+  1269508: { kind: 'aoe', col: '#9fd8ff', r: 6 },       // Detonate (Wild Spirit)
 };
 
 /** The guide's weather and spike colours per room. */
@@ -203,6 +350,19 @@ const ROOM_LOOK: Partial<Record<BossKey, { weather?: { kind: 'snow' | 'motes' | 
   sonya: { weather: { kind: 'motes', color: 0xb9a6ff, base: .1 }, spike: 0x8a6cff, glow: 0x24145a },
   umbrinoth: { weather: { kind: 'embers', color: 0xff7a33, base: .35 }, spike: 0xff6a2a, glow: 0x6b1d05 },
   onyxia: { weather: { kind: 'embers', color: 0xff8a3d, base: .16 }, spike: 0xff7a2a, glow: 0x6a1a00 },
+  bandalar: { weather: { kind: 'motes', color: 0xe4f5b0, base: .12 }, spike: 0x6fcf8a, glow: 0x1f4a2a },
+  ancientofdecay: { weather: { kind: 'motes', color: 0xc9d98a, base: .16 }, spike: 0x9fd86b, glow: 0x2a3a10 },
+  gloomlurker: { weather: { kind: 'motes', color: 0xb8d4a8, base: .18 }, spike: 0x78dca2, glow: 0x1f4a2a },
+  gharalis: { weather: { kind: 'motes', color: 0x9fd0d8, base: .14 }, spike: 0x9fd86b, glow: 0x1f4a2a },
+  haunted: { weather: { kind: 'motes', color: 0xbfe6ff, base: .16 }, spike: 0xbcd8ff, glow: 0x1d3a5a },
+  battalion: { weather: { kind: 'motes', color: 0xc8e6a8, base: .14 }, spike: 0xc9b48a, glow: 0x3a3020 },
+  hippogryph: { weather: { kind: 'motes', color: 0xe8eef8, base: .1 }, spike: 0x8fd0ff, glow: 0x1d3a5a },
+  anara: { weather: { kind: 'snow', color: 0xeef6ff, base: .22 }, spike: 0xcfe0ff, glow: 0x2a3d6a },
+  minderel: { weather: { kind: 'snow', color: 0xeef6ff, base: .2 }, spike: 0x9fe3ff, glow: 0x1d4a6a },
+  stillwind: { weather: { kind: 'snow', color: 0xeef6ff, base: .34 }, spike: 0xbfefff, glow: 0x1d4a6a },
+  council: { weather: { kind: 'motes', color: 0xa8e6b0, base: .12 }, spike: 0x8fd88a, glow: 0x1f4a2a },
+  nythus: { weather: { kind: 'motes', color: 0xa8e6b0, base: .14 }, spike: 0x8fd88a, glow: 0x1f4a2a },
+  wildking: { weather: { kind: 'motes', color: 0xd9f2a6, base: .05 }, spike: 0x8fe36a, glow: 0x24301f },
 };
 
 // ---------------------------------------------------------------- ground shader
