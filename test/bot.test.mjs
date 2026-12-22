@@ -282,11 +282,14 @@ test('only answers with a key the bot gave out and a sound content are posted', 
   assert.doesNotMatch(posts[0].content, /\]\(|✅/);
 });
 
-test('a message that is no report gets no answer', async () => {
+test('a message that is no report is answered with just that', async () => {
   say(person(FIRST, 'thanks!'));
   await started(1);
   assert.equal(await answer({ key: keyOf(runs[0]), verdict: 'not a report', text: 'Just thanks.' }), 200);
-  assert.equal(posts.length, 0);
+  assert.equal(posts.length, 1);
+  assert.match(posts[0].content, /^\*\*Not a report\*\*/);
+  assert.doesNotMatch(posts[0].content, /Just thanks|✅/);
+  assert.equal(posts[0].message_reference.message_id, String(FIRST));
 });
 
 test("only the owner's check mark starts a fix, and only one", async () => {

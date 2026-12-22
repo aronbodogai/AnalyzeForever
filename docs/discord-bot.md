@@ -5,7 +5,7 @@ reports channel triggers it at once, whether it came from the button or was type
 Claude Code run in the cloud with that message (`worker/inbox.ts`). What follows is in `worker/runs.ts`:
 
 1. Claude investigates in a copy of this repository as it is on GitHub and sends its findings to `/api/answer`. The bot
-   posts them under the message. A message that is no report, such as "thanks", gets no answer.
+   posts them under the message. To a message that is no report, such as "thanks", it answers "Not a report".
 2. If it is a bug, the bot's owner can react to **that answer** with ✅. Anyone else's ✅ does nothing.
 3. That starts a second run, which fixes the bug and opens a pull request. The bot posts its address in the same place.
 4. The owner reviews, merges and deploys. Nothing goes live by itself.

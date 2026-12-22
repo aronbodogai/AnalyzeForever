@@ -2,6 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-22, owner:** the Discord bot answers every message, also when it is no report. Staying silent looked the same as a broken bot.
 - **2026-12-22:** the replay names who each boss ability should hit, from Method's boss guides (`src/analysis/mechanicRules.ts`), and underlines hits outside that. This is the list the "avoidable" entry below was waiting for. Abilities without a clear rule are never judged.
 - **2026-12-22, owner:** player markers in the replay stay where the log puts them. A marker behind a boss shows as an outline in the class color instead of moving aside.
 - **2026-12-22, owner:** quality comes before speed and size targets. They are recommendations, so the JavaScript size is reported but never fails a build, and slow parts get a loading spinner instead of simpler animations.

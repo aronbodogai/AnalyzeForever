@@ -130,7 +130,7 @@ Users can report a problem right where they are likely to notice one, above all 
 | NFR-REP-5 | Fix as a pull request | A more capable agent takes the qualified reports, confirms the problem and opens a pull request, or says why there is no fix | Report a known bug and follow it to the pull request | New | Partly: built, not tried with real runs |
 | NFR-REP-6 | A person decides | A person reviews every pull request; the process never merges, deploys or changes the live site or its data | Review the agents' access and the branch protection | New | Partly: the prompts forbid it, but nothing enforces it until `main` is protected |
 | NFR-REP-7 | Untrusted text | Report text describes a problem and never gives the agents instructions; agents get only the access their step needs | Send a report that contains instructions | New | Partly: passed on as untrusted text; access is set by hand in each cloud task |
-| NFR-REP-8 | Limited and traceable | The number of reports and agent runs is limited, and the outcome of every report can be looked up | Exceed the limits; look up a rejected report | New | Partly: limits in place; the outcome of a message that is no report is only in its Claude Code session |
+| NFR-REP-8 | Limited and traceable | The number of reports and agent runs is limited, and the outcome of every report can be looked up | Exceed the limits; look up a rejected report | New | Partly: limits in place; every outcome is posted under its message; exceeding the limits is not tried with real runs |
 
 Each project decides:
 

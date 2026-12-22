@@ -111,8 +111,9 @@ export async function takeAnswer(env: Env, storage: Storage, body: Record<string
 
   const verdict = String(body.verdict);
   if (!VERDICTS.includes(verdict)) return reply(400, '"verdict" must be one of: ' + VERDICTS.join(', '));
-  // "Thanks!" needs no answer.
+  // The verdict says it all, but it is posted, so that silence always means something is broken.
   if (verdict === 'not a report') {
+    await say(env, run, '**Not a report**');
     await forget(storage, run);
     return reply(200);
   }
