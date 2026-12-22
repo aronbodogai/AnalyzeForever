@@ -1,6 +1,6 @@
 /**
  * Claude's runs and what comes back from them. One run investigates a message (claude-task.md) and sends its
- * findings to /api/answer, which posts them under the message in Discord. If it is a bug, a ✅ from the bot's
+ * findings to /api/answer, which posts them in a thread on the message in Discord. If it is a bug, a ✅ from the bot's
  * owner on that answer starts a second run that fixes it and opens a pull request (claude-fix-task.md).
  *
  * Each run gets a random key that is good for one answer, so nobody else can post as Claude and a run needs no
@@ -22,6 +22,8 @@ interface Run {
   session?: string;
   /** The answer's own message in Discord, and its text. */
   answer?: string;
+  /** Where that message is: the report's thread, or the reports channel if there is none. */
+  channel?: string;
   findings?: string;
 }
 
@@ -34,6 +36,8 @@ const VERDICTS = ['bug', 'intended', 'data limit', 'unclear', 'not a report'];
 /** Discord takes 2000 characters; the rest is for the lines around the findings. */
 const MAX_FINDINGS = 1600;
 const NO_EMBEDS = 1 << 2;
+/** Minutes without a message until Discord folds a thread away: a week, the longest it allows. */
+const THREAD_OPEN = 7 * 24 * 60;
 export const APPROVE = '✅';
 
 /** Claude takes no more runs before this time. */
@@ -119,10 +123,14 @@ export async function takeAnswer(env: Env, storage: Storage, body: Record<string
   }
   const fixable = verdict === 'bug' && canFix(env);
   const answer = await say(env, run, `**Verdict: ${verdict}**\n${text}${fixable ? `\n\nReact with ${APPROVE} to have Claude fix it.` : ''}`);
-  if (fixable) await save(storage, { ...run, state: 'answered', started: Date.now(), answer, findings: text });
+  if (fixable) await save(storage, { ...run, state: 'answered', started: Date.now(), ...answer, findings: text });
   else await forget(storage, run);
   return reply(200);
 }
+
+/** Whether a message is an answer that waits for the owner's approval. */
+export const awaitsApproval = async (storage: Storage, message: string) =>
+  (await allRuns(storage)).some(run => run.state === 'answered' && run.answer === message);
 
 /** Starts a fix for every answer the bot's owner approved. */
 export async function startApproved(env: Env, storage: Storage) {
@@ -131,7 +139,7 @@ export async function startApproved(env: Env, storage: Storage) {
   const owner = await ownerOf(env);
   for (const run of answered) {
     const approved = await orGone(discord<{ id: string }[]>(env,
-      `/channels/${env.DISCORD_CHANNEL_ID}/messages/${run.answer}/reactions/${encodeURIComponent(APPROVE)}?limit=100&after=${BigInt(owner) - 1n}`));
+      `/channels/${run.channel ?? env.DISCORD_CHANNEL_ID}/messages/${run.answer}/reactions/${encodeURIComponent(APPROVE)}?limit=100&after=${BigInt(owner) - 1n}`));
     if (!approved?.some(user => user.id === owner)) continue;
     const report = await reportText(env, run.message);
     if (report) await startRun(env, storage, 'fix', run.message, `Findings of the investigation:\n${run.findings}\n\nThe report:\n${report}`);
@@ -159,19 +167,48 @@ export async function checkSilent(env: Env, storage: Storage) {
   }
 }
 
-/** Posts under the message that started the run. Returns the ID of the new message. */
+/**
+ * Posts in the thread of the message that started the run. Without a thread, for example because the bot may
+ * not open one, it replies in the channel, so that no answer is lost.
+ */
 async function say(env: Env, run: Run, text: string) {
-  const { id } = await discord<{ id: string }>(env, `/channels/${env.DISCORD_CHANNEL_ID}/messages`, {
+  const body = {
     content: text + (run.session ? `\n-# Session: <${run.session}>` : ''),
-    message_reference: { message_id: run.message, fail_if_not_exists: false },
     // Whatever a report made Claude write, it pings nobody.
     allowed_mentions: { parse: [] },
     flags: NO_EMBEDS,
     // A repeated request within a few minutes returns the first message instead of posting again.
     nonce: `${run.kind === 'fix' ? 'f' : 'r'}${run.tries}-${run.message}`,
     enforce_nonce: true,
-  });
-  return id;
+  };
+  const post = async (channel: string, extra?: object) =>
+    ({ answer: (await discord<{ id: string }>(env, `/channels/${channel}/messages`, { ...body, ...extra })).id, channel });
+  const thread = await threadOf(env, run.message);
+  return (thread && await orRefused(post(thread)))
+    || post(env.DISCORD_CHANNEL_ID!, { message_reference: { message_id: run.message, fail_if_not_exists: false } });
+}
+
+/** Opens a message's thread, or finds it. null if the message is gone or the bot may not. */
+async function threadOf(env: Env, id: string) {
+  const path = `/channels/${env.DISCORD_CHANNEL_ID}/messages/${id}`;
+  const message = await orGone(discord<DiscordMessage>(env, path));
+  if (!message) return null;
+  try {
+    const thread = await orRefused(discord<{ id: string }>(env, path + '/threads', { name: threadName(message), auto_archive_duration: THREAD_OPEN }));
+    return thread && thread.id;
+  } catch (error) {
+    // A message has one thread at most, and Discord gives it the message's own ID.
+    if (error instanceof DiscordError && error.status === 400) return id;
+    throw error;
+  }
+}
+
+/** The report's number and how it starts. Discord takes 100 characters. */
+function threadName(message: DiscordMessage) {
+  const report = message.embeds?.[0];
+  // The backslashes are from the report button (index.ts); a thread's name shows no formatting.
+  const text = [report?.title, message.content || report?.description?.replace(/\\/g, '')].filter(Boolean).join(': ');
+  return [...text.replace(/\s+/g, ' ').trim()].slice(0, 90).join('') || 'Report';
 }
 
 /** Keeps a link from hiding behind other text. */
@@ -184,11 +221,14 @@ async function ownerOf(env: Env) {
   return owner;
 }
 
-/** null if someone deleted the message. */
-const orGone = <T>(answer: Promise<T>) => answer.catch(error => {
-  if (error instanceof DiscordError && error.status === 404) return null;
+const unless = (...statuses: number[]) => <T>(answer: Promise<T>) => answer.catch(error => {
+  if (error instanceof DiscordError && statuses.includes(error.status)) return null;
   throw error;
 });
+/** null if someone deleted the message. */
+const orGone = unless(404);
+/** null if there is no such thread or the bot has no permission for it. */
+const orRefused = unless(403, 404);
 
 export interface DiscordMessage {
   id: string;

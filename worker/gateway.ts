@@ -10,7 +10,7 @@
  * starts with a read as well, so whatever was sent in the meantime is picked up.
  */
 import { handleMessages } from './inbox';
-import { APPROVE, checkSilent, ClaudeBusy, discord, startApproved, takeAnswer } from './runs';
+import { APPROVE, awaitsApproval, checkSilent, ClaudeBusy, discord, startApproved, takeAnswer } from './runs';
 import { type Env, record, reply, type Storage } from './shared';
 
 type Socket = WebSocket & { accept(): void };
@@ -120,7 +120,7 @@ export class DiscordConnection {
       this.unread = true;
       this.approvals = true;
       await this.read();
-    } else if (t === 'MESSAGE_REACTION_ADD' && d.channel_id === this.env.DISCORD_CHANNEL_ID && d.emoji?.name === APPROVE) {
+    } else if (t === 'MESSAGE_REACTION_ADD' && d.emoji?.name === APPROVE && await awaitsApproval(this.ctx.storage, d.message_id)) {
       this.approvals = true;
       await this.read();
     } else if (t === 'MESSAGE_CREATE' && d.channel_id === this.env.DISCORD_CHANNEL_ID) {
