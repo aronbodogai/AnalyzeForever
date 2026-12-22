@@ -7,5 +7,9 @@ export default defineConfig({
   base: './',
   // Attached to problem reports so a report names the build it came from.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    // Problem reports go to the local Worker when it runs (npm run dev:worker).
+    proxy: { '/api/report': 'http://127.0.0.1:8787' },
+  },
 });

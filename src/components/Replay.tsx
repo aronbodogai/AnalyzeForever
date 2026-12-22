@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CLASS_COLORS, damageSources, fmtNum, fmtTime } from '../analysis/overview';
 import {
   canReplay, distance, estimatedFootprint, fightDuration, mapBounds, matchingCast,
-  isChillhowl, mechanicColor, positionAt, prepareReplay, raidBounds, TOSS, YARDS, type Mechanic, type ReplayData,
+  isChillhowl, mechanicColor, positionAt, prepareReplay, raidBounds, TOSS, type Mechanic, type ReplayData,
 } from '../analysis/replay';
 import { getFight, type Async } from '../data';
 import type { Bounds, CameraCommand, CameraSync } from '../replay/scene';
+import { followBounds } from '../replay/follow';
 import { abilityArt, guideURL, roomFor, type RoomInfo } from '../replay/wowf';
 import type { Fight, FightData, Report } from '../types';
 import { buildAddFocus, focusAt, type AddFocus, type Roles } from '../analysis/adds';
@@ -46,6 +47,42 @@ function roomView(room: RoomInfo, raid: Bounds): Bounds {
   return { x: (minX + maxX) * 50, y: (minY + maxY) * 50, span: Math.max(maxX - minX, maxY - minY) };
 }
 
+/** Players' roles in the shown pull, so names can carry a tank or healer mark. */
+const RolesContext = createContext<Roles | null>(null);
+
+function useRoles(report: Report, data: FightData | null): Roles | null {
+  const [roles, setRoles] = useState<Roles | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    let live = true;
+    loadPreparation(report.code, data.fight.id).then(
+      players => live && setRoles(new Map(players.map(player => [player.id, player.role]))),
+      () => live && setRoles(null),
+    );
+    return () => { live = false; };
+  }, [report, data]);
+  return roles;
+}
+
+const ROLE_MARK = {
+  tank: { label: 'Tank', path: 'M8 1 2 3.5V8c0 3.3 2.6 6 6 7 3.4-1 6-3.7 6-7V3.5Z' },
+  healer: { label: 'Healer', path: 'M6 2h4v4h4v4h-4v4H6v-4H2V6h4Z' },
+} as const;
+
+/** A player's name in class colour, with a small mark for tanks and healers. */
+function PlayerName({ id, report }: { id: number; report: Report }) {
+  const roles = useContext(RolesContext);
+  const actor = report.actors[id];
+  const role = roles?.get(id);
+  const mark = role === 'tank' || role === 'healer' ? ROLE_MARK[role] : null;
+  return (
+    <span className="player-name" style={{ color: CLASS_COLORS[actor?.subType ?? ''] }}>
+      {mark && <svg className={`role-mark ${role}`} viewBox="0 0 16 16" role="img" aria-label={mark.label}><title>{mark.label}</title><path d={mark.path} /></svg>}
+      {actor?.name ?? 'Unknown'}
+    </span>
+  );
+}
+
 /** Damage a cast did to each player it hit, largest first. */
 function hitsByPlayer(step: Mechanic) {
   const totals = new Map<number, number>();
@@ -61,8 +98,7 @@ function HitLine({ step, report, limit = 3 }: { step: Mechanic; report: Report; 
   return (
     <span className="mechanic-hits">
       {hits.slice(0, limit).map(([id, amount]) => {
-        const actor = report.actors[id];
-        return <span key={id} className="mechanic-hit"><span style={{ color: CLASS_COLORS[actor?.subType ?? ''] }}>{actor?.name ?? 'Unknown'}</span> {shortNum(amount)}</span>;
+        return <span key={id} className="mechanic-hit"><PlayerName id={id} report={report} /> {shortNum(amount)}</span>;
       })}
       {hits.length > limit && <span className="muted"> +{hits.length - limit}</span>}
     </span>
@@ -76,12 +112,12 @@ function CastSummary({ step, report }: { step: Mechanic; report: Report }) {
   return (
     <>
       <div className="info-card-cast">
-        <span>Cast at {fmtTime(step.start)}{target && <> on <span style={{ color: CLASS_COLORS[target.subType ?? ''] }}>{target.name}</span>{step.targetEstimated && ' (likely)'}</>}</span>
+        <span>Cast at {fmtTime(step.start)}{target && <> on <PlayerName id={step.targetID!} report={report} />{step.targetEstimated && ' (likely)'}</>}</span>
         <span>{hits.length ? `${hits.length} hit` : 'No hits logged'}</span>
       </div>
       {hits.length > 0 && <ul>
         {hits.slice(0, limit).map(([id, amount]) => (
-          <li key={id}><span style={{ color: CLASS_COLORS[report.actors[id]?.subType ?? ''] }}>{report.actors[id]?.name ?? 'Unknown'}</span><span>{fmtNum(amount)}</span></li>
+          <li key={id}><PlayerName id={id} report={report} /><span>{fmtNum(amount)}</span></li>
         ))}
         {hits.length > limit && <li className="muted">and {hits.length - limit} more</li>}
       </ul>}
@@ -190,10 +226,9 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   const [names,setNames] = useState(false);
   const [trails,setTrails] = useState(true);
   const [showAdds,setShowAdds] = useState(true);
-  // Re-frame the camera when the raid moves out of the framed area (kites, spread phases).
+  // The camera glides after the raid and its mechanics until the user moves it.
   const [follow,setFollow] = useState(true);
-  const [command,setCommand] = useState<{id:number;action:CameraCommand}>();
-  const [focusOverride,setFocusOverride] = useState<Bounds | null>(null);
+  const [command,setCommand] = useState<{id:number;action:CameraCommand;focus:Bounds}>();
   const [replayKey,setReplayKey] = useState(0);
   const ready = canReplay(data);
   const camera = useMemo<CameraSync>(() => ({ listeners:new Set() }),[replayKey]);
@@ -201,11 +236,11 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   const comparison = useComparison(report, compareFight);
   const secondaryData = comparison?.status === 'ok' ? comparison.value : null;
   const secondary = useMemo(() => secondaryData && canReplay(secondaryData) ? prepareReplay(report,secondaryData) : null,[secondaryData,report]);
+  const roles = useRoles(report,data);
   const adds = useAddFocus(report,data);
   const addsB = useAddFocus(report,secondary ? secondaryData : null);
   const bounds = useMemo(() => mapBounds(secondary ? [primary,secondary] : [primary]),[primary,secondary]);
   const openingBounds = useMemo(() => raidBounds(secondary ? [{replay:primary,time:0},{replay:secondary,time:0}] : [{replay:primary,time:0}]),[primary,secondary]);
-  const focus = focusOverride ?? openingBounds ?? bounds;
   const selected = anchorIndex == null ? undefined : primary.casts[anchorIndex];
   const matched = selected && secondary ? matchingCast(primary,secondary,selected) : null;
   const manual = manualIndex == null ? null : secondary?.casts[manualIndex];
@@ -213,6 +248,12 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   const matchAvailable = Boolean(selected && anchorB);
   const rawTimeB = t + (selected && anchorB ? anchorB.start-selected.start : 0);
   const timeB = secondary && rawTimeB >= 0 && rawTimeB <= fightDuration(secondary.data) ? rawTimeB : null;
+  const views = secondary ? [{replay:primary,time:t},{replay:secondary,time:timeB}] : [{replay:primary,time:t}];
+  // Held while the camera is the user's, so nothing moves under them.
+  const held = useRef<Bounds | null>(null);
+  if (follow && ready) held.current = followBounds(views) ?? held.current;
+  const focus = held.current ?? openingBounds ?? bounds;
+  camera.onUserMove = () => setFollow(false);
   const currentIndex = lastStep(primary.casts,t);
   const active = primary.casts[currentIndex];
   const activeB = secondary && timeB != null ? secondary.casts[lastStep(secondary.casts,timeB)] : undefined;
@@ -226,8 +267,6 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
     setAnchorIndex(index);
     setManualIndex(null);
     seek(next.start);
-    const match = secondary && matchingCast(primary,secondary,next);
-    fitRaid(next.start,secondary ? match?.start ?? next.start : null);
   }
   function toggle() {
     if (!ready || !duration) return;
@@ -237,7 +276,6 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   function selectComparison(id: number | null) {
     setCompareID(id);
     setManualIndex(null);
-    setFocusOverride(null);
     setReplayKey(key => key+1);
     if (id && anchorIndex == null) {
       const toss = primary.casts.findIndex(step => step.abilityID === TOSS || /snowball/i.test(step.name));
@@ -303,17 +341,6 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
     if (item.top < viewport.top || item.bottom > viewport.bottom) list.scrollTop += item.top - viewport.top - 8;
   },[currentIndex,playing,card]);
 
-  useEffect(() => {
-    if (!follow || !ready) return;
-    const views = [{replay:primary,time:t}];
-    const at = raidBounds(secondary ? [...views,{replay:secondary,time:timeB}] : views);
-    if (!at) return;
-    const off = Math.hypot(at.x-focus.x,at.y-focus.y)/YARDS;
-    if (off > focus.span*.3 || at.span > focus.span*1.15 || at.span < focus.span*.55) fitRaid(t,timeB);
-    // fitRaid only sets state; it is safe to leave out of the dependencies.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[t,timeB,follow,ready,primary,secondary,focus]);
-
   if (!ready) return (
     <div className="card">
       <h3>No position data</h3>
@@ -321,18 +348,12 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
     </div>
   );
 
-  function fitRaid(atA: number, atB: number | null) {
-    const views = [{replay:primary,time:atA}];
-    const at = raidBounds(secondary ? [...views,{replay:secondary,time:atB}] : views);
-    setFocusOverride(at ?? openingBounds ?? bounds);
-    setCommand(previous=>({id:(previous?.id ?? 0)+1,action:'raid'}));
-  }
-
   function moveCamera(action: CameraCommand) {
-    if (action === 'raid') { fitRaid(t,timeB); return; }
+    // Looking at the whole room and following the raid are opposites; the other two views go with it.
     if (action === 'full') setFollow(false);
-    if (action === 'full') setFocusOverride(room ? roomView(room,bounds) : bounds);
-    setCommand(previous=>({id:(previous?.id ?? 0)+1,action}));
+    const to = action === 'full' ? room ? roomView(room,bounds) : bounds : raidBounds(views) ?? focus;
+    if (!follow || action === 'full') held.current = to;
+    setCommand(previous=>({id:(previous?.id ?? 0)+1,action,focus:to}));
   }
 
   const links = showAdds && adds ? focusAt(adds,t) : undefined;
@@ -368,6 +389,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   });
 
   return (
+    <RolesContext.Provider value={roles}>
     <div className="position-review">
       <h3 className="prep-title replay-title">Positioning replay<ReportProblem context={where('Replay',replayState)} {...reportProps} /></h3>
       <div className="replay-toolbar">
@@ -393,7 +415,6 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
           <label><input type="checkbox" checked={names} onChange={event=>setNames(event.target.checked)} /> Names</label>
           <label><input type="checkbox" checked={trails} onChange={event=>setTrails(event.target.checked)} /> Trails</label>
           {adds && <label title="Lines from damage dealers to the add they are on, and damage per player when it dies"><input type="checkbox" checked={showAdds} onChange={event=>setShowAdds(event.target.checked)} /> Add focus</label>}
-          <label title="Re-frame the camera when the raid moves out of view"><input type="checkbox" checked={follow} onChange={event=>setFollow(event.target.checked)} /> Follow raid</label>
           <button type="button" className="ghost" onClick={()=>moveCamera("raid")}>Fit raid</button>
           <button type="button" className="ghost" onClick={()=>moveCamera("top")}>Top down</button>
           <button type="button" className="ghost" onClick={()=>moveCamera("full")}>{room ? "Whole room" : "Full pull"}</button>
@@ -411,8 +432,8 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
       <div className="replay-layout">
         <div className={'replay-maps' + (showB ? ' comparing' : '')}>
           <ReplayStage replay={primary} report={report} chillhowl={chillhowl} sync={camera} pull={primaryPull}
-            frame={{time:t,bounds,focus,mechanic:active,names,trails,links}} step={active} command={command}
-            adds={showAdds ? adds : undefined} linger={linger} />
+            frame={{time:t,bounds,focus,follow,mechanic:active,names,trails,links}} step={active} command={command}
+            adds={showAdds ? adds : undefined} linger={linger} onFollow={setFollow} />
           {secondary && <ReplayStage replay={secondary} report={report} chillhowl={chillhowl} sync={camera} pull={pullNumberB}
             frame={{time:timeB,bounds,focus,mechanic:activeB,names,trails,links:linksB}} step={activeB}
             adds={showAdds ? addsB : undefined} linger={linger} />}
@@ -466,13 +487,13 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
           {adds && <div className="death-list add-list">
             <h3>Adds</h3>
             {adds.waves.map((wave,index) => (
-              <button type="button" className="mechanic-row add-row" key={wave.ids[0]} onClick={()=>{ const at = wave.end ?? wave.start; seek(at); fitRaid(at,null); }}
+              <button type="button" className="mechanic-row add-row" key={wave.ids[0]} onClick={()=>{ const at = wave.end ?? wave.start; seek(at); }}
                 aria-current={wave.start <= t && (wave.end ?? Infinity) > t ? 'step' : undefined}
                 aria-describedby={addCard.card?.value===index ? 'add-card' : undefined} {...addCard.triggerProps(index)}>
                 <span className="event-time">{fmtTime(wave.end ?? wave.start)}</span>
                 <span className="event-name">{waveName(wave)}<span className="muted small"> · {wave.end == null ? 'not killed' : `${Math.round((wave.end-wave.start)/1000)} s`}</span>
                   <span className="mechanic-hits">{wave.players.filter(player=>player.total>0).slice(0,3).map(player => (
-                    <span key={player.id} className="mechanic-hit"><span style={{ color:CLASS_COLORS[report.actors[player.id]?.subType ?? ''] }}>{report.actors[player.id]?.name ?? 'Unknown'}</span> {shortNum(player.total)}</span>
+                    <span key={player.id} className="mechanic-hit"><PlayerName id={player.id} report={report} /> {shortNum(player.total)}</span>
                   ))}</span></span>
               </button>
             ))}
@@ -515,11 +536,12 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
         </div>}
       </details>
       <footer className="replay-help muted small">
-  <span>Drag to orbit · scroll to zoom · Space to play · ← → to seek 5 seconds</span>
+  <span>Scroll to zoom · Space to play · ← → to seek 5 seconds</span>
   <span>Red rings mark logged hits from a cast, amber rings other logged hits (pools, totems, adds), small violet rings raid-wide pulses. Shaded areas with a dashed edge are ground a mechanic left behind (ice patches, pools, void zones), drawn for as long as it lasts.{adds && ' Add focus is an estimate: the log does not record targets, so lines follow each damage dealer\'s aimed casts, then their damage, over the last 3 seconds.'}{' Spell effects and model animations follow the logged casts and hits; their shapes are illustrative.'}</span>
   {room && <span>Room, models and ability art: <a href={guideURL(room)} target="_blank" rel="noreferrer">WoWF Guides {room.name} guide ↗</a></span>}
 </footer>
     </div>
+    </RolesContext.Provider>
   );
 }
 

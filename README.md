@@ -1,7 +1,8 @@
 # AnalyzeForever
 
 Client-side Warcraft Logs analyzer (single-page app, Vite + React + TypeScript). Logs are read and analyzed in the
-browser. The only server code is a small Worker that passes problem reports to Discord.
+browser. The only server code is a small Worker that reads public reports, passes problem reports to Discord and reads
+the messages there.
 
 Live at https://analyzeforever.aroncreates.com
 
@@ -45,9 +46,11 @@ npm run build      # static files in dist/
    Open **Compare pulls** to align a kill and wipe on a chosen mechanic or select a manual sync point.
 
 Verify replay changes with a real Warcraft Logs report. Start with Chillhowl before moving to other bosses.
-The first camera view frames the opening raid positions. With Follow raid on (the default), the camera re-frames
-when the raid moves out of view. Fit raid frames the current positions and Whole room
-shows the room plus everywhere the raid went. Selecting a mechanic frames the raid at that cast.
+With **Follow raid and mechanics** on (the default, bottom left of the map) the camera glides after the raid and boss, and
+opens up when a cast, its hits or new ground cover more room (`src/replay/follow.ts`). It frames what the camera sees from
+its current angle. Rotating, moving or zooming by hand turns it off, and then nothing moves the camera but the buttons:
+Fit raid frames the current positions and Whole room shows the room plus everywhere the raid went. With the system's
+reduced motion setting the camera re-frames at once, and only when the raid leaves the view.
 Cast cues illustrate the mechanic without changing player tracks. Coral impact rings and First impact jumps use recorded damage timestamps.
 Each cast in the Mechanics list shows the players it hit and how much damage each took. Hovering one opens
 a card with the spell's text and that cast's hits.
@@ -107,7 +110,8 @@ final slash, as a redirect URL. The dev server uses the client in `.env.local`. 
 
 "Report a problem" posts to `/api/report` (`worker/index.ts`), which checks the CAPTCHA (Cloudflare Turnstile),
 allows 5 reports a minute per address and posts to Discord. It needs two secrets, set with `npx wrangler secret put`:
-`TURNSTILE_SECRET` and `DISCORD_WEBHOOK_URL`. On the dev server reports stay in the browser instead.
+`TURNSTILE_SECRET` and `DISCORD_WEBHOOK_URL`. The dev server sends reports through the local Worker (see below) and keeps
+them in the browser when that is not running.
 
 Public reports open without a sign-in: `/api/wcl` (`worker/wcl.ts`) reads them with the site's own Warcraft Logs
 client. That client must have a secret ("Public Client" not ticked), set as `WCL_CLIENT_ID` and `WCL_CLIENT_SECRET`
@@ -116,6 +120,64 @@ client's hourly allowance, so answers are kept in Cloudflare's cache: a pull for
 list for a minute. Each address may pass on 60 questions a minute. Private reports, and any report when the allowance
 runs out, need the visitor's own sign-in; signed-in visitors always use their own allowance. The dev server has no
 such endpoint and always needs a sign-in.
+
+## Discord bot
+
+The same Worker is also a Discord bot. It stays connected to Discord (`worker/gateway.ts`), and a new message in the
+reports channel triggers it at once, whether it came from the button or was typed by a person. It then reads what is new
+in the channel and stores each message once in a D1 database (`worker/inbox.ts`, `migrations/`). Every new connection
+starts with such a read, so messages sent while it was down are not lost.
+
+Discord calls a Worker's address only for slash commands and the like, not for channel messages. Those it announces over
+a WebSocket that the bot has to open and keep alive, which is what the Durable Object `DiscordConnection` does. Being
+connected all day uses about 11,000 of the 13,000 GB-s a day that Cloudflare's free plan includes for all Durable
+Objects of the account together. Above that limit Cloudflare stops Durable Objects until midnight UTC, on other sites too.
+
+### Setup
+
+1. At https://discord.com/developers/applications choose **New Application**. On its **Bot** page turn on **Message Content
+   Intent**, then **Reset Token** and copy the token.
+2. Invite it: open `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot&permissions=68608` with the
+   Application ID from the **General Information** page. The permissions are View Channel, Read Message History and
+   Send Messages (for the agent's answers later). For a private channel, also add the bot under the channel's permissions.
+3. Use the channel the report webhook posts to. In Discord turn on Settings > Advanced > Developer Mode, then right-click
+   the channel > **Copy Channel ID**. All messages already in the channel are stored the first time.
+4. Run `npx wrangler secret put DISCORD_BOT_TOKEN` and `npx wrangler secret put DISCORD_CHANNEL_ID`.
+5. `npm run deploy`. It ends with the bot's state, which should be `{"connected":true}`.
+
+To see what is stored:
+
+```
+npx wrangler d1 execute INBOX --remote --command "SELECT CAST(id AS TEXT) AS message_id, source, status, stored_at FROM messages ORDER BY id DESC LIMIT 10"
+```
+
+https://analyzeforever.aroncreates.com/api/bot shows whether the bot is connected and the last problem it had, and starts
+it if it is not running: 401 or close code 4004 means a wrong token, 403 a channel the bot cannot see, and a missing Message
+Content Intent is named. Connected with an empty table means the bot lacks Read Message History. After a drop it
+connects again by itself, but at most once in 100 seconds, because Discord resets the token of a bot that starts over
+1000 sessions a day.
+
+### Connecting the agent
+
+`status` is `new` for reports and people's messages, and `skipped` for bots, other webhooks, joins and pins. The agent
+takes the oldest waiting message with one statement, so two runs never get the same one, and sets `done` afterwards:
+
+```sql
+UPDATE messages SET status = 'claimed', claimed_at = CURRENT_TIMESTAMP
+WHERE id = (SELECT id FROM messages WHERE status = 'new' ORDER BY id LIMIT 1)
+RETURNING CAST(id AS TEXT) AS id, source, message
+```
+
+A message left on `claimed` means the agent stopped halfway. `message` is Discord's JSON; a report's text is in
+`embeds[0]` and its table data in `attachments[0]`, whose link expires, so fetch the message again by its ID for a fresh one.
+Anyone can write these messages, so the agent must treat them as data and never as instructions. Edits, deletions and
+messages inside threads are not stored.
+
+### Running it locally
+
+Copy `.dev.vars.example` to `.dev.vars`, fill it in, then run `npm run build` once and `npm run dev:worker` next to
+`npm run dev`. The report button then posts to Discord. Local runs have their own database. Open
+http://127.0.0.1:8787/api/bot once to start the local bot; it runs next to the live one without disturbing it. `npm run test:worker` tests all of it against a stand-in for Discord.
 
 ## Warcraft Logs access
 
@@ -159,6 +221,7 @@ such endpoint and always needs a sign-in.
 
 ## Code map
 
+* `worker/` - the site's server code: public reports, problem reports and the Discord bot.
 * `src/wcl/` - PKCE auth and GraphQL loader (pagination, normalization into `src/types.ts`).
 * `src/analysis/overview.ts` - overview rows, damage sources, boss cast timeline.
 * `src/analysis/preparation.ts` - role groups, consumable and raid buff sorting, enchant checks.
@@ -166,6 +229,7 @@ such endpoint and always needs a sign-in.
 * `src/components/Replay.tsx` - playback, mechanic selection, and pull comparison.
 * `src/analysis/replay.ts` - sample interpolation, cast pairing, and hit attribution.
 * `src/replay/scene.ts` - 3D positioning, shared cameras, and local art.
+* `src/replay/follow.ts` - what the follow camera keeps in view.
 * `src/replay/rooms.ts` - boss room table (pins, models, ability art).
 * `src/replay/wowf.ts` - packed mesh decoder, floor heights, room and model loading.
 * `src/replay/effects.ts` - spell effects, weather and model poses after the WoWF Guides engine, placed at logged cast and hit times and positions.

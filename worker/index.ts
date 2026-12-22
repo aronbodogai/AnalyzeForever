@@ -1,13 +1,18 @@
 /**
  * The site's only server code. /api/wcl reads public reports (wcl.ts); /api/report takes a problem
- * report, checks its CAPTCHA and posts it to Discord.
+ * report, checks its CAPTCHA and posts it to Discord. The Discord bot (gateway.ts)
+ * reads what arrives in the reports channel; /api/bot starts it and says whether it is connected.
  * Everything else is static files, served without running this Worker (see wrangler.jsonc).
  */
 import { type Env, reply } from './shared';
 import { handleWcl } from './wcl';
 
+export { DiscordConnection } from './gateway';
+
 const MAX_BODY = 1_000_000;
 const ACTION = 'report';
+/** Cloudflare's public test key, for local runs. It accepts only a dummy answer and names no action or site. */
+const TEST_SECRET = '1x0000000000000000000000000000000AA';
 
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
@@ -21,16 +26,26 @@ export default {
         return reply(502, 'Warcraft Logs did not answer. Try again in a minute, or sign in with Warcraft Logs.', { signIn: true });
       }
     }
+    if (pathname === '/api/bot') {
+      if (request.method !== 'GET') return reply(405, 'Use GET.');
+      return bot(env);
+    }
     if (pathname !== '/api/report') return reply(404, 'Not found.');
     if (request.method !== 'POST') return reply(405, 'Use POST.');
     try {
-      return await handleReport(request, env);
+      const answer = await handleReport(request, env);
+      // In case the bot was never started. A report must not fail because of it.
+      if (answer.ok) ctx.waitUntil(bot(env).catch(error => console.error('The Discord bot did not start', String(error))));
+      return answer;
     } catch (error) {
       console.error('Report failed', error instanceof Error ? error.message : 'unknown error');
       return reply(502, 'The report could not be sent. Try again in a minute.');
     }
   },
 };
+
+/** There is one bot, whoever asks. */
+const bot = (env: Env) => env.BOT.get(env.BOT.idFromName('bot')).fetch('https://bot/');
 
 async function handleReport(request: Request, env: Env) {
   if (!env.TURNSTILE_SECRET || !env.DISCORD_WEBHOOK_URL) return reply(503, 'Problem reports are not set up yet.');
@@ -69,6 +84,7 @@ async function isHuman(token: unknown, ip: string, env: Env) {
   });
   if (!answer.ok) throw new Error('Turnstile answered ' + answer.status);
   const result = record(await answer.json());
+  if (env.TURNSTILE_SECRET === TEST_SECRET) return result.success === true;
   return result.success === true && result.action === ACTION && result.hostname === new URL(env.PUBLIC_ORIGIN).hostname;
 }
 

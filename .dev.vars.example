@@ -1,0 +1,11 @@
+# Secrets for the local Worker (npm run dev:worker). Copy to .dev.vars, which Git ignores.
+# The live site has its own copies, set with `npx wrangler secret put <name>`.
+
+# Cloudflare's public test key: accepts the dummy CAPTCHA answer the dev server sends.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+# The same webhook as the live site: channel settings > Integrations > Webhooks > Copy Webhook URL.
+DISCORD_WEBHOOK_URL=
+# Developer Portal > the app > Bot > Reset Token.
+DISCORD_BOT_TOKEN=
+# Right-click the channel > Copy Channel ID (needs Developer Mode in Discord's Advanced settings).
+DISCORD_CHANNEL_ID=

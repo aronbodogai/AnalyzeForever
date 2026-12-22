@@ -29,6 +29,8 @@ export interface ProblemReport {
 
 const KINDS = ['Wrong value', 'Missing item or buff', 'Wrong player or class', 'Display problem', 'Other'];
 const STORE = 'af.problemReports';
+/** The only answer Cloudflare's test key accepts; the live site rejects it. */
+const DEV_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 
 function newReportNumber(now: Date) {
   const day = now.toISOString().slice(0, 10).replace(/-/g, '');
@@ -39,24 +41,26 @@ function newReportNumber(now: Date) {
 
 /**
  * Sends the report to the site's Worker (worker/index.ts), which checks the CAPTCHA and posts it
- * to Discord. The dev server has no Worker, so there reports stay in this browser's localStorage.
+ * to Discord. Without a local Worker (npm run dev:worker), the dev server keeps reports in this browser's
+ * localStorage. Returns whether the report was sent.
  */
 async function submitReport(report: ProblemReport, token: string | null) {
-  if (import.meta.env.DEV) {
-    const saved = JSON.parse(localStorage.getItem(STORE) ?? '[]') as ProblemReport[];
-    saved.push(report);
-    localStorage.setItem(STORE, JSON.stringify(saved.slice(-50)));
-    console.info('[problem report]', report);
-    return;
-  }
   const failed = 'The report could not be sent. Check your connection and try again.';
   const answer = await fetch('/api/report', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ report, token }),
   }).catch(() => { throw new Error(failed); });
-  if (answer.ok) return;
+  if (answer.ok) return true;
   const body = await answer.json().catch(() => null) as { error?: string } | null;
+  // Vite's proxy answers without a message when no Worker is running.
+  if (import.meta.env.DEV && !body) {
+    const saved = JSON.parse(localStorage.getItem(STORE) ?? '[]') as ProblemReport[];
+    saved.push(report);
+    localStorage.setItem(STORE, JSON.stringify(saved.slice(-50)));
+    console.info('[problem report]', report);
+    return false;
+  }
   throw new Error(body?.error ?? failed);
 }
 
@@ -81,12 +85,12 @@ function ReportDialog({ context: live, players, onClose }: { context: ReportCont
   const [kind, setKind] = useState(KINDS[0]);
   const [player, setPlayer] = useState('');
   const [description, setDescription] = useState('');
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ id: string; delivered: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(import.meta.env.DEV ? DEV_TOKEN : null);
   const [attempt, setAttempt] = useState(0);
-  const ready = Boolean(description.trim()) && (import.meta.env.DEV || token != null);
+  const ready = Boolean(description.trim()) && token != null;
   const titleId = useId();
   const first = useRef<HTMLSelectElement>(null);
 
@@ -121,12 +125,11 @@ function ReportDialog({ context: live, players, onClose }: { context: ReportCont
       snapshot,
     };
     try {
-      await submitReport(report, token);
-      setSent(report.id);
+      setSent({ id: report.id, delivered: await submitReport(report, token) });
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : String(problem));
       // A CAPTCHA token works once, so the next try needs a new one.
-      setToken(null);
+      if (!import.meta.env.DEV) setToken(null);
       setAttempt((n) => n + 1);
     }
     setBusy(false);
@@ -141,8 +144,8 @@ function ReportDialog({ context: live, players, onClose }: { context: ReportCont
         </div>
         {sent ? (
           <div className="report-done">
-            <p>{import.meta.env.DEV ? 'Saved in this browser only (development).' : 'Thanks, the report was sent.'}</p>
-            <p>Report number <b className="report-number">{sent}</b></p>
+            <p>{sent.delivered ? 'Thanks, the report was sent.' : 'Saved in this browser only: the local Worker is not running.'}</p>
+            <p>Report number <b className="report-number">{sent.id}</b></p>
             <p className="muted small">Quote this number when you follow up. It points to the log, pull and table you were looking at.</p>
             <button type="button" className="primary" onClick={onClose}>Close</button>
           </div>
