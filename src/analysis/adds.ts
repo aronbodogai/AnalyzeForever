@@ -71,21 +71,21 @@ export function buildAddFocus(report: Report, data: FightData, roles: Roles | nu
       if (!own.length) return [];
       const track = data.tracks[id];
       // Some adds vanish at 0 health without a logged death.
-      const end = died.get(id) ?? (track?.at(-1)?.hp === 0 ? own[own.length - 1].t : null);
-      return [{ id, name: nameOf(id), start: Math.min(own[0].t, track?.[0]?.t ?? Infinity), end }];
+      const end = died.get(id) ?? (track?.at(-1)?.hp === 0 ? own[own.length - 1]!.t : null);
+      return [{ id, name: nameOf(id), start: Math.min(own[0]!.t, track?.[0]?.t ?? Infinity), end }];
     })
     .sort((a, b) => a.start - b.start);
 
   const groups: (typeof adds)[] = [];
   for (const add of adds) {
-    const group = groups.filter(other => other[0].name === add.name).at(-1);
-    if (group && add.start - group[0].start <= WAVE_GAP) group.push(add);
+    const group = groups.filter(other => other[0]!.name === add.name).at(-1);
+    if (group && add.start - group[0]!.start <= WAVE_GAP) group.push(add);
     else groups.push([add]);
   }
 
   const fightEnd = data.fight.endTime - data.fight.startTime;
   const waves = groups.map((group): AddWave => {
-    const ids = group.map(add => add.id), start = group[0].start;
+    const ids = group.map(add => add.id), start = group[0]!.start;
     const end = group.some(add => add.end == null) ? null : Math.max(...group.map(add => add.end!));
     const onWave = new Map<number, number>(), onAll = new Map<number, number>();
     let others = 0;
@@ -105,7 +105,7 @@ export function buildAddFocus(report: Report, data: FightData, roles: Roles | nu
       })
       .sort((a, b) => b.total - a.total);
     const deaths = new Map(group.flatMap(add => add.end == null ? [] : [[add.id, add.end] as const]));
-    return { name: group[0].name, ids, start, end, deaths, players: list, total, others };
+    return { name: group[0]!.name, ids, start, end, deaths, players: list, total, others };
   }).sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity) || a.start - b.start);
   return { waves, aims, waveOf: new Map(waves.flatMap(wave => wave.ids.map(id => [id, wave] as const))) };
 }
@@ -130,8 +130,8 @@ export function focusAt({ aims, waveOf }: AddFocus, t: number): { player: number
   const out: { player: number; target: number }[] = [];
   for (const [player, list] of aims) {
     const casts = new Map<number, number>(), damage = new Map<number, number>();
-    for (let i = firstAfter(list, t - AIM_WINDOW); i < list.length && list[i].t <= t; i++) {
-      const { target, cast, amount } = list[i];
+    for (let i = firstAfter(list, t - AIM_WINDOW); i < list.length && list[i]!.t <= t; i++) {
+      const { target, cast, amount } = list[i]!;
       // Something that died since is no longer a target.
       const gone = waveOf.get(target)?.deaths.get(target);
       if (gone != null && gone <= t) continue;
@@ -148,7 +148,7 @@ function firstAfter(list: Aim[], t: number) {
   let low = 0, high = list.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (list[middle].t < t) low = middle + 1;
+    if (list[middle]!.t < t) low = middle + 1;
     else high = middle;
   }
   return low;

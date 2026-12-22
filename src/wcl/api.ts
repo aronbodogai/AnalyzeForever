@@ -12,7 +12,7 @@ export const SITE_READS_REPORTS = !import.meta.env.DEV;
  */
 export function parseReportHost(input: string, code: string): Host {
   const m = input.match(/(?:^|\/\/|\s)([a-z]+)\.warcraftlogs\.com/i);
-  if (m) return m[1].toLowerCase();
+  if (m) return m[1]!.toLowerCase();
   const known = reportHost(code);
   return getToken(known) ? known : signedInHosts()[0] ?? known;
 }
@@ -29,14 +29,14 @@ export function reportHost(code: string): Host {
 export function parseReportCode(input: string): string | null {
   const s = input.trim();
   const m = s.match(/reports\/([a-zA-Z0-9]{16})/);
-  if (m) return m[1];
+  if (m) return m[1]!;
   return s.match(/^([a-zA-Z0-9]{16})(?:[/?#].*)?$/)?.[1] ?? null;
 }
 
 /** Optional ?fight= value from a pasted link ("last" or a number). */
 export function parseFightParam(input: string): string | null {
   const m = input.match(/[?&#]fight=([a-z0-9]+)/i);
-  return m ? m[1] : null;
+  return m ? m[1]! : null;
 }
 
 export class NotSignedIn extends Error {

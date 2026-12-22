@@ -387,7 +387,7 @@ function OwnedChip({ o, row, nameOf }: { o: Owned; row: PrepRow; nameOf: (id: nu
       {o.offRole && <div className="warn">Not a usual pick for a {PROFILE_LABEL[row.profile]}.</div>}
     </>
   );
-  const spell = o.aura?.ability ?? o.uses?.[0].ability;
+  const spell = o.aura?.ability ?? o.uses?.[0]!.ability;
   const source: CardSource | undefined = o.itemID ? { kind: 'item', id: o.itemID } : spell ? { kind: 'spell', id: spell } : undefined;
   const subtitle = [
     COLUMN_LABEL[o.item.column],
@@ -411,12 +411,13 @@ function MissingChip({ need, profile }: { need: Need; profile: Profile }) {
     : need.items?.map((k) => ITEMS.find((i) => i.key === k)?.name ?? k) ?? [];
   // The card describes the first option Wowhead has an item for.
   const example = options.find((name) => ITEM_BY_NAME[name]);
-  const icon = (example && ITEM_ICON[ITEM_BY_NAME[example]]) ?? (need.group
+  const exampleID = example ? ITEM_BY_NAME[example] : undefined;
+  const icon = (exampleID ? ITEM_ICON[exampleID] : undefined) ?? (need.group
     ? ITEMS.find((i) => i.column === 'elixir' && i.groups?.includes(need.group!) && i.icon)?.icon
     : need.items?.map((k) => ITEMS.find((i) => i.key === k)?.icon).find(Boolean));
   return (
     <HoverInfo
-      source={example ? { kind: 'item', id: ITEM_BY_NAME[example] } : undefined}
+      source={exampleID ? { kind: 'item', id: exampleID } : undefined}
       name={example ?? need.label}
       subtitle={example === need.label ? 'Not used' : example ? `${need.label}, not used` : 'Not used'}
       card={

@@ -40,7 +40,7 @@ export function buildRotation(report: Report, data: FightData, row: GameplayRow,
         else spans.set(key, [{ from: e.t, to: end }]);
       } else if (e.type === 'removebuff' || e.type === 'removedebuff') {
         // An aura that ends without having started was up at the pull.
-        if (list) list[list.length - 1].to = Math.min(list[list.length - 1].to, e.t);
+        if (list) list[list.length - 1]!.to = Math.min(list[list.length - 1]!.to, e.t);
         else spans.set(key, [{ from: 0, to: e.t }]);
       }
     }

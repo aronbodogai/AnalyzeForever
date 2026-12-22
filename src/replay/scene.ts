@@ -333,9 +333,9 @@ export function createReplayScene(
       // more than 3 s into the pull stays hidden until then, and a dead add is cleared
       // 5 s after it dies.
       const add = !players.has(pin.id) && pin.id !== bossID;
-      const spawnsLater = add && Boolean(track?.length) && track![0].t > 3000;
-      const sample = positionAt(track,t) ?? (track?.length && t >= 0 && t < track[0].t && !spawnsLater
-        ? { ...track[0], quality: 'interpolated' as const } : null);
+      const spawnsLater = add && Boolean(track?.length) && track![0]!.t > 3000;
+      const sample = positionAt(track,t) ?? (track?.length && t >= 0 && t < track[0]!.t && !spawnsLater
+        ? { ...track[0]!, quality: 'interpolated' as const } : null);
       const lastChange = (replay.actorChanges.get(pin.id) ?? []).filter(e=>e.t<=t).at(-1);
       const cleared = add && lastChange?.type === 'death' && t - lastChange.t > 5000;
       pin.group.visible = Boolean(sample) && !cleared;
@@ -397,7 +397,7 @@ export function createReplayScene(
           else positions.push(point(old,bounds,.035));
         }
         if (positions.length > 1) {
-          pin.trail.geometry.setFromPoints(Array.from({length:13},(_,i)=>positions[Math.min(i,positions.length-1)]));
+          pin.trail.geometry.setFromPoints(Array.from({length:13},(_,i)=>positions[Math.min(i,positions.length-1)]!));
           pin.trail.visible = true;
           pin.trail.frustumCulled = false;
         }
@@ -484,7 +484,7 @@ export function createReplayScene(
       hit.visible = Boolean(impact);
       if (!impact) return;
       // Red: hit from a listed cast. Amber: hazard. Violet, small and faint: raid-wide pulse.
-      hit.material.color.set([0xff4f4a,0xffb43c,0xa98bff][impact.kind]);
+      hit.material.color.set([0xff4f4a,0xffb43c,0xa98bff][impact.kind]!);
       hit.position.copy(point(impact.position,bounds,[.23,.21,.19][impact.kind]));
       const motion = reducedMotion.matches ? 0 : impact.age;
       const pulse = impact.kind === 2;
@@ -594,15 +594,15 @@ export function createReplayScene(
     const axes = ['x','y','z'] as const;
     let left = 0;
     axes.forEach((axis,i) => {
-      target[axis] = glide(target[axis],goal!.target[axis],speeds[i],PAN,dt);
-      left = Math.max(left,Math.abs(target[axis]-goal!.target[axis]),Math.abs(speeds[i].v)*.1);
+      target[axis] = glide(target[axis],goal!.target[axis],speeds[i]!,PAN,dt);
+      left = Math.max(left,Math.abs(target[axis]-goal!.target[axis]),Math.abs(speeds[i]!.v)*.1);
       if (!goal!.offset) return;
-      offset[axis] = glide(offset[axis],goal!.offset[axis],speeds[i+3],PAN,dt);
-      left = Math.max(left,Math.abs(offset[axis]-goal!.offset[axis]),Math.abs(speeds[i+3].v)*.1);
+      offset[axis] = glide(offset[axis],goal!.offset[axis],speeds[i+3]!,PAN,dt);
+      left = Math.max(left,Math.abs(offset[axis]-goal!.offset[axis]),Math.abs(speeds[i+3]!.v)*.1);
     });
     const size = Math.log(camera.zoom), wanted = Math.log(goal.zoom);
-    const zoom = glide(size,wanted,speeds[6],wanted < size || !current?.follow ? ZOOM_OUT : ZOOM_IN,dt);
-    left = Math.max(left,Math.abs(zoom-wanted)*20,Math.abs(speeds[6].v)*2);
+    const zoom = glide(size,wanted,speeds[6]!,wanted < size || !current?.follow ? ZOOM_OUT : ZOOM_IN,dt);
+    left = Math.max(left,Math.abs(zoom-wanted)*20,Math.abs(speeds[6]!.v)*2);
     if (left < .02) {
       const end = goal;
       snap({...end, offset:end.offset ?? offset});
