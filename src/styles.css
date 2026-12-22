@@ -66,6 +66,12 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .analyze-row { display: flex; gap: 0; margin: 24px 0 8px; gap: 7px; }
 .analyze-row input { flex: 1; background: #000; border: 1px solid var(--control-line); color: var(--text); padding: 10px 12px; min-width: 0; border-radius: 4px; font: inherit; }
 .home-actions { display: flex; gap: 12px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+.examples { margin: 32px 0; }
+.examples h2 { margin: 0; font-size: 16px; }
+.examples .home-actions { margin-top: 12px; }
+.example { display: grid; gap: 2px; min-width: 220px; padding: 12px 16px; text-align: left; color: var(--text); background: var(--panel); border: 1px solid var(--control-line); border-radius: 4px; }
+.example:hover { border-color: var(--gold); background: var(--hover); text-decoration: none; }
+.example span { color: var(--secondary); font-size: 12px; }
 .setup { text-align: left; margin-top: 24px; }
 .setup ol { line-height: 1.8; padding-left: 20px; }
 

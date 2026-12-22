@@ -3,6 +3,12 @@ import { navigate } from '../App';
 import { parseFightParam, parseReportCode, parseReportHost, setReportHost, SITE_READS_REPORTS } from '../wcl/api';
 import { getClientId, getToken, login, redirectUri, setClientId } from '../wcl/auth';
 
+/** Public logs of our own raids, to try the site with. */
+const EXAMPLES = [
+  { code: 'mW4YDFdZvRC9jKhP', fight: 21, boss: 'Elder Tangleclaw', about: 'Barrow Deeps · 10 players' },
+  { code: 'QzjFtckKv2x3nCPf', fight: 5, boss: 'Onyxia', about: "Onyxia's Lair · 40 players" },
+];
+
 export function Home({ signedIn }: { signedIn: boolean }) {
   const [input, setInput] = useState('');
   const [err, setErr] = useState<string | null>(null);
@@ -54,6 +60,17 @@ export function Home({ signedIn }: { signedIn: boolean }) {
         </button>
       </div>
       {err && <div className="error" role="alert">{err}</div>}
+      <section className="examples">
+        <h2>Look at our fights</h2>
+        <div className="home-actions">
+          {EXAMPLES.map((e) => (
+            <a key={e.code} className="example" href={`#/report/${e.code}/fight/${e.fight}`} onClick={() => setReportHost(e.code, 'forever')}>
+              <b>{e.boss} ›</b>
+              <span>{e.about}</span>
+            </a>
+          ))}
+        </div>
+      </section>
       <div className="home-actions">
         {!signedIn && (
           <button className="secondary" disabled={!clientId} onClick={() => login().catch((e) => setErr(e.message))}>
