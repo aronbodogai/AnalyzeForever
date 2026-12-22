@@ -9,6 +9,10 @@
   // Static files are served directly; only /api/* runs the Worker.
   "assets": { "directory": "./dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   "vars": { "PUBLIC_ORIGIN": "https://analyzeforever.aroncreates.com" },
-  "ratelimits": [{ "name": "REPORT_LIMIT", "namespace_id": "4801", "simple": { "limit": 5, "period": 60 } }],
+  "ratelimits": [
+    { "name": "REPORT_LIMIT", "namespace_id": "4801", "simple": { "limit": 5, "period": 60 } },
+    // Questions passed on to Warcraft Logs; saved answers do not count.
+    { "name": "WCL_LIMIT", "namespace_id": "4802", "simple": { "limit": 60, "period": 60 } }
+  ],
   "observability": { "enabled": true }
 }

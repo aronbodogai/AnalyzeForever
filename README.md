@@ -105,6 +105,14 @@ final slash, as a redirect URL. The dev server uses the client in `.env.local`. 
 allows 5 reports a minute per address and posts to Discord. It needs two secrets, set with `npx wrangler secret put`:
 `TURNSTILE_SECRET` and `DISCORD_WEBHOOK_URL`. On the dev server reports stay in the browser instead.
 
+Public reports open without a sign-in: `/api/wcl` (`worker/wcl.ts`) reads them with the site's own Warcraft Logs
+client. That client must have a secret ("Public Client" not ticked), set as `WCL_CLIENT_ID` and `WCL_CLIENT_SECRET`
+with `npx wrangler secret put`. The endpoint runs only the queries in `src/wcl/queries.ts`. All visitors share that
+client's hourly allowance, so answers are kept in Cloudflare's cache: a pull for a day, parses for an hour, the pull
+list for a minute. Each address may pass on 60 questions a minute. Private reports, and any report when the allowance
+runs out, need the visitor's own sign-in; signed-in visitors always use their own allowance. The dev server has no
+such endpoint and always needs a sign-in.
+
 ## Warcraft Logs access
 
 * API v2 (GraphQL), user endpoint `https://<host>.warcraftlogs.com/api/v2/user`.
