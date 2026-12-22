@@ -33,6 +33,16 @@ function threadName(message: DiscordMessage) {
   return [...text.replace(/\s+/g, ' ').trim()].slice(0, 90).join('') || 'Report';
 }
 
+/**
+ * How a report stands, as the bot's reaction on its message. Discord hides closed threads, so without it the
+ * channel would not show that a report was answered.
+ */
+export const MARK = { working: '👀', queued: '🎫', closed: '🚫', failed: '⚠️' };
+
+/** Adds the bot's reaction to a message, or takes it back. */
+export const react = (env: Env, channel: string, message: string, emoji: string, method: 'PUT' | 'DELETE' = 'PUT') =>
+  optional(orRefused(discord(env, `/channels/${channel}/messages/${message}/reactions/${encodeURIComponent(emoji)}/@me`, undefined, method)));
+
 /** Takes a ticket out of the queue. An answer must not fail because of it. */
 export const closeThread = (env: Env, id: string) => optional(orRefused(discord(env, '/channels/' + id, { archived: true }, 'PATCH')));
 
@@ -61,7 +71,11 @@ export async function createTicket(storage: Storage, message: string) {
   return id;
 }
 
-export async function finishTicket(storage: Storage, message: string, verdict: string, place: Place | null) {
+/** Marks the report's message with the outcome and keeps it for the sender. */
+export async function finishTicket(env: Env, storage: Storage, message: string, verdict: string, place: Place | null) {
+  const mark = verdict === 'not a report' ? MARK.closed : verdict === 'unanswered' ? MARK.failed : MARK.queued;
+  await react(env, env.DISCORD_CHANNEL_ID!, message, mark);
+  await react(env, env.DISCORD_CHANNEL_ID!, message, MARK.working, 'DELETE');
   for (const [name, ticket] of await storage.list<Ticket>({ prefix: PREFIX })) {
     if (ticket.message === message) await storage.put(name, { ...ticket, result: { verdict, ...place } });
   }

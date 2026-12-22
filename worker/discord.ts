@@ -19,7 +19,8 @@ export async function discord<T>(env: Env, path: string, body?: unknown, method 
     signal: AbortSignal.timeout(10_000),
   });
   if (!answer.ok) throw new DiscordError(answer.status, path);
-  return await answer.json() as T;
+  // Reactions are answered without a body.
+  return (answer.status === 204 ? undefined : await answer.json()) as T;
 }
 
 const unless = (...statuses: number[]) => <T>(answer: Promise<T>) => answer.catch(error => {
