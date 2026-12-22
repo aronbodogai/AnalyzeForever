@@ -29,7 +29,7 @@ let fixes, posts, approvals;
 /** The threads on messages, by the message's ID, and whether the bot may open any. */
 let threads, mayOpenThreads;
 /** The bot's own reactions, by the message's ID. */
-let marks;
+let marks, lastMark = 0;
 const OWNER = '9001', PULL = 'https://github.com/aronbodogai/AnalyzeForever/pull/7';
 /** How long a run may stay silent. */
 const ANSWER_MS = 5000;
@@ -106,6 +106,9 @@ before(async () => {
     if (of) { const found = channel.find(m => m.id === of); return send(found ? 200 : 404, found ?? {}); }
     const [, marked, emoji] = url.pathname.match(/^\/channels\/\d+\/messages\/(\d+)\/reactions\/([^/]+)\/@me$/) ?? [];
     if (marked) {
+      // Discord takes one reaction about every quarter of a second.
+      if (Date.now() - lastMark < 250) { response.setHeader('Retry-After', '0.3'); return send(429, {}); }
+      lastMark = Date.now();
       const now = marks[marked] ??= new Set();
       if (request.method === 'PUT') now.add(decodeURIComponent(emoji)); else now.delete(decodeURIComponent(emoji));
       response.writeHead(204);
