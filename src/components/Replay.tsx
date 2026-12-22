@@ -252,7 +252,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   const duration = fightDuration(data);
   const [t,setT] = useState(0);
   const [playing,setPlaying] = useState(false);
-  const [speed,setSpeed] = useState(2);
+  const [speed,setSpeed] = useState(4);
   const [compareID,setCompareID] = useState<number | null>(null);
   const [anchorIndex,setAnchorIndex] = useState<number | null>(null);
   const [manualIndex,setManualIndex] = useState<number | null>(null);
