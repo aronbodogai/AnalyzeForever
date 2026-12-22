@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { bossActorID, createPuckFace, createPuckOutline, markerStyle } from './markers';
+import { createIconTextures, markAt, RAID_ICONS, worldMarksAt } from './raidMarkers';
 import { animateModel, loadModel, loadRoom, modelFor, roomFor, toLocal, type Floor, type LoadedRoom } from './wowf';
 import { createEffects, effectDrawsLine, hasEffect } from './effects';
 import {
@@ -351,6 +352,39 @@ export function createReplayScene(
     }
     return sprite;
   };
+  // Raid target icons over units, and ground markers placed during the pull.
+  const iconTextures = createIconTextures().map(own);
+  const iconSprites = new Map<number,THREE.Sprite>();
+  const iconSprite = (id: number) => {
+    let sprite = iconSprites.get(id);
+    if (!sprite) {
+      sprite = new THREE.Sprite(own(new THREE.SpriteMaterial({ depthTest:false, transparent:true })));
+      sprite.scale.set(2.4,2.4,1);
+      sprite.renderOrder = 6;
+      scene.add(sprite);
+      iconSprites.set(id,sprite);
+    }
+    return sprite;
+  };
+  const markGeometry = own(new THREE.PlaneGeometry(4,4).rotateX(-Math.PI/2));
+  const markRing = own(new THREE.RingGeometry(2.6,2.95,48).rotateX(-Math.PI/2));
+  const markBeam = own(new THREE.CylinderGeometry(.07,.07,7,8).translate(0,3.5,0));
+  const worldMarks = (replay.data.worldMarks ?? []).map(mark => {
+    const color = new THREE.Color(RAID_ICONS[mark.icon-1]?.color ?? '#ffffff');
+    const group = new THREE.Group();
+    const flat = new THREE.Mesh(markGeometry,own(new THREE.MeshBasicMaterial({
+      map:iconTextures[mark.icon-1], transparent:true, depthWrite:false, depthTest:false,
+    })));
+    const ring = new THREE.Mesh(markRing,own(new THREE.MeshBasicMaterial({
+      color, transparent:true, opacity:.85, side:THREE.DoubleSide, depthWrite:false, depthTest:false,
+    })));
+    const beam = new THREE.Mesh(markBeam,own(new THREE.MeshBasicMaterial({ color, transparent:true, opacity:.45, depthWrite:false })));
+    for (const part of [flat,ring]) part.renderOrder = 2;
+    group.add(flat,ring,beam);
+    group.visible = false;
+    scene.add(group);
+    return { mark, group };
+  });
   const hitRing = own(new THREE.RingGeometry(1.7,2.25,48));
   const hitRings = Array.from({length:Math.max(1, replay.data.fight.friendlyPlayers.length * 3)}, () => {
     // Drawn over models and walls so a hit is never hidden; red enough to read on snow.
@@ -475,6 +509,28 @@ export function createReplayScene(
     }
     if (!bossPoint) facingRoot.visible = false;
 
+    const standing = new Set(worldMarksAt(replay.data.worldMarks,t));
+    for (const { mark, group } of worldMarks) {
+      group.visible = standing.has(mark);
+      if (group.visible) group.position.copy(point(mark,bounds,.05));
+    }
+    const iconLift = new Map<number,number>();
+    for (const pin of pins) {
+      const icon = pin.group.visible ? markAt(replay.data.marks?.[pin.id],t) : 0;
+      const shown = iconSprites.get(pin.id);
+      if (!icon) { if (shown) shown.visible = false; continue; }
+      const sprite = iconSprite(pin.id);
+      if (sprite.material.map !== iconTextures[icon-1]) {
+        sprite.material.map = iconTextures[icon-1]!;
+        sprite.material.needsUpdate = true;
+      }
+      const lift = pin.label.position.y+(pin.label.visible ? 1.8 : .4);
+      sprite.position.copy(pin.group.position);
+      sprite.position.y += lift;
+      sprite.visible = true;
+      iconLift.set(pin.id,2.4);
+    }
+
     for (const line of focusLines.values()) line.visible = false;
     for (const sprite of countLabels.values()) sprite.visible = false;
     const attackers = new Map<number,number>();
@@ -484,7 +540,7 @@ export function createReplayScene(
       if (!pin?.group.visible) continue;
       const sprite = countLabel(id,count);
       sprite.position.copy(pin.group.position);
-      sprite.position.y += pin.labelHeight+(pin.label.visible ? 1.9 : 0);
+      sprite.position.y += pin.labelHeight+(pin.label.visible ? 1.9 : 0)+(iconLift.get(id) ?? 0);
       sprite.visible = true;
     }
     for (const link of current.links ?? []) {

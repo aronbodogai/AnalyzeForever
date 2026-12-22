@@ -16,6 +16,13 @@ Out With a Bang pools and Corrupted Tear fel puddles are placed by rules taken f
 Other ground is inferred where players kept taking the same enemy damage in one spot (three hits or more,
 from a source that stood still).
 
+## Raid markers
+
+Raid target icons (star to skull) show over the players and enemies that carry them, changing when the
+log does: Warcraft Logs puts the icon of each event's source and target on the event. Ground markers
+(world markers) placed during the pull show on the floor, with a beam, until they are moved or cleared.
+Ground markers put down before the pull are not in the pull's events, so they do not show yet.
+
 ## Boss rooms (WoWF Guides)
 
 All nine Barrow Deeps bosses, Onyxia and all thirteen Hyjal Summit bosses replay in their real room with 3D boss and add models and the guide's ability

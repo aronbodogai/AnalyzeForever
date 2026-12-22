@@ -3,6 +3,7 @@ import { finishedPulls } from '../analysis/pullList';
 import type { EarlierBuff } from '../analysis/raidBuffs';
 import type { Ability, Actor, Fight, FightData, FightEvent, PositionSample, Report } from '../types';
 import { getToken, signedInHosts, type Host } from './auth';
+import { collectMarks } from './marks';
 import { QUERIES, type QueryName } from './queries';
 
 /** Only the published site has a server that can read public reports; the dev server needs a sign-in. */
@@ -169,6 +170,11 @@ interface RawEvent {
   targetInstance?: number;
   /** Set on a death that was only Feign Death. */
   feign?: boolean;
+  /** Raid target icon (1 star to 8 skull) on the source and on the target, when they have one. */
+  sourceMarker?: number;
+  targetMarker?: number;
+  /** A world marker's icon. */
+  icon?: number;
 }
 
 /**
@@ -246,6 +252,7 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
   const tracks: Record<number, PositionSample[]> = {};
   for (const r of raw) {
     const t = r.timestamp - fight.startTime;
+    if (r.type === 'worldmarkerplaced' || r.type === 'worldmarkerremoved') continue;
     if (r.x !== undefined && r.y !== undefined) {
       const who = r.resourceActor === 2 ? instanceID(r.targetID ?? -1, r.targetInstance) : instanceID(r.sourceID ?? -1, r.sourceInstance);
       if (who !== undefined && who >= 0) {
@@ -289,7 +296,8 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
     if (id !== baseActorID(id) && enemies.has(baseActorID(id))) copies.add(id);
   }
   const enemyNPCs = [...fight.enemyNPCs, ...[...copies].sort((a, b) => a - b)];
-  return { fight: { ...fight, enemyNPCs }, events, tracks };
+  const { marks, worldMarks } = collectMarks(raw, fight.startTime, instanceID);
+  return { fight: { ...fight, enemyNPCs }, events, tracks, marks, worldMarks };
 }
 
 /** How many fights before a pull are searched for raid buffs, and how far back; the longest buff lasts an hour. */
