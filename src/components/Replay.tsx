@@ -17,6 +17,7 @@ import { InfoCard } from './InfoCard';
 import { ReportProblem, type ReportContext } from './ReportProblem';
 import { useHoverCard } from './useHoverCard';
 import { isWrongHit, mechanicRule, RULE_TEXT, type MechanicRule } from '../analysis/mechanicRules';
+import { GameVersionContext, OlderGuide } from './GameVersion';
 import '../replay/theme.css';
 
 const speeds = [.5, 1, 2, 4, 8];
@@ -56,15 +57,16 @@ const EncounterContext = createContext<string>('');
 /** The guide rule for a cast and, per player it hit, whether that hit broke it. */
 function useHitRule(step: Mechanic) {
   const roles = useContext(RolesContext);
-  const rule = mechanicRule(useContext(EncounterContext), step.name);
+  const found = mechanicRule(useContext(EncounterContext), step.name, useContext(GameVersionContext));
+  const rule = found?.guide;
   const target = step.targetEstimated ? null : step.targetID;
-  return { rule, wrong: (id: number) => isWrongHit(rule, id, roles?.get(id), target) };
+  return { rule, version: found?.version, wrong: (id: number) => isWrongHit(rule, id, roles?.get(id), target) };
 }
 
-function RuleLine({ rule }: { rule: MechanicRule }) {
+function RuleLine({ rule, version }: { rule: MechanicRule; version?: string }) {
   return (
     <div className="mechanic-rule">
-      <strong>Should hit: {RULE_TEXT[rule.rule]}.</strong> {rule.advice}{' '}
+      <OlderGuide version={version} /><strong>Should hit: {RULE_TEXT[rule.rule]}.</strong> {rule.advice}{' '}
       <span className="muted">Source: {rule.sources.map((source, i) => (
         <span key={source.url}>{i > 0 && ', '}<a href={source.url} target="_blank" rel="noreferrer">{source.name}</a></span>
       ))}</span>
@@ -131,7 +133,7 @@ function HitLine({ step, report, limit = 3 }: { step: Mechanic; report: Report; 
 /** What one cast did, for the hover card. */
 function CastSummary({ step, report }: { step: Mechanic; report: Report }) {
   const hits = hitsByPlayer(step), limit = 6;
-  const { rule, wrong } = useHitRule(step);
+  const { rule, version, wrong } = useHitRule(step);
   const target = step.targetID == null ? null : report.actors[step.targetID];
   return (
     <>
@@ -139,7 +141,7 @@ function CastSummary({ step, report }: { step: Mechanic; report: Report }) {
         <span>Cast at {fmtTime(step.start)}{target && <> on <PlayerName id={step.targetID!} report={report} />{step.targetEstimated && ' (likely)'}</>}</span>
         <span>{hits.length ? `${hits.length} hit` : 'No hits logged'}</span>
       </div>
-      {rule && <RuleLine rule={rule} />}
+      {rule && <RuleLine rule={rule} version={version} />}
       {hits.length > 0 && <ul>
         {hits.slice(0, limit).map(([id, amount]) => (
           <li key={id}><PlayerName id={id} report={report} wrong={wrong(id)} /><span>{fmtNum(amount)}</span></li>
@@ -151,8 +153,8 @@ function CastSummary({ step, report }: { step: Mechanic; report: Report }) {
 }
 
 function RuleFact({ step }: { step: Mechanic }) {
-  const { rule } = useHitRule(step);
-  return rule ? <div className="mechanic-facts-hits"><dt>Should hit</dt><dd><RuleLine rule={rule} /></dd></div> : null;
+  const { rule, version } = useHitRule(step);
+  return rule ? <div className="mechanic-facts-hits"><dt>Should hit</dt><dd><RuleLine rule={rule} version={version} /></dd></div> : null;
 }
 
 function MechanicFacts({ replay, step, report, onSeek }: { replay: ReplayData; step: Mechanic; report: Report; onSeek: (time:number)=>void }) {

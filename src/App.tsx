@@ -53,29 +53,6 @@ export default function App() {
         <a className="brand" href="#/">
           <span className="logo">◭</span> AnalyzeForever
         </a>
-        {route.page !== 'home' && (
-          <nav className="crumbs">
-            <a href={`#/report/${route.code}`}>Fight selection</a>
-            {route.page === 'boss' && (
-              <>
-                <span>›</span>
-                <a href={`#/report/${route.code}/boss/${route.encounterID}`}>All pulls</a>
-              </>
-            )}
-            {route.page === 'fight' && (
-              <>
-                <span>›</span>
-                <a href={`#/report/${route.code}/fight/${route.fightID}`}>Overview</a>
-                <span>›</span>
-                <a href={`#/report/${route.code}/fight/${route.fightID}/prep`}>Preparation</a>
-                <span>›</span>
-                <a href={`#/report/${route.code}/fight/${route.fightID}/gameplay`}>Gameplay</a>
-                <span>›</span>
-                <a href={`#/report/${route.code}/fight/${route.fightID}/replay`}>Replay</a>
-              </>
-            )}
-          </nav>
-        )}
         <div className="spacer" />
         {signedIn ? (
           <button

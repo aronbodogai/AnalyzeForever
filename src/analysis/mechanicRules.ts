@@ -2,6 +2,8 @@
  * Who each boss ability should hit, from WoW Forever boss guides. A hit outside the rule is
  * shown as a mistake. Abilities the guides do not cover have no rule and are never judged.
  */
+import { guideFor, type Guide, type Guides } from './gameVersion';
+
 export type HitRule =
   | 'tank'      // only tanks should take it (frontal cones, tank hits)
   | 'nobody'    // avoidable: nobody should be hit
@@ -26,7 +28,7 @@ const hyjal = (boss: string, rules: Rules) => withSource([method('hyjal-summit',
  * guide gives no clear rule, or that pick several players at once (so the cast's one target
  * is not the only legitimate victim), are left out rather than judged wrongly.
  */
-const RULES: Record<string, Record<string, MechanicRule>> = {
+const V1_60_1: Record<string, Record<string, MechanicRule>> = {
   Onyxia: withSource([METHOD_ONYXIA, TAVERN_ONYXIA], {
     'Flame Breath': ['tank', 'Only the main tank stands in front of Onyxia; everyone else stays at her sides.'],
     Cleave: ['tank', 'Keep Onyxia facing away from the raid; melee attack from her sides.'],
@@ -159,8 +161,13 @@ const RULES: Record<string, Record<string, MechanicRule>> = {
   }),
 };
 
-export function mechanicRule(encounter: string, ability: string): MechanicRule | undefined {
-  return RULES[encounter]?.[ability];
+/** A newer version replaces a boss's whole list. */
+const RULES: Guides<Record<string, MechanicRule>> = { '1.60.1': V1_60_1 };
+
+export function mechanicRule(encounter: string, ability: string, version: string): Guide<MechanicRule> | undefined {
+  const rules = guideFor(RULES, encounter, version);
+  const guide = rules?.guide[ability];
+  return guide && { guide, version: rules.version };
 }
 
 export const RULE_TEXT: Record<HitRule, string> = {

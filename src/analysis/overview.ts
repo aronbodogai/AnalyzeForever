@@ -1,16 +1,19 @@
 import type { FightData, Report } from '../types';
+import { guideFor, type Guides } from './gameVersion';
 import { itemName } from './itemIds';
 
 // ---------- Avoidable abilities ----------
 // Built-in defaults per encounter id. Anyone can tick/untick abilities in the UI;
 // those choices are stored per encounter in localStorage.
-const DEFAULT_AVOIDABLE: Record<number, number[]> = {
-  3491: [1302846, 1302989, 1305105, 1304936, 1305338],
+const DEFAULT_AVOIDABLE: Guides<number[]> = {
+  '1.60.1': {
+    3491: [1302846, 1302989, 1305105, 1304936, 1305338],
+  },
 };
 
 const LS_KEY = (encounterID: number) => `af.avoidable.${encounterID}`;
 
-export function getAvoidable(encounterID: number): Set<number> {
+export function getAvoidable(encounterID: number, version: string): Set<number> {
   const raw = localStorage.getItem(LS_KEY(encounterID));
   if (raw) {
     try {
@@ -19,7 +22,7 @@ export function getAvoidable(encounterID: number): Set<number> {
       /* fall through */
     }
   }
-  return new Set(DEFAULT_AVOIDABLE[encounterID] ?? []);
+  return new Set(guideFor(DEFAULT_AVOIDABLE, String(encounterID), version)?.guide ?? []);
 }
 
 export function setAvoidable(encounterID: number, ids: Set<number>) {

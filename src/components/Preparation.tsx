@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Loading } from './Loading';
 import { CLASS_COLORS, fmtTime } from '../analysis/overview';
 import { ReportProblem, type ReportContext } from './ReportProblem';
@@ -13,6 +13,8 @@ import type { CardSource } from '../wcl/wowhead';
 import { HoverInfo } from './InfoCard';
 import { gearHit, type GearHit } from '../analysis/gearHit';
 import { statPriorityOf, type HitTarget } from '../analysis/statPriorities';
+import { versionOf } from '../analysis/gameVersion';
+import { GameVersionContext, OlderGuide } from './GameVersion';
 
 const PROFILE_LABEL: Record<Profile, string> = {
   tank: 'tank',
@@ -49,6 +51,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
   const { rows, warnings } = prep;
   if (!rows.length) return <div className="muted">This log has no gear or buff data for this pull.</div>;
 
+  const version = versionOf(report, data.fight);
   const n = rows.length;
   const count = (f: (r: PrepRow) => boolean) => rows.filter(f).length;
   const missingRaid = rows.reduce((a, r) => a + [...r.raidExpected].filter((k) => !r.raid[k]).length, 0);
@@ -76,7 +79,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
       <section className="card table-card">
         <h3 className="prep-title">Consumables<ReportProblem context={where('Consumables', rows.map((r) => ({ name: r.name, cells: r.cells })))} players={names} /></h3>
         <p className="muted small prep-note">
-          Each icon is one consumable; hover it for details. Bright: used. Faded: fell off before the end of the fight while the player was alive, or did nothing because another buff already gave that stat. Gray dashed: useful for this role but not used.
+          <OlderGuide version={rows.map((r) => r.needsVersion).find((v) => v !== version)} />Each icon is one consumable; hover it for details. Bright: used. Faded: fell off before the end of the fight while the player was alive, or did nothing because another buff already gave that stat. Gray dashed: useful for this role but not used.
         </p>
         <table className="players prep-table cons-table">
           <thead>
@@ -222,6 +225,7 @@ const TARGET_SHARE = 0.8;
 
 function StatsCard({ rows, context }: { rows: PrepRow[]; context: ReportContext }) {
   // The log has no hit value, so hit is read off each player's gear.
+  const version = useContext(GameVersionContext);
   const [hit, setHit] = useState<Map<number, GearHit>>(new Map());
   useEffect(() => {
     let live = true;
@@ -243,7 +247,7 @@ function StatsCard({ rows, context }: { rows: PrepRow[]; context: ReportContext 
         if (!list.length) return null;
         // Columns the game logged as zero for everyone here (haste in most logs) say nothing.
         const cols = profile.columns.filter((c) => list.some((r) => r.stats?.[c.key]));
-        const withHit = list.some((r) => statPriorityOf(r.className, r.spec)?.hit) || profile.key === 'tank';
+        const withHit = list.some((r) => statPriorityOf(r.className, r.spec, version)?.guide.hit) || profile.key === 'tank';
         return (
           <div key={profile.key} className="stat-profile">
             <h4 className="stat-profile-title">
@@ -261,7 +265,7 @@ function StatsCard({ rows, context }: { rows: PrepRow[]; context: ReportContext 
               <tbody>
                 {list.map((r) => {
                   const h = hit.get(r.id);
-                  const target = statPriorityOf(r.className, r.spec)?.hit;
+                  const target = statPriorityOf(r.className, r.spec, version)?.guide.hit;
                   const value = h && (target?.kind === 'spell' ? h.spell : h.melee);
                   const low = target && value != null && value < target.gear * TARGET_SHARE;
                   return (
@@ -318,10 +322,12 @@ function StatCard({ context, player, value }: { context: ReportContext; player: 
 }
 
 function SpecPriority({ player }: { player: PrepRow }) {
-  const p = statPriorityOf(player.className, player.spec);
-  if (!p) return null;
+  const found = statPriorityOf(player.className, player.spec, useContext(GameVersionContext));
+  if (!found) return null;
+  const p = found.guide;
   return (
     <p className="small">
+      <OlderGuide version={found.version} />
       <a href={p.url} target="_blank" rel="noreferrer">Timesaver's {specLabel(player)} priority</a>: {p.priority.slice(0, 6).join(' > ')}
       {p.priority.length > 6 ? ' > …' : ''}. <span className="muted">{p.note}</span>
     </p>
@@ -329,13 +335,15 @@ function SpecPriority({ player }: { player: PrepRow }) {
 }
 
 function HitCard({ hit, target, player, low }: { hit: GearHit; target?: HitTarget; player: PrepRow; low: boolean }) {
-  const p = statPriorityOf(player.className, player.spec);
+  const found = statPriorityOf(player.className, player.spec, useContext(GameVersionContext));
+  const p = found?.guide;
   const kind = target?.kind ?? 'melee';
   const items = hit.sources.filter((s) => s[kind]);
   return (
     <div className="stat-card">
       {target && p ? (
         <p>
+          <OlderGuide version={found.version} />
           <a href={p.url} target="_blank" rel="noreferrer">Timesaver</a> sets {specLabel(player)} {kind} hit at {target.target}%
           {target.talents ? `, of which ${target.talents} comes from talents, so ${target.gear}% from gear` : ''}.{' '}
           {low ? `Under 80% of it (${Math.round(target.gear * TARGET_SHARE * 10) / 10}%), so marked red.` : `Red below ${Math.round(target.gear * TARGET_SHARE * 10) / 10}%.`}

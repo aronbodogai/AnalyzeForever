@@ -5,6 +5,7 @@ import { buildRotation } from '../analysis/rotation';
 import type { RotationReference } from '../analysis/rotationReference';
 import type { FightData, Report } from '../types';
 import { iconUrl } from '../wcl/api';
+import { OlderGuide } from './GameVersion';
 import { HoverInfo } from './InfoCard';
 import { ReportProblem } from './ReportProblem';
 
@@ -12,7 +13,7 @@ import { ReportProblem } from './ReportProblem';
 const LOW = 0.75;
 
 /** A player's casts next to the simulated rotation for their spec. */
-export function RotationCompare({ report, data, row, end, reference }: { report: Report; data: FightData; row: GameplayRow; end: number; reference: RotationReference }) {
+export function RotationCompare({ report, data, row, end, reference, version }: { report: Report; data: FightData; row: GameplayRow; end: number; reference: RotationReference; version: string }) {
   const rotation = useMemo(() => buildRotation(report, data, row, end, reference), [report, data, row, end, reference]);
   const scale = Math.max(...rotation.abilities.map((a) => Math.max(a.rate, a.perMinute ?? 0)), 1);
 
@@ -32,7 +33,7 @@ export function RotationCompare({ report, data, row, end, reference }: { report:
         snapshot: () => ({ player: row.name, spec: row.spec, reference: reference.url, ...rotation }),
       }} /></h3>
       <p className="muted small">
-        Compared with a simulated fight by <a href={reference.url} target="_blank" rel="noreferrer">SixtySim ↗</a> ({reference.updated}): one boss, 3 minutes, standing still, full raid buffs{reference.talents && `, talents ${reference.talents}`}. {reference.caveat && `${reference.caveat} `}Movement, extra targets or other talents change what is right, so read it as a guide.
+        <OlderGuide version={version} />Compared with a simulated fight by <a href={reference.url} target="_blank" rel="noreferrer">SixtySim ↗</a> ({reference.updated}): one boss, 3 minutes, standing still, full raid buffs{reference.talents && `, talents ${reference.talents}`}. {reference.caveat && `${reference.caveat} `}Movement, extra targets or other talents change what is right, so read it as a guide.
       </p>
       <table>
         <thead>

@@ -2,6 +2,8 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-22, owner:** the top bar no longer repeats the pull's tabs. A back button before the boss name leads to fight selection.
+- **2026-12-22, owner:** guides are kept per game version, and each pull is held against the guides of its own patch (`docs/game-versions.md`). Only guide data is versioned, not the code or the site: old logs still get new features and fixes, and a patch lists only what it changed. The patch comes from the pull's date, because Warcraft Logs does not record it.
 - **2026-12-22, owner:** the Discord bot answers every message, also when it is no report. Staying silent looked the same as a broken bot.
 - **2026-12-22:** the replay names who each boss ability should hit, from Method's boss guides (`src/analysis/mechanicRules.ts`), and underlines hits outside that. This is the list the "avoidable" entry below was waiting for. Abilities without a clear rule are never judged.
 - **2026-12-22, owner:** player markers in the replay stay where the log puts them. A marker behind a boss shows as an outline in the class color instead of moving aside.

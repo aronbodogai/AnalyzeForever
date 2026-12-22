@@ -29,6 +29,7 @@ button { font: inherit; cursor: pointer; }
 code { background: #000; padding: 1px 5px; border-radius: 3px; }
 
 .muted { color: var(--muted); }
+.older-guide { color: var(--gold); }
 .small { font-size: 12px; }
 .ok { color: var(--kill); }
 .bad { color: var(--wipe); }
@@ -46,8 +47,6 @@ code { background: #000; padding: 1px 5px; border-radius: 3px; }
 .brand { font-weight: 700; font-size: 18px; color: var(--text); }
 .logo { color: var(--gold); }
 .logo.big { font-size: 56px; }
-.crumbs { display: flex; gap: 10px; align-items: center; color: var(--muted); }
-.crumbs a { color: var(--text); }
 .spacer { flex: 1; }
 
 main { padding: 24px 32px; max-width: 1600px; margin: 0 auto; }
@@ -95,7 +94,12 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .bar span { display: block; height: 100%; background: var(--wipe); }
 
 /* Fight page */
-.fight-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; }
+.back-link { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--secondary); border: 1px solid var(--line); border-radius: 4px; }
+.back-link:hover { color: var(--text); border-color: var(--gold); background: var(--hover); }
+.back-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.page-head.with-back { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.fight-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.fight-title { flex: 1; }
 .fight-head h2 { margin: 0; display: flex; align-items: center; gap: 12px; }
 .badge { font-size: 13px; padding: 2px 8px; border-radius: 3px; color: #000; }
 .badge.kill { background: var(--kill); }
@@ -147,7 +151,6 @@ input[type=checkbox] { accent-color: var(--gold); }
 @media (max-width: 650px) {
   main { padding: 19px 16px; }
   .topbar { flex-wrap: wrap; gap: 10px; padding: 11px 16px; }
-  .crumbs { order: 4; flex-basis: 100%; flex-wrap: wrap; font-size: 12px; }
   .home { margin: 26px auto; }
   .hero { font-size: 32px; }
   .analyze-row { flex-direction: column; }
@@ -297,8 +300,8 @@ table.boss-mechanics th.pull-col a { text-decoration: underline; }
 
 /* Fingers need 44 px targets; mouse layouts stay compact. */
 @media (max-width: 650px), (pointer: coarse) {
-  button, select, summary, .brand, .crumbs a, .tabs a, .pip-link, .sources label, .players [tabindex] { min-height: 44px; }
-  button, .pip-link, .crumbs a, .players [tabindex] { min-width: 44px; }
-  .brand, .crumbs a, .tabs a, summary, .players [tabindex] { display: inline-flex; align-items: center; }
+  button, select, summary, .brand, .tabs a, .pip-link, .sources label, .players [tabindex] { min-height: 44px; }
+  button, .pip-link, .players [tabindex] { min-width: 44px; }
+  .brand, .tabs a, summary, .players [tabindex] { display: inline-flex; align-items: center; }
   .pull-switch, .tabs { flex-wrap: wrap; }
 }
