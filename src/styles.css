@@ -274,3 +274,10 @@ table.boss-mechanics th.pull-col { white-space: normal; }
 .info-card-table { border-collapse: collapse; margin-top: 6px; font-size: 12px; width: 100%; }
 .info-card-table td { padding: 1px 8px 1px 0; white-space: nowrap; }
 .info-card-table td:last-child { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+.parse { font-size: 16px; }
+/* Stats: one table per stat profile. */
+.stat-profile + .stat-profile { margin-top: 6px; }
+.stat-profile-title { margin: 0; padding: 10px 16px 4px; font-size: 13px; color: var(--gold); font-weight: 600; }
+.stat-profile-title .muted { font-weight: 400; margin-left: 6px; }
+.stat-card p { margin: 0 0 6px; }
+.stat-card a { color: inherit; text-decoration: underline dotted; }

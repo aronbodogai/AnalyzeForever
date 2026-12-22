@@ -1,5 +1,6 @@
 import type { FightData, FightEvent, PositionSample, Report } from '../types';
 import { modelFor, roomFor } from '../replay/rooms';
+import { airTime, BREATH, breathRuns, FIREBALL, isOnyxia, LAVA, ONYXIA_UNLISTED, onyxiaPhases, type BreathRun, type Flight } from './onyxia';
 
 export const YARDS = 100;
 export const CHILLHOWL = 3491;
@@ -71,6 +72,10 @@ export interface ReplayData {
   tracksInRadians: boolean;
   /** Ground left behind by mechanics (ice patches, pools, void zones): areas to stay out of. */
   zones: GroundZone[];
+  /** When a boss was off the ground (Onyxia's middle phase). */
+  flights: Flight[];
+  /** Onyxia's fire breath runs across the room. */
+  breaths: BreathRun[];
 }
 
 export interface GroundZone {
@@ -87,7 +92,7 @@ export interface GroundZone {
 }
 
 export function prepareReplay(report: Report, data: FightData): ReplayData {
-  // In a known Barrow Deeps room, mechanics come from the bosses and the guide's own adds;
+  // In a known room, mechanics come from the bosses and the guide's own adds;
   // trash that wanders in (Fungal Brutes casting Curative Spores) stays out of the list.
   const room = roomFor(data.fight);
   const boss = new Set(data.fight.enemyNPCs.filter(id => {
@@ -103,6 +108,7 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
   const active = new Map<string, Mechanic>();
   let phase = 0;
   const chillhowl = isChillhowl(data);
+  const onyxia = isOnyxia(data);
   for (const event of data.events) {
     if (raid.has(event.targetID)) {
       if (event.type === 'damage') damage.push(event);
@@ -121,6 +127,7 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
     if (!boss.has(event.sourceID)) continue;
     const name = report.abilities[event.abilityID]?.name ?? 'Ability ' + event.abilityID;
     if (chillhowl && event.abilityID === 1302766) continue;
+    if (onyxia && ONYXIA_UNLISTED.has(event.abilityID)) continue;
     if (event.abilityID <= 1 || /^(melee|auto attack)$/i.test(name) || /^\[DNT\]/.test(name)) continue;
     const key = event.sourceID + ':' + event.abilityID;
     if (chillhowl && event.abilityID === SQUALL && event.type === 'removebuff') {
@@ -170,6 +177,9 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
     byName.set(steps[0].sourceID + ':' + name, key);
     if (!byName.has(name)) byName.set(name, key);
   }
+  // A Fireball lands up to 1.6 s after the cast finishes, often when the next one is
+  // already being cast, so it can only belong to a cast that has finished.
+  const canHitFrom = (step: Mechanic) => step.abilityID === FIREBALL ? step.success ?? step.start + 3000 : step.start;
   const cursors = new Map<string, number>();
   const mechanicHits: FightEvent[] = [];
   for (const event of damage) {
@@ -182,13 +192,13 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
     const steps = intervals.get(key);
     if (!steps) continue;
     let index = cursors.get(key) ?? 0;
-    while (index + 1 < steps.length && steps[index + 1].start <= event.t) index++;
+    while (index + 1 < steps.length && canHitFrom(steps[index + 1]) <= event.t) index++;
     cursors.set(key, index);
     const step = steps[index];
     // Delayed effects (Out With a Bang explodes about 6 s after the cast, Ruinous Blight
     // leaves pools) still belong to the latest cast of the same ability, up to 15 s.
-    const next = steps[index + 1]?.start ?? Infinity;
-    if (step.start <= event.t && event.t < next && event.t <= (step.end ?? step.success ?? step.start) + 15_000) {
+    const next = steps[index + 1] ? canHitFrom(steps[index + 1]) : Infinity;
+    if (canHitFrom(step) <= event.t && event.t < next && event.t <= (step.end ?? step.success ?? step.start) + 15_000) {
       step.impacts.push(event);
       mechanicHits.push(event);
     }
@@ -226,7 +236,9 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
   const matched = new Set(mechanicHits);
   const byAbility = new Map<string, FightEvent[]>();
   for (const event of damage) {
-    if (matched.has(event) || !enemies.has(event.sourceID) || event.abilityID <= 1) continue;
+    // Lava Eruption comes from the room itself, so it has no enemy as its source.
+    const fromEnemy = enemies.has(event.sourceID) || (onyxia && event.abilityID === LAVA);
+    if (matched.has(event) || !fromEnemy || event.abilityID <= 1) continue;
     const name = report.abilities[event.abilityID]?.name ?? '';
     if (/^(melee|auto attack)$/i.test(name)) continue;
     const list = byAbility.get(name) ?? [];
@@ -253,7 +265,12 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
 
   const tracksInRadians = !Object.values(data.tracks).some(track => track.some(p => Math.abs(p.facing ?? 0) > 2 * Math.PI));
   const zones = groundZones(report, data, casts, hazardHits);
-  return { data, casts, deaths, damage, mechanicHits, hazardHits, pulseHits, actorChanges, tracksInRadians, zones };
+  const dragon = onyxia ? data.fight.enemyNPCs.find(id => report.actors[id]?.name === 'Onyxia') : undefined;
+  const flights = dragon == null ? [] : airTime(data, dragon);
+  const breaths = dragon == null ? [] : breathRuns(data, casts.filter(step => step.abilityID === BREATH));
+  // Matching a cast between two pulls compares casts of the same phase.
+  if (dragon != null) onyxiaPhases(casts, flights);
+  return { data, casts, deaths, damage, mechanicHits, hazardHits, pulseHits, actorChanges, tracksInRadians, zones, flights, breaths };
 }
 
 /**

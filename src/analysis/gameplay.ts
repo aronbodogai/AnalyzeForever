@@ -41,7 +41,7 @@ const CAT = /^(Shred|Claw|Rake|Rip|Ferocious Bite|Mangle \(Cat\)|Tiger's Fury|Po
 
 /** Channelled spells and their full length. The log only marks where they start. */
 const CHANNELS: Record<string, number> = {
-  'Mind Flay': 3000, Evocation: 8000, Blizzard: 8000, Hurricane: 10_000, Tranquility: 10_000,
+  'Mind Flay': 3000, Wrack: 6000, Evocation: 8000, Blizzard: 8000, Hurricane: 10_000, Tranquility: 10_000,
   Penance: 2000, 'Rain of Fire': 8000, Hellfire: 15_000, 'Drain Life': 5000, 'Drain Mana': 5000, 'Drain Soul': 15_000,
   'Health Funnel': 10_000, Volley: 6000, 'First Aid': 8000,
 };

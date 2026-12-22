@@ -1,5 +1,5 @@
-// Barrow Deeps rooms, boss models and ability art from WoWF Guides
-// (https://wowfguides.com/barrow-deeps/), used with the author's permission.
+// Boss rooms, models and ability art from WoWF Guides (Barrow Deeps and
+// Onyxia's Lair, https://wowfguides.com/), used with the author's permission.
 // The files live in public/wowf; scripts that rebuild them are described in
 // public/wowf/CREDITS.md.
 //
@@ -15,7 +15,7 @@ import type { Actor, Fight } from '../types';
 
 export type BossKey =
   | 'chillhowl' | 'tangleclaw' | 'amethrax' | 'khalith' | 'well'
-  | 'dellynar' | 'ravus' | 'sonya' | 'umbrinoth';
+  | 'dellynar' | 'ravus' | 'sonya' | 'umbrinoth' | 'onyxia';
 
 export interface ModelSpec {
   /** Matches the Warcraft Logs actor name. */
@@ -30,6 +30,8 @@ export interface ModelSpec {
   yaw?: number;
   /** Draw as a translucent tinted copy (images, avatars, spirits). */
   ghost?: string;
+  /** Second model for the time the boss is in the air, drawn at its own height. */
+  air?: { file: string; scale: number; height: number; rise: number };
 }
 
 export interface RoomInfo {
@@ -43,6 +45,12 @@ export interface RoomInfo {
   tint?: number;
   /** Brightness of the surrounding raid map, to match its textures to the room's at the seam. */
   contextShade?: number;
+  /** The guide page, when it is not a Barrow Deeps one. */
+  guide?: string;
+  /** The room file holds everything; there is no raid map around it. */
+  standalone?: boolean;
+  /** Highest walkable floor over the pin, in yards (default 5). */
+  walk?: number;
   models: ModelSpec[];
   art: Record<string, string>;
 }
@@ -115,6 +123,16 @@ const ROOMS: RoomInfo[] = [
     ],
     art:{'Infernal Slash':'slash.jpg','Rain of Chaos':'rain.jpg','Mark of Doom':'doom.jpg','Mark of Chaos':'hellfire.jpg',
       'Nether Tear':'tear.jpg','Fel Infusion':'infusion.jpg','Phase Explosion':'phasex.jpg'} },
+  { key:'onyxia', name:'Onyxia', encounterID:251084, pin:[213.1,-14,-86], radius:66, guide:'https://wowfguides.com/onyxias-lair/',
+    standalone:true, walk:8,
+    models:[
+      {match:/^Onyxia$/,file:'onyxia.json',scale:.9,height:12,air:{file:'onyfly.json',scale:.7,height:20,rise:6.2}},
+      {match:/^Onyxian Lair Guard$/,file:'guard.json',scale:1.7,height:5.6},
+      {match:/^Onyxian Whelp$/,file:'whelp.json',scale:1.6,height:5},
+    ],
+    art:{'Flame Breath':'flamebreath.jpg','Tail Sweep':'tailsweep.jpg','Wing Buffet':'wingbuffet.jpg','Fireball':'fireball.jpg',
+      'Breath':'deepbreath.jpg','Engulfing Flames':'deepbreath.jpg','Bellowing Roar':'roar.jpg','Blast Nova':'blastnova.jpg',
+      'Ignite Weapon':'ignite.jpg'} },
 ];
 
 export const wowfBase = () => import.meta.env.BASE_URL + 'wowf/';
@@ -123,6 +141,9 @@ export function roomFor(fight: Pick<Fight,'encounterID'|'name'>): RoomInfo | nul
   return ROOMS.find(room => room.encounterID === fight.encounterID)
     ?? ROOMS.find(room => room.name.toLowerCase() === fight.name.toLowerCase()) ?? null;
 }
+
+/** The guide page a room comes from. */
+export const guideURL = (room: RoomInfo) => room.guide ?? `https://wowfguides.com/barrow-deeps/${room.key}/`;
 
 /** Picture for a boss ability, or undefined when the guide has none. */
 export function abilityArt(fight: Pick<Fight,'encounterID'|'name'>, abilityName: string) {

@@ -189,7 +189,13 @@ export function loadFight(report: Report, fight: Fight, onProgress?: (msg: strin
       const all = await fetchAllEvents(report.code, fight, (x) =>
         onProgress?.(`Loading events… ${Math.round(x * 100)}%`),
       );
-      const data = normalize(fight, all);
+      // Some reports list one NPC under two actor ids and name only one of them in the
+      // fight (Onyxian Lair Guards): count the other as an enemy too when it took part.
+      const listed = new Set(fight.enemyNPCs);
+      const kinds = new Set(fight.enemyNPCs.map((id) => report.actors[id]?.gameID).filter(Boolean));
+      const seen = new Set(all.flatMap((e) => [e.sourceID ?? -1, e.targetID ?? -1]));
+      const twins = [...seen].filter((id) => !listed.has(id) && report.actors[id]?.type === 'NPC' && kinds.has(report.actors[id].gameID));
+      const data = normalize({ ...fight, enemyNPCs: [...fight.enemyNPCs, ...twins] }, all);
       // Each extra add copy is listed as an actor of its own, named like the first.
       for (const id of data.fight.enemyNPCs) {
         const base = report.actors[baseActorID(id)];
@@ -372,4 +378,60 @@ export function loadPreparation(code: string, fightID: number): Promise<PlayerPr
     prepCache.set(key, p);
   }
   return prepCache.get(key)!;
+}
+
+// ---------- Damage, healing and parses ----------
+export interface Parse {
+  /** Warcraft Logs' percentile against everyone's best on this boss with the same spec. */
+  percent: number;
+  /** "~" in front when Warcraft Logs estimates it. */
+  rank: string;
+  of: number;
+}
+export interface PlayerOutput {
+  /** Per second over the whole pull, as on Warcraft Logs. */
+  dps: number;
+  hps: number;
+  /** Missing for wipes and unranked kills. */
+  dpsParse?: Parse;
+  hpsParse?: Parse;
+}
+
+interface RawTable { data?: { totalTime?: number; entries?: { id: number; name: string; type: string; total: number }[] } }
+interface RawRankings {
+  data?: { roles?: Record<string, { characters?: { name: string; class?: string; rank: number | string; totalParses: number; rankPercent?: number | null }[] }> }[];
+}
+
+const outputCache = new Map<string, Promise<Map<number, PlayerOutput>>>();
+
+/** DPS, HPS and parses by actor id. */
+export function loadOutput(code: string, fightID: number): Promise<Map<number, PlayerOutput>> {
+  const key = `${code}:${fightID}`;
+  if (!outputCache.has(key)) {
+    const p = gql<{ reportData: { report: { damage: RawTable; healing: RawTable; dps: RawRankings | null; hps: RawRankings | null } } }>(
+      reportHost(code), 'output', { code, fight: fightID },
+    ).then(({ reportData: { report } }) => {
+      const out = new Map<number, PlayerOutput>();
+      for (const metric of ['dps', 'hps'] as const) {
+        const table = (metric === 'dps' ? report.damage : report.healing).data;
+        // Rankings use the site-wide character id, so players are matched by name and class.
+        const parses = new Map<string, Parse>();
+        for (const role of Object.values(report[metric]?.data?.[0]?.roles ?? {})) {
+          for (const c of role.characters ?? []) {
+            if (typeof c.rankPercent === 'number') parses.set(`${c.name} ${c.class}`, { percent: c.rankPercent, rank: String(c.rank), of: c.totalParses });
+          }
+        }
+        for (const e of table?.entries ?? []) {
+          const row = out.get(e.id) ?? { dps: 0, hps: 0 };
+          row[metric] = table?.totalTime ? e.total / (table.totalTime / 1000) : 0;
+          row[`${metric}Parse`] = parses.get(`${e.name} ${e.type}`);
+          out.set(e.id, row);
+        }
+      }
+      return out;
+    });
+    p.catch(() => outputCache.delete(key));
+    outputCache.set(key, p);
+  }
+  return outputCache.get(key)!;
 }

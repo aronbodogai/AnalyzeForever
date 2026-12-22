@@ -3,8 +3,9 @@ import { CLASS_COLORS, fmtTime } from '../analysis/overview';
 import { buildGameplay, LONG_GAP, type GameplayRow } from '../analysis/gameplay';
 import { referenceFor } from '../analysis/rotationReference';
 import type { FightData, Report } from '../types';
-import { loadPreparation, type PlayerPrep } from '../wcl/api';
-import { Grouped, Hover } from './Preparation';
+import { loadOutput, loadPreparation, type Parse, type PlayerOutput, type PlayerPrep } from '../wcl/api';
+import { HoverInfo } from './InfoCard';
+import { Grouped } from './Preparation';
 import { ReportProblem } from './ReportProblem';
 import { RotationCompare } from './RotationCompare';
 
@@ -13,10 +14,18 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 export function Gameplay({ report, data }: { report: Report; data: FightData }) {
   const [players, setPlayers] = useState<PlayerPrep[] | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const [output, setOutput] = useState<Map<number, PlayerOutput> | null>(null);
+  const [outputError, setOutputError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
+    setOutput(null);
+    setOutputError(null);
+    loadOutput(report.code, data.fight.id).then(
+      (o) => live && setOutput(o),
+      (e) => live && setOutputError(String((e as Error).message ?? e)),
+    );
     loadPreparation(report.code, data.fight.id).then(
       (p) => live && setPlayers(p),
       (e) => live && setError(String((e as Error).message ?? e)),
@@ -30,32 +39,35 @@ export function Gameplay({ report, data }: { report: Report; data: FightData }) 
 
   if (error) return <div className="error">{error}</div>;
   if (!result) return <div className="loading">Loading players…</div>;
-  const { rows, end: length } = result;
+  const { end: length } = result;
+  const value = (r: GameplayRow) => (r.group === 'healer' ? output?.get(r.id)?.hps : output?.get(r.id)?.dps) ?? 0;
+  const rows = [...result.rows].sort((a, b) => value(b) - value(a));
   if (!rows.length) return <div className="muted">This log has no player data for this pull.</div>;
   const cut = length < data.fight.endTime - data.fight.startTime;
 
   return (
     <section className="card table-card">
-      <h3 className="prep-title">Time not casting<ReportProblem players={rows.map((r) => r.name)} context={{
-        reportCode: report.code, fightID: data.fight.id, fightName: data.fight.name, tab: 'Gameplay', section: 'Time not casting',
+      <h3 className="prep-title">Player performance<ReportProblem players={rows.map((r) => r.name)} context={{
+        reportCode: report.code, fightID: data.fight.id, fightName: data.fight.name, tab: 'Gameplay', section: 'Player performance',
         snapshot: () => rows.map((r) => ({
-          name: r.name, spec: r.spec,
+          name: r.name, spec: r.spec, itemLevel: players?.find((p) => p.id === r.id)?.itemLevel, output: output?.get(r.id),
           idlePct: r.idlePct, idle: r.idle, alive: r.alive, casts: r.casts, longGaps: r.gaps.filter((g) => g.to - g.from >= LONG_GAP),
         })),
       }} /></h3>
       <p className="muted small prep-note">
-        Share of the pull a player spent alive but not casting, channelling or on the global cooldown. Auto attacks do not count as casting. Time spent stunned or running does count as not casting. Hover a row's timeline for the longest gaps. Click a name marked ▸ to compare their casts with a simulated rotation for their spec.
+        Parse is Warcraft Logs' percentile against everyone's best on this boss with the same spec: healing for healers, damage for the rest.
+        {!data.fight.kill && ' Wipes have no parse.'} Not casting is the share of time alive spent neither casting, channelling nor on the global cooldown; hover the timeline for the longest gaps. Click a name to compare their casts with a simulated rotation.
         {cut && ` Counted up to ${fmtTime(length)}, when the whole raid had stopped casting and the fight was over.`}
       </p>
+      {outputError && <p className="error small">Could not load damage and parses: {outputError}</p>}
       <table className="players prep-table gameplay-table">
         <thead>
           <tr>
             <th>Player</th>
+            <th className="num">Parse</th>
+            <th className="num">Output</th>
+            <th className="num">Item level</th>
             <th className="num">Not casting</th>
-            <th className="num">Time</th>
-            <th className="num">Gaps over {LONG_GAP / 1000}s</th>
-            <th className="num">Longest gap</th>
-            <th className="num">Casts</th>
             <th className="activity-col">
               <span className="activity-scale"><span>0:00</span><span>{fmtTime(length)}</span></span>
             </th>
@@ -64,7 +76,7 @@ export function Gameplay({ report, data }: { report: Report; data: FightData }) 
         <tbody>
           <Grouped
             rows={rows}
-            cols={7}
+            cols={6}
             open={open}
             onToggle={(id) => setOpen(open === id ? null : id)}
             detail={(r) => {
@@ -73,18 +85,20 @@ export function Gameplay({ report, data }: { report: Report; data: FightData }) 
             }}
           >
             {(r) => {
-              const longest = Math.max(0, ...r.gaps.map((g) => g.to - g.from));
+              const healer = r.group === 'healer';
+              const out = output?.get(r.id);
+              const parse = healer ? out?.hpsParse : out?.dpsParse;
+              const itemLevel = players?.find((p) => p.id === r.id)?.itemLevel;
               return (
                 <>
-                  <td className="num"><b>{r.idlePct.toFixed(1)}%</b></td>
-                  <td className="num">{seconds(r.idle)}</td>
-                  <td className="num">{r.gaps.filter((g) => g.to - g.from >= LONG_GAP).length}</td>
-                  <td className="num">{seconds(longest)}</td>
-                  <td className="num">{r.casts}</td>
+                  <td className="num"><ParseValue parse={parse} loading={!output && !outputError} metric={healer ? 'healing' : 'damage'} /></td>
+                  <td className="num">{out ? <><b>{Math.round(healer ? out.hps : out.dps).toLocaleString('en-US')}</b> <span className="muted small">{healer ? 'HPS' : 'DPS'}</span></> : <span className="muted">{outputError ? '–' : '…'}</span>}</td>
+                  <td className="num">{itemLevel ?? '–'}</td>
+                  <td className="num">{r.idlePct.toFixed(0)}%</td>
                   <td className="activity-col">
-                    <Hover card={<GapCard row={r} />}>
+                    <HoverInfo name={r.name} subtitle={r.spec} card={<GapCard row={r} />}>
                       <Activity row={r} length={length} />
-                    </Hover>
+                    </HoverInfo>
                   </td>
                 </>
               );
@@ -101,6 +115,17 @@ export function Gameplay({ report, data }: { report: Report; data: FightData }) 
   );
 }
 
+/** Warcraft Logs' colors for each percentile band. */
+const parseColor = (percent: number) =>
+  percent >= 100 ? '#e5cc80' : percent >= 99 ? '#e268a8' : percent >= 95 ? '#ff8000' : percent >= 75 ? '#a335ee' : percent >= 50 ? '#0070ff' : percent >= 25 ? '#1eff00' : '#808080';
+
+function ParseValue({ parse, loading, metric }: { parse?: Parse; loading: boolean; metric: string }) {
+  if (!parse) return <span className="muted">{loading ? '…' : '–'}</span>;
+  // Rounded down, as on the site: 99.9 is not yet a 100.
+  const percent = Math.floor(parse.percent);
+  return <b className="parse" style={{ color: parseColor(percent) }} title={`Rank ${parse.rank} of ${parse.of.toLocaleString('en-US')} for ${metric}`}>{percent}</b>;
+}
+
 /** The pull from left to right: filled where the player was casting. */
 function Activity({ row, length }: { row: GameplayRow; length: number }) {
   return (
@@ -115,6 +140,7 @@ function GapCard({ row }: { row: GameplayRow }) {
   const longest = [...row.gaps].filter((g) => g.to - g.from >= LONG_GAP).sort((a, b) => b.to - b.from - (a.to - a.from)).slice(0, 5);
   return (
     <>
+      <div>Not casting for {seconds(row.idle)} of {seconds(row.alive)} alive, {row.casts} casts</div>
       <b>{longest.length ? 'Longest gaps' : 'No long gaps'}</b>
       {!longest.length && <div className="muted">Never went {LONG_GAP / 1000} seconds without casting.</div>}
       {longest.map((g) => (

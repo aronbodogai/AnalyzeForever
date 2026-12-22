@@ -6,7 +6,7 @@ import {
 } from '../analysis/replay';
 import { getFight, type Async } from '../data';
 import type { Bounds, CameraCommand, CameraSync } from '../replay/scene';
-import { abilityArt, roomFor, type RoomInfo } from '../replay/wowf';
+import { abilityArt, guideURL, roomFor, type RoomInfo } from '../replay/wowf';
 import type { Fight, FightData, Report } from '../types';
 import { buildAddFocus, focusAt, type AddFocus, type Roles } from '../analysis/adds';
 import { iconUrl, loadPreparation } from '../wcl/api';
@@ -183,7 +183,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   const duration = fightDuration(data);
   const [t,setT] = useState(0);
   const [playing,setPlaying] = useState(false);
-  const [speed,setSpeed] = useState(4);
+  const [speed,setSpeed] = useState(2);
   const [compareID,setCompareID] = useState<number | null>(null);
   const [anchorIndex,setAnchorIndex] = useState<number | null>(null);
   const [manualIndex,setManualIndex] = useState<number | null>(null);
@@ -517,7 +517,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
       <footer className="replay-help muted small">
   <span>Drag to orbit · scroll to zoom · Space to play · ← → to seek 5 seconds</span>
   <span>Red rings mark logged hits from a cast, amber rings other logged hits (pools, totems, adds), small violet rings raid-wide pulses. Shaded areas with a dashed edge are ground a mechanic left behind (ice patches, pools, void zones), drawn for as long as it lasts.{adds && ' Add focus is an estimate: the log does not record targets, so lines follow each damage dealer\'s aimed casts, then their damage, over the last 3 seconds.'}{' Spell effects and model animations follow the logged casts and hits; their shapes are illustrative.'}</span>
-  {room && <span>Room, models and ability art: <a href={'https://wowfguides.com/barrow-deeps/'+room.key+'/'} target="_blank" rel="noreferrer">WoWF Guides {room.name} guide ↗</a></span>}
+  {room && <span>Room, models and ability art: <a href={guideURL(room)} target="_blank" rel="noreferrer">WoWF Guides {room.name} guide ↗</a></span>}
 </footer>
     </div>
   );

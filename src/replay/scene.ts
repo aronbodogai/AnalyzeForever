@@ -7,6 +7,7 @@ import {
   YARDS, estimatedFootprint, impactPosition, mechanicColor, positionAt, recentMechanicHits,
   type Mechanic, type Point, type ReplayData, type mapBounds,
 } from '../analysis/replay';
+import { liftAt } from '../analysis/onyxia';
 import type { Report } from '../types';
 
 export type Bounds = ReturnType<typeof mapBounds>;
@@ -39,6 +40,8 @@ interface ActorPin {
   dead: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   /** 3D model from the guide, turned to the logged facing. */
   model?: THREE.Group;
+  /** Shown instead of `model` while the boss is off the ground. */
+  air?: { model: THREE.Group; height: number; rise: number };
   turn: boolean;
   yaw: number;
   labelHeight: number;
@@ -93,7 +96,7 @@ export function createReplayScene(
   let disposed = false;
   let applying = false;
 
-  // Barrow Deeps bosses get their real room; anything else an open floor with a grid.
+  // Bosses with a guide room get their real room; anything else an open floor with a grid.
   const room = roomFor(replay.data.fight);
   const baseMaterial = own(new THREE.MeshStandardMaterial({color:0x131a23,roughness:1}));
   const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(1,1)),baseMaterial);
@@ -212,6 +215,22 @@ export function createReplayScene(
         group.add(model);
         render();
       }).catch(() => {});
+      const { air } = spec;
+      if (air) void loadModel(room,air,() => render()).then(model => {
+        if (disposed) return;
+        model.userData.baseScale = model.scale.x;
+        model.rotation.order = 'YZX';
+        model.visible = false;
+        // She is above the ground effects, so she is drawn after them (they ignore depth).
+        model.traverse(object => {
+          if (!(object instanceof THREE.Mesh)) return;
+          object.renderOrder = 3;
+          (object.material as THREE.Material).transparent = true;
+        });
+        pin.air = { model, height:air.height, rise:air.rise };
+        group.add(model);
+        render();
+      }).catch(() => {});
     }
   }
 
@@ -269,7 +288,8 @@ export function createReplayScene(
   });
   // Spell effects, weather and model poses from the guide, driven by the log.
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const effects = createEffects(scene,replay,room?.key ?? null);
+  const effects = createEffects(scene,replay,room?.key ?? null,
+    room?.standalone ? { x:room.pin[0]*YARDS, y:room.pin[1]*YARDS } : undefined);
 
   const point = (p: Point, bounds: Bounds, height = .16) =>
     new THREE.Vector3((p.x - bounds.x)/YARDS,floorAt(p)+height,-(p.y - bounds.y)/YARDS);
@@ -304,7 +324,6 @@ export function createReplayScene(
       pin.face.visible = !dead && !pin.model;
       if (pin.model) {
         // Dead models stay, fallen over by the death pose.
-        pin.model.visible = true;
         // Logged facing is hundredths of a radian, clockwise from east; models face +x.
         let yaw = pin.model.userData.yaw ?? pin.yaw;
         if (pin.turn && sample.facing != null) yaw = -sample.facing/(replay.tracksInRadians ? 1 : 100);
@@ -312,10 +331,19 @@ export function createReplayScene(
         pin.model.userData.yaw = yaw;
         const pose = effects.poseAt(pin.id,t);
         const jitter = reducedMotion.matches ? 0 : pose.shake*.08;
-        pin.model.rotation.set(pose.roll,yaw+pose.spin,pose.lean);
-        pin.model.position.set(Math.cos(yaw)*pose.fwd + Math.sin(t*.05)*jitter,pose.dy-pose.sink,
+        const lift = pin.air ? liftAt(replay.flights,pin.id,t) : 0;
+        const model = pin.air && lift > 0 ? pin.air.model : pin.model;
+        pin.model.visible = model === pin.model;
+        if (pin.air) pin.air.model.visible = model === pin.air.model;
+        // The flying model has its height built in: it starts lowered to the floor, and
+        // leans less because it turns about a point on the ground far below it.
+        const drop = pin.air && lift > 0 ? (1-lift)*pin.air.rise : 0;
+        const hover = lift > 0 && !reducedMotion.matches ? Math.sin(t*.0022)*.5*lift : 0;
+        pin.label.position.y = lift > 0 ? pin.air!.height-drop+1.2 : pin.labelHeight;
+        model.rotation.set(pose.roll,yaw+pose.spin,pose.lean*(lift > 0 ? .3 : 1));
+        model.position.set(Math.cos(yaw)*pose.fwd + Math.sin(t*.05)*jitter,pose.dy-pose.sink-drop+hover,
           -Math.sin(yaw)*pose.fwd + Math.cos(t*.043)*jitter);
-        pin.model.scale.setScalar(pin.model.userData.baseScale*pose.sc);
+        model.scale.setScalar(model.userData.baseScale*pose.sc);
       }
       pin.face.rotation.y = capAngle;
       pin.ground.visible = !dead && pin.id === focusID;
@@ -583,7 +611,7 @@ export function createReplayScene(
       sync.listeners.delete(applyCamera);
       loadedRoom?.dispose();
       effects.dispose();
-      for (const pin of pins) if (pin.model) pin.model.traverse(object => {
+      for (const model of pins.flatMap(pin => [pin.model,pin.air?.model])) model?.traverse(object => {
         if (object instanceof THREE.Mesh) { object.geometry.dispose(); (object.material as THREE.Material).dispose(); }
       });
       for (const resource of owned) resource.dispose();

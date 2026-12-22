@@ -35,8 +35,8 @@ npm run build      # static files in dist/
    Buffs at the pull and stats come from each player's `combatantinfo` event; gear, enchant names, role and spec
    come from `playerDetails`; buff removals and deaths come from the fight's events. Warcraft Logs' API does not
    say which auras are consumables, so `src/analysis/preparation.ts` matches them by name and spell ID.
-5. **Gameplay** - the share of the pull each player spent alive but not casting, channelling or on the global
-   cooldown, with a timeline and the longest gaps. The log has no global cooldown or channel end, so
+5. **Gameplay** - each player's DPS or HPS, Warcraft Logs parse and item level, and the share of time alive they were not
+   casting, channelling or on the global cooldown, with a timeline and the longest gaps. The log has no global cooldown or channel end, so
    `src/analysis/gameplay.ts` works them out; its `OFF_GCD` list names the abilities that never fill time.
    Click a player to compare casts, cooldowns and buffs with a simulated rotation. The numbers are from
    [SixtySim](https://sixtysim.com) (free to use with credit) and live in `src/analysis/rotationReference.ts`.
@@ -56,10 +56,10 @@ Out With a Bang pools and Corrupted Tear fel puddles are placed by rules taken f
 Other ground is inferred where players kept taking the same enemy damage in one spot (three hits or more,
 from a source that stood still).
 
-### Barrow Deeps rooms (WoWF Guides)
+### Boss rooms (WoWF Guides)
 
-All nine Barrow Deeps bosses replay in their real room with 3D boss and add models and the guide's ability
-pictures, from [WoWF Guides](https://wowfguides.com/barrow-deeps/), used with the author's permission. See
+All nine Barrow Deeps bosses and Onyxia replay in their real room with 3D boss and add models and the guide's ability
+pictures, from [WoWF Guides](https://wowfguides.com/), used with the author's permission. See
 `public/wowf/CREDITS.md` for what is there and how to rebuild it (`scripts/wowf/`).
 
 * Each room is centred on the guide's map pin for that boss. Log positions are world east/north, so a
@@ -72,7 +72,11 @@ pictures, from [WoWF Guides](https://wowfguides.com/barrow-deeps/), used with th
   Fit raid frames the raid a little above centre, clear of the cast bar.
 * `contextShade` in the room table brightens the surrounding map where its textures are greyer than the
   room's (Chillhowl's snow), so the seam between the two does not show.
-* Bosses outside Barrow Deeps fall back to an open floor with a grid.
+* Bosses without a guide room fall back to an open floor with a grid.
+* Onyxia (`src/analysis/onyxia.ts`): the log does not say when she flies. She takes off from one fixed spot at
+  65% health and lands right before the first ground cast after her last Fireball, so the replay swaps to the
+  flying model between those two moments. The Breath lane is the path she then flew, 25 yards to each side.
+  A Fireball often lands during the next cast; its hits go to the cast that had finished.
 
 ### Local replay art
 
@@ -148,7 +152,7 @@ such endpoint and always needs a sign-in.
   hiding the red and amber rings.
 * Enemies without a guide model (trash that joins the pull, such as Amethrax's Frost Elementals) keep a puck
   with their name and health always shown. Hits between two position samples under 4 s apart are placed on the line between them.
-* In Barrow Deeps rooms the mechanics list only holds casts from bosses and the guide's adds, so trash
+* In rooms from the guide the mechanics list only holds casts from bosses and the guide's adds, so trash
   that joins the pull (Fungal Brutes and their Curative Spores) stays out.
 * Avoidable damage and potions: potions are matched by ability name; avoidable abilities default to a
   per-boss list in `src/analysis/overview.ts` and can be ticked in the UI.
@@ -162,6 +166,6 @@ such endpoint and always needs a sign-in.
 * `src/components/Replay.tsx` - playback, mechanic selection, and pull comparison.
 * `src/analysis/replay.ts` - sample interpolation, cast pairing, and hit attribution.
 * `src/replay/scene.ts` - 3D positioning, shared cameras, and local art.
-* `src/replay/rooms.ts` - Barrow Deeps room table (pins, models, ability art).
+* `src/replay/rooms.ts` - boss room table (pins, models, ability art).
 * `src/replay/wowf.ts` - packed mesh decoder, floor heights, room and model loading.
 * `src/replay/effects.ts` - spell effects, weather and model poses after the WoWF Guides engine, placed at logged cast and hit times and positions.
