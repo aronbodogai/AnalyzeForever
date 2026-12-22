@@ -2,7 +2,7 @@
 
 Draft for review, 2026-12-22. It combines the party game template's requirements that apply here with new ones for this project. Template requirements keep their IDs, so gaps in the numbering are requirements that do not apply or were dropped.
 
-- **Scope:** a React single-page app that reads and analyzes Warcraft Logs reports in the browser, and a small Cloudflare Worker: `/api/wcl` reads public reports with the site's own Warcraft Logs client, `/api/report` passes problem reports to Discord, and a Discord bot stores the messages of the reports channel in a D1 database.
+- **Scope:** a React single-page app that reads and analyzes Warcraft Logs reports in the browser, and a small Cloudflare Worker: `/api/wcl` reads public reports with the site's own Warcraft Logs client, `/api/report` passes problem reports to Discord, and a Discord bot starts a Claude Code cloud run for each message in the reports channel, posts its findings there and, once the owner approves, has it open a pull request with a fix.
 - **Out of scope:** phones and tablets, accounts of our own, storing logs or analysis on a server, offline use, languages other than English, access for AI agents.
 - **Origin:** *As is* keeps the template's intent, with game-only wording removed. *Adapted* means the requirement was rewritten for this project. *New* means it was written for this project.
 - **Status** is from a code read, typecheck and build on 2026-12-22: *Met*, *Partly*, *Gap* or *Not checked*. Update it when the work is done.

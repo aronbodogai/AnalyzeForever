@@ -46,8 +46,9 @@ export async function handleMessages(env: Env, storage: Storage) {
       // After every message, so that a crash repeats one run at most.
       await storage.put('handled', handled);
     }
-    if (messages.length < PAGE) return newest;
-    after = BigInt(messages[messages.length - 1].id);
+    const last = messages.at(-1);
+    if (!last || messages.length < PAGE) return newest;
+    after = BigInt(last.id);
   }
 }
 
