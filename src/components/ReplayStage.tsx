@@ -35,7 +35,7 @@ function drawFallback(canvas: HTMLCanvasElement, frame: StageFrame, replay: Repl
       const k = j*floor.size+i;
       if (!floor.kind[k]) continue;
       const [x,y] = project((room.pin[0]+i-floor.reach)*YARDS,(room.pin[1]-(j-floor.reach))*YARDS);
-      const light = Math.max(0,Math.min(1,(floor.heights[k]+6)/14));
+      const light = Math.max(0,Math.min(1,(floor.heights[k]!+6)/14));
       ctx.fillStyle = floor.kind[k] === 2 ? `rgb(${38+30*light},${50+30*light},${64+30*light})` : '#1b232c';
       ctx.fillRect(x-cell/2,y-cell/2,cell+.5,cell+.5);
     }

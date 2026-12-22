@@ -169,3 +169,10 @@
 .role-mark { width:.85em; height:.85em; margin-right:3px; vertical-align:-1px; fill:currentColor; }
 .role-mark.tank { color:#8fb4e8; }
 .role-mark.healer { color:#7fd18b; }
+
+/* Fingers need 44 px targets, as in styles.css. */
+@media (max-width: 650px), (pointer: coarse) {
+  .replay-toolbar button, .replay-toolbar select, .replay-transport select, .replay-options label, .mechanic-row { min-height:44px; }
+  .replay-transport .transport-icon { width:44px; height:44px; }
+  .replay-scrub input { height:44px; }
+}

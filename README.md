@@ -10,15 +10,16 @@ Live at https://analyzeforever.aroncreates.com
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # static files in dist/
+npm run check      # types, Worker tests, build size, licence list, secret scan
 ```
 
 ## Pages
 
 1. **Home** - paste a report link (`www.`, `forever.`, `classic.` ... hosts all work).
 2. **Fight selection** - one section per boss; each lists its pulls. Kill = green, wipe = red with boss % left.
-3. **Overview** - table, one row per player: combat potion, healing potion / healthstone, avoidable damage and hits,
+3. **Overview** - table, one row per player: combat potion, healing potion / healthstone, damage and hits from ticked abilities,
    damage taken, death time and killing blow. The side panel lists all damage the raid took by ability;
-   tick an ability to count it as avoidable (saved per boss in the browser).
+   tick an ability to count it in the table's ticked columns (saved per boss in the browser).
    Hover a potion, healthstone, ability or killing blow for its card.
 4. **Preparation** - players grouped as tanks, melee, ranged and healers, in four sections:
    * **Consumables**: one row of item icons per player, in columns (flask, elixirs, food and drink, other
@@ -101,6 +102,18 @@ wave and totals damage per player, with pets credited to their owner. Tanks and 
 are left out of the ranking and shown as one total. "Focus" is the share of a player's own damage that went to the
 wave while it was up. The lines on the map are an estimate, because the log does not record targets: they follow each
 damage dealer's casts, then their damage, over the last 3 seconds.
+
+## Checks
+
+Use Node 24 (`.nvmrc`). `npm run check` runs every check, and CI runs the same command on each pull request.
+
+* The secret scan needs [TruffleHog](https://github.com/trufflesecurity/trufflehog) 3.100.1 in `.tools/trufflehog/`, on the
+  PATH, or named by `TRUFFLEHOG_PATH`. `.tools/` is ignored by Git.
+* After changing packages, run `node scripts/third-party.mjs` to update `THIRD_PARTY.md`.
+* Worker tests run in Cloudflare's own runtime with Turnstile, Discord and Warcraft Logs replaced, so they never reach the real services.
+* The Discord bot tests (`npm run test:worker`) use a stand-in for Discord, but ask Cloudflare's real CAPTCHA service with its
+  public test key, so they need the internet.
+* Requirements are in `NON_FUNCTIONAL_REQUIREMENTS.md` and trade-offs in `DECISIONS.md`.
 
 ## Deploying
 
@@ -216,7 +229,7 @@ http://127.0.0.1:8787/api/bot once to start the local bot; it runs next to the l
   with their name and health always shown. Hits between two position samples under 4 s apart are placed on the line between them.
 * In rooms from the guide the mechanics list only holds casts from bosses and the guide's adds, so trash
   that joins the pull (Fungal Brutes and their Curative Spores) stays out.
-* Avoidable damage and potions: potions are matched by ability name; avoidable abilities default to a
+* Ticked abilities and potions: potions are matched by ability name; ticked abilities default to a
   per-boss list in `src/analysis/overview.ts` and can be ticked in the UI.
 
 ## Code map

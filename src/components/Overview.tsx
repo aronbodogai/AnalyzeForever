@@ -36,7 +36,7 @@ function Uses({ uses, player, children }: { uses: ConsumableUse[]; player: strin
   const byName = new Map<string, ConsumableUse[]>();
   for (const use of uses) byName.set(use.name, [...(byName.get(use.name) ?? []), use]);
   return [...byName].map(([name, list]) => {
-    const { abilityID } = list[0], item = ITEM_BY_SPELL[abilityID];
+    const { abilityID } = list[0]!, item = ITEM_BY_SPELL[abilityID];
     return (
       <HoverInfo key={name} name={name} subtitle={`Used by ${player}`} source={item ? { kind: 'item', id: item } : { kind: 'spell', id: abilityID }}
         card={<div>Used at {list.map((use) => fmtTime(use.t)).join(', ')}</div>}>
@@ -113,9 +113,11 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
     <th
       title={title}
       className={sort.key === key ? 'sorted' : ''}
-      onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== 'name' }))}
+      aria-sort={sort.key === key ? (sort.desc ? 'descending' : 'ascending') : undefined}
     >
-      {label} {sort.key === key ? (sort.desc ? '▾' : '▴') : ''}
+      <button type="button" className="sort-btn" onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== 'name' }))}>
+        {label} <span aria-hidden="true">{sort.key === key ? (sort.desc ? '▾' : '▴') : ''}</span>
+      </button>
     </th>
   );
 
@@ -129,9 +131,9 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
               {th('name', 'Player')}
               {th('combat', 'Combat potion')}
               {th('healing', 'Heal pot / stone')}
-              {th('avoidable', 'Avoidable damage', 'Damage from abilities ticked as avoidable on the right')}
-              {th('hits', 'Avoidable hits')}
-              {th('taken', 'Damage taken')}
+              {th('avoidable', 'Damage taken (ticked)', 'Damage taken from the abilities ticked in the list')}
+              {th('hits', 'Hits (ticked)', 'Hits taken from the abilities ticked in the list')}
+              {th('taken', 'Damage taken (all)')}
               {th('death', 'Died')}
             </tr>
           </thead>
@@ -188,7 +190,7 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
       </div>
       <aside className="card sources">
         <h3 className="prep-title">Damage taken by ability<ReportProblem context={where('Damage taken by ability', abilities)} players={names} /></h3>
-        <p className="muted small">Tick what counts as avoidable for this boss. Saved in your browser.</p>
+        <p className="muted small">Tick the abilities to add up in the table. Saved for this boss in your browser.</p>
         <ul>
           {sources.map((s) => {
             const icon = spellIcon(s.abilityID, s.name);

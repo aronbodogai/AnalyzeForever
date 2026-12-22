@@ -28,7 +28,7 @@ function decode<T extends Int16Array | Int8Array | Uint8Array | Uint16Array>(tex
 function positions(mesh: PackedMesh) {
   const packed = decode(mesh.p, Int16Array);
   const out = new Float32Array(packed.length);
-  for (let i = 0; i < packed.length; i++) out[i] = packed[i] * mesh.q[i % 3] + mesh.q[3 + i % 3];
+  for (let i = 0; i < packed.length; i++) out[i] = packed[i]! * mesh.q[i % 3]! + mesh.q[3 + i % 3]!;
   return out;
 }
 
@@ -83,31 +83,31 @@ function buildMesh(mesh: PackedMesh, options: BuildOptions) {
   if (mesh.n) {
     const n = decode(mesh.n, Int8Array);
     const normals = new Float32Array(n.length);
-    for (let i = 0; i < n.length; i++) normals[i] = n[i] / 127;
+    for (let i = 0; i < n.length; i++) normals[i] = n[i]! / 127;
     attributes.normal = new THREE.BufferAttribute(normals, 3);
   }
   if (mesh.u) {
     const u = decode(mesh.u, Int16Array);
     const scale = mesh.us ?? 1 / 1024;
     const uv = new Float32Array(u.length);
-    for (let i = 0; i < u.length; i++) uv[i] = u[i] * scale;
+    for (let i = 0; i < u.length; i++) uv[i] = u[i]! * scale;
     attributes.uv = new THREE.BufferAttribute(uv, 2);
   }
   if (mesh.u2 && mesh.w) {
     const u = decode(mesh.u2, Int16Array);
     const uv = new Float32Array(u.length);
-    for (let i = 0; i < u.length; i++) uv[i] = u[i] / 1024;
+    for (let i = 0; i < u.length; i++) uv[i] = u[i]! / 1024;
     attributes.uv2b = new THREE.BufferAttribute(uv, 2);
     const w = decode(mesh.w, Uint8Array);
     const weights = new Float32Array(w.length);
-    for (let i = 0; i < w.length; i++) weights[i] = w[i] / 255;
+    for (let i = 0; i < w.length; i++) weights[i] = w[i]! / 255;
     attributes.blendw = new THREE.BufferAttribute(weights, 1);
   }
   if (mesh.c) {
     const c = decode(mesh.c, Uint8Array);
     const colors = new Float32Array(c.length);
     // Baked light, 0..255. Rooms and the raid map use the same mapping so their seam is not lit differently.
-    for (let i = 0; i < c.length; i++) colors[i] = .5 + .5 * c[i] / 255;
+    for (let i = 0; i < c.length; i++) colors[i] = .5 + .5 * c[i]! / 255;
     attributes.color = new THREE.BufferAttribute(colors, 3);
   }
   const tint = new THREE.Color(options.tint ?? 0xffffff).multiplyScalar(options.shade ?? 1);
@@ -175,16 +175,16 @@ const FLOOR_REACH = 112;
 function rasterFloor(floor: Floor, points: Float32Array, index: Uint16Array, accept: (y: number) => boolean, kind: number) {
   const { size, reach, heights } = floor;
   for (let t = 0; t < index.length; t += 3) {
-    const a = index[t] * 3, b = index[t + 1] * 3, c = index[t + 2] * 3;
-    const ay = points[a + 1], by = points[b + 1], cy = points[c + 1];
+    const a = index[t]! * 3, b = index[t + 1]! * 3, c = index[t + 2]! * 3;
+    const ay = points[a + 1]!, by = points[b + 1]!, cy = points[c + 1]!;
     if (!accept(Math.max(ay, by, cy))) continue;
-    const ux = points[b] - points[a], uy = by - ay, uz = points[b + 2] - points[a + 2];
-    const vx = points[c] - points[a], vy = cy - ay, vz = points[c + 2] - points[a + 2];
+    const ux = points[b]! - points[a]!, uy = by - ay, uz = points[b + 2]! - points[a + 2]!;
+    const vx = points[c]! - points[a]!, vy = cy - ay, vz = points[c + 2]! - points[a + 2]!;
     const ny = uz * vx - ux * vz;
     if (Math.abs(ny) / (Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1) < .6) continue;
-    const ax = points[a] + reach, az = points[a + 2] + reach;
-    const bx = points[b] + reach, bz = points[b + 2] + reach;
-    const cx = points[c] + reach, cz = points[c + 2] + reach;
+    const ax = points[a]! + reach, az = points[a + 2]! + reach;
+    const bx = points[b]! + reach, bz = points[b + 2]! + reach;
+    const cx = points[c]! + reach, cz = points[c + 2]! + reach;
     const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
     if (Math.abs(det) < 1e-9) continue;
     for (let i = Math.max(0, Math.floor(Math.min(ax, bx, cx))); i <= Math.min(size - 1, Math.ceil(Math.max(ax, bx, cx))); i++) {
@@ -196,8 +196,8 @@ function rasterFloor(floor: Floor, points: Float32Array, index: Uint16Array, acc
         const h = l1 * ay + l2 * by + l3 * cy;
         const cell = j * size + i;
         // The detailed room wins over the map; within one source keep the highest walkable top.
-        if (floor.kind[cell] > kind) continue;
-        if (floor.kind[cell] < kind || h > heights[cell]) { heights[cell] = h; floor.kind[cell] = kind; }
+        if (floor.kind[cell]! > kind) continue;
+        if (floor.kind[cell]! < kind || h > heights[cell]!) { heights[cell] = h; floor.kind[cell] = kind; }
       }
     }
   }
@@ -211,8 +211,8 @@ function makeFloor(): Floor {
       const fx = Math.max(0, Math.min(size - 1.001, x + reach)), fz = Math.max(0, Math.min(size - 1.001, z + reach));
       const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
       const h = (k: number) => floor.kind[k] ? floor.heights[k] : 0;
-      return (h(j * size + i) * (1 - u) + h(j * size + i + 1) * u) * (1 - v)
-        + (h((j + 1) * size + i) * (1 - u) + h((j + 1) * size + i + 1) * u) * v;
+      return (h(j * size + i)! * (1 - u) + h(j * size + i + 1)! * u) * (1 - v)
+        + (h((j + 1) * size + i)! * (1 - u) + h((j + 1) * size + i + 1)! * u) * v;
     },
   };
   return floor;
@@ -227,12 +227,12 @@ function closeHoles(floor: Floor) {
       let n = 0, sum = 0;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         const k = (j + dj) * size + i + di;
-        if ((di || dj) && kind[k]) { n++; sum += heights[k]; }
+        if ((di || dj) && kind[k]) { n++; sum += heights[k]!; }
       }
       if (n >= 5) fill.push(j * size + i, sum / n);
     }
     if (!fill.length) break;
-    for (let k = 0; k < fill.length; k += 2) { kind[fill[k]] = 1; heights[fill[k]] = fill[k + 1]; }
+    for (let k = 0; k < fill.length; k += 2) { const cell = fill[k]!; kind[cell] = 1; heights[cell] = fill[k + 1]!; }
   }
 }
 

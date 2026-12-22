@@ -32,10 +32,10 @@ export function airTime(data: FightData, id: number): Flight[] {
   const end = data.fight.endTime - data.fight.startTime;
   const track: PositionSample[] = data.tracks[id] ?? [];
   // At 65% health she stands on the take-off spot for about 5 s and leaves the ground from there.
-  const spot = track.find(p => (p.hp ?? 100) <= 66 && (!air.length || p.t < air[0].t)
+  const spot = track.find(p => (p.hp ?? 100) <= 66 && (!air.length || p.t < air[0]!.t)
     && Math.hypot(p.x - TAKE_OFF.x, p.y - TAKE_OFF.y) < 400);
   if (!spot && !air.length) return [];
-  const start = spot ? spot.t + 2000 : Math.max(0, air[0].t - 12_000);
+  const start = spot ? spot.t + 2000 : Math.max(0, air[0]!.t - 12_000);
   const last = air.at(-1)?.t ?? start;
   // Landing is followed at once by Bellowing Roar; a wipe in the air never lands.
   const landed = own.find(e => e.t > last && (e.abilityID === ROAR || GROUND_CASTS.has(e.abilityID)));

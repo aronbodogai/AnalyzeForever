@@ -35,7 +35,7 @@ export function ReportPage({ code }: { code: string }) {
   }, [state]);
 
   useEffect(() => {
-    if (bosses.length === 1) setOpen(bosses[0].encounterID);
+    if (bosses.length === 1) setOpen(bosses[0]!.encounterID);
   }, [bosses]);
 
   if (state.status === 'loading') return <div className="loading">Loading report…</div>;
@@ -59,13 +59,13 @@ export function ReportPage({ code }: { code: string }) {
           const isOpen = open === b.encounterID;
           return (
             <div key={b.encounterID} className={`boss ${isOpen ? 'open' : ''}`}>
-              <button className="boss-head" onClick={() => setOpen(isOpen ? null : b.encounterID)}>
-                <span className="chev">{isOpen ? '▾' : '▸'}</span>
+              <button className="boss-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : b.encounterID)}>
+                <span className="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                 <span className="boss-name">{b.name}</span>
                 <span className="muted">
                   {b.pulls.length} pull{b.pulls.length === 1 ? '' : 's'} · {kills ? `${kills} kill` : 'no kill'}
                 </span>
-                <span className="pips">
+                <span className="pips" aria-hidden="true">
                   {b.pulls.map((p) => (
                     <i key={p.id} className={p.kill ? 'kill' : 'wipe'} />
                   ))}

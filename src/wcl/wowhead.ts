@@ -51,14 +51,14 @@ type TooltipText = Pick<WowheadInfo, 'facts' | 'description' | 'fromAura'>;
 function parseSpell(html: string, buff = ''): TooltipText {
   const body = new DOMParser().parseFromString(html, 'text/html').body;
   const description: SpellText[][] = [[]];
-  const breakLine = () => { if (description[description.length - 1].length) description.push([]); };
+  const breakLine = () => { if (description[description.length - 1]!.length) description.push([]); };
   const read = (node: Node, strong: boolean) => {
     // Computed values sit between an <!--esp...--> comment and an empty one.
     let inValue = false;
     for (const child of node.childNodes) {
       if (child.nodeType === Node.COMMENT_NODE) inValue = /^esp/.test(child.nodeValue ?? '');
       else if (child.nodeType === Node.TEXT_NODE) {
-        if (child.nodeValue) description[description.length - 1].push({ text: child.nodeValue, strong: strong || inValue });
+        if (child.nodeValue) description[description.length - 1]!.push({ text: child.nodeValue, strong: strong || inValue });
       } else if (child.nodeName === 'BR') breakLine();
       else read(child, strong || child.nodeName === 'SPAN');
     }
@@ -66,8 +66,8 @@ function parseSpell(html: string, buff = ''): TooltipText {
   for (const block of body.querySelectorAll('div.q')) { breakLine(); read(block, false); }
 
   // The aura's second table holds its text, then the time left in a span.
-  const aura = new DOMParser().parseFromString(buff, 'text/html').body.querySelectorAll('td')[1];
-  const fromAura = !description[0].length && Boolean(aura);
+  const aura = new DOMParser().parseFromString(buff, 'text/html').body.querySelectorAll('td')[1]!;
+  const fromAura = !description[0]!.length && Boolean(aura);
   if (fromAura) {
     aura.querySelectorAll('span.q').forEach(time => time.remove());
     read(aura, false);
@@ -91,12 +91,12 @@ function parseItem(html: string): TooltipText {
   // The card shows the name itself. The set's piece list is long and says nothing about this item.
   body.querySelectorAll('td > b:first-child, .whtt-sellprice, .whtt-maxstack, div.q0.indent').forEach(element => element.remove());
   const lines: SpellText[][] = [[]];
-  const breakLine = () => { if (lines[lines.length - 1].length) lines.push([]); };
+  const breakLine = () => { if (lines[lines.length - 1]!.length) lines.push([]); };
   const read = (node: Node, strong: boolean) => {
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
         const text = child.nodeValue?.replace(/\s+/g, ' ') ?? '';
-        const line = lines[lines.length - 1];
+        const line = lines[lines.length - 1]!;
         if (text.trim() || (text && line.length)) line.push({ text, strong });
       } else if (child.nodeName === 'BR') breakLine();
       else if (child instanceof Element) {
@@ -105,7 +105,7 @@ function parseItem(html: string): TooltipText {
         const block = /^(TABLE|TR|DIV)$/.test(child.nodeName);
         if (block) breakLine();
         // A row's right-hand cell: armor type, or weapon speed.
-        if (child.nodeName === 'TH' && child.textContent?.trim()) lines[lines.length - 1].push({ text: ' · ', strong });
+        if (child.nodeName === 'TH' && child.textContent?.trim()) lines[lines.length - 1]!.push({ text: ' · ', strong });
         read(child, inner);
         if (block) breakLine();
       }

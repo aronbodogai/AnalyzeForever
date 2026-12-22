@@ -151,8 +151,8 @@ function playerRow(report: Report, player: PlayerPrep, events: FightEvent[], liv
     const shots = missiles.get(e);
     if (shots) {
       // The first missile leaves one interval into the channel.
-      const from = e.t - (shots.length > 1 ? shots[1] - shots[0] : 500);
-      used.push({ from, to: Math.max(shots[shots.length - 1], from + gcd), name });
+      const from = e.t - (shots.length > 1 ? shots[1]! - shots[0]! : 500);
+      used.push({ from, to: Math.max(shots[shots.length - 1]!, from + gcd), name });
       return;
     }
     const castTime = castTimes.get(e.abilityID);
@@ -179,7 +179,7 @@ function playerRow(report: Report, player: PlayerPrep, events: FightEvent[], liv
         casts.find((x) => x.type === 'begincast' && x.t > e.t + 2000)?.t ?? end,
         casts.find((x) => x.type === 'cast' && x.t > e.t + 2000)?.t ?? end,
       );
-      if (!dead.length || dead[dead.length - 1].to <= e.t) dead.push({ from: e.t, to: back });
+      if (!dead.length || dead[dead.length - 1]!.to <= e.t) dead.push({ from: e.t, to: back });
     }
   }
 
@@ -204,7 +204,7 @@ function playerRow(report: Report, player: PlayerPrep, events: FightEvent[], liv
 
 /** The cast that completes a logged start, unless another start came first (the player cancelled). */
 function finishOf(casts: FightEvent[], start: number): FightEvent | undefined {
-  for (let i = start + 1; i < casts.length && casts[i].type === 'cast'; i++) if (casts[i].abilityID === casts[start].abilityID) return casts[i].t - casts[start].t <= 10_000 ? casts[i] : undefined;
+  for (let i = start + 1; i < casts.length && casts[i]!.type === 'cast'; i++) if (casts[i]!.abilityID === casts[start]!.abilityID) return casts[i]!.t - casts[start]!.t <= 10_000 ? casts[i] : undefined;
   return undefined;
 }
 
@@ -215,7 +215,7 @@ function usualCastTimes(casts: FightEvent[]): Map<number, number> {
     const finish = e.type === 'begincast' ? finishOf(casts, i) : undefined;
     if (finish) times.set(e.abilityID, [...(times.get(e.abilityID) ?? []), finish.t - e.t]);
   });
-  return new Map([...times].map(([id, list]) => [id, list.sort((a, b) => a - b)[list.length >> 1]]));
+  return new Map([...times].map(([id, list]) => [id, list.sort((a, b) => a - b)[list.length >> 1]!]));
 }
 
 /** A channel lasts until its last logged tick or its aura drops, or its full length when the log shows neither. */
