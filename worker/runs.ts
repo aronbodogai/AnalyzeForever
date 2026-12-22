@@ -6,7 +6,9 @@
  * Each run gets a random key that is good for one answer, so nobody else can post as Claude and a run needs no
  * password of its own.
  */
+import { discord, orGone, orRefused, type DiscordMessage } from './discord';
 import { type Env, type Storage, reply } from './shared';
+import { closeThread, finishTicket, placeOf } from './tickets';
 
 type Kind = 'report' | 'fix';
 
@@ -36,8 +38,6 @@ const VERDICTS = ['bug', 'intended', 'data limit', 'unclear', 'not a report'];
 /** Discord takes 2000 characters; the rest is for the lines around the findings. */
 const MAX_FINDINGS = 1600;
 const NO_EMBEDS = 1 << 2;
-/** Minutes without a message until Discord folds a thread away: a week, the longest it allows. */
-const THREAD_OPEN = 7 * 24 * 60;
 export const APPROVE = '✅';
 
 /** Claude takes no more runs before this time. */
@@ -45,27 +45,6 @@ export class ClaudeBusy extends Error {
   constructor(public until: number) {
     super('Claude has reached its hourly limit of runs. Going on at ' + new Date(until).toISOString());
   }
-}
-
-export class DiscordError extends Error {
-  constructor(public status: number, path: string) {
-    super(`Discord answered ${status} to ${path.split('?')[0]}`);
-  }
-}
-
-/** Not retried here: the connection tries again with its next heartbeat. */
-export async function discord<T>(env: Env, path: string, body?: unknown): Promise<T> {
-  const answer = await fetch((env.DISCORD_API ?? 'https://discord.com/api/v10') + path, {
-    method: body ? 'POST' : 'GET',
-    headers: {
-      Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'User-Agent': `DiscordBot (${env.PUBLIC_ORIGIN}, 1)`,
-      ...body ? { 'Content-Type': 'application/json' } : {},
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!answer.ok) throw new DiscordError(answer.status, path);
-  return await answer.json() as T;
 }
 
 const nameOf = (kind: Kind, message: string) => `run:${kind}:${message}`;
@@ -118,11 +97,15 @@ export async function takeAnswer(env: Env, storage: Storage, body: Record<string
   // The verdict says it all, but it is posted, so that silence always means something is broken.
   if (verdict === 'not a report') {
     await say(env, run, '**Not a report**');
+    await closeThread(env, run.message);
+    await finishTicket(storage, run.message, verdict, null);
     await forget(storage, run);
     return reply(200);
   }
   const fixable = verdict === 'bug' && canFix(env);
-  const answer = await say(env, run, `**Verdict: ${verdict}**\n${text}${fixable ? `\n\nReact with ${APPROVE} to have Claude fix it.` : ''}`);
+  const place = await placeOf(env, run.message);
+  const answer = await say(env, run, `**Verdict: ${verdict}**${place ? ` · number ${place.number} in the queue` : ''}\n${text}${fixable ? `\n\nReact with ${APPROVE} to have Claude fix it.` : ''}`);
+  await finishTicket(storage, run.message, verdict, place);
   if (fixable) await save(storage, { ...run, state: 'answered', started: Date.now(), ...answer, findings: text });
   else await forget(storage, run);
   return reply(200);
@@ -163,6 +146,7 @@ export async function checkSilent(env: Env, storage: Storage) {
       continue;
     }
     await say(env, run, run.kind === 'fix' ? '**The fix did not finish.** Its session shows how far it got.' : '**Claude did not finish looking into this.**');
+    if (run.kind === 'report') await finishTicket(storage, run.message, 'unanswered', await placeOf(env, run.message));
     await forget(storage, run);
   }
 }
@@ -183,32 +167,9 @@ async function say(env: Env, run: Run, text: string) {
   };
   const post = async (channel: string, extra?: object) =>
     ({ answer: (await discord<{ id: string }>(env, `/channels/${channel}/messages`, { ...body, ...extra })).id, channel });
-  const thread = await threadOf(env, run.message);
-  return (thread && await orRefused(post(thread)))
-    || post(env.DISCORD_CHANNEL_ID!, { message_reference: { message_id: run.message, fail_if_not_exists: false } });
-}
-
-/** Opens a message's thread, or finds it. null if the message is gone or the bot may not. */
-async function threadOf(env: Env, id: string) {
-  const path = `/channels/${env.DISCORD_CHANNEL_ID}/messages/${id}`;
-  const message = await orGone(discord<DiscordMessage>(env, path));
-  if (!message) return null;
-  try {
-    const thread = await orRefused(discord<{ id: string }>(env, path + '/threads', { name: threadName(message), auto_archive_duration: THREAD_OPEN }));
-    return thread && thread.id;
-  } catch (error) {
-    // A message has one thread at most, and Discord gives it the message's own ID.
-    if (error instanceof DiscordError && error.status === 400) return id;
-    throw error;
-  }
-}
-
-/** The report's number and how it starts. Discord takes 100 characters. */
-function threadName(message: DiscordMessage) {
-  const report = message.embeds?.[0];
-  // The backslashes are from the report button (index.ts); a thread's name shows no formatting.
-  const text = [report?.title, message.content || report?.description?.replace(/\\/g, '')].filter(Boolean).join(': ');
-  return [...text.replace(/\s+/g, ' ').trim()].slice(0, 90).join('') || 'Report';
+  // A thread has the ID of its message (tickets.ts).
+  return await orRefused(post(run.message))
+    ?? post(env.DISCORD_CHANNEL_ID!, { message_reference: { message_id: run.message, fail_if_not_exists: false } });
 }
 
 /** Keeps a link from hiding behind other text. */
@@ -219,31 +180,6 @@ async function ownerOf(env: Env) {
   const owner = app.team?.owner_user_id ?? app.owner?.id;
   if (!owner) throw new Error("Discord did not name the bot's owner.");
   return owner;
-}
-
-const unless = (...statuses: number[]) => <T>(answer: Promise<T>) => answer.catch(error => {
-  if (error instanceof DiscordError && statuses.includes(error.status)) return null;
-  throw error;
-});
-/** null if someone deleted the message. */
-const orGone = unless(404);
-/** null if there is no such thread or the bot has no permission for it. */
-const orRefused = unless(403, 404);
-
-export interface DiscordMessage {
-  id: string;
-  type: number;
-  content: string;
-  timestamp: string;
-  author: { id: string; bot?: boolean };
-  webhook_id?: string;
-  embeds?: { title?: string; url?: string; description?: string; fields?: { name: string; value: string }[] }[];
-  attachments?: { filename: string; url: string }[];
-  components?: unknown[];
-  sticker_items?: unknown[];
-  message_snapshots?: unknown[];
-  poll?: unknown;
-  referenced_message?: { content?: string } | null;
 }
 
 /** Claude accepts 65,536 characters. The rest is for the key and the findings. */

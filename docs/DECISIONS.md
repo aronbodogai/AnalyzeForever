@@ -2,6 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-22, owner:** reports are tickets, and the open Discord threads are the queue, so there is no second list to keep. The sender sees only a fixed line per verdict, the place in the queue and a link: Claude's own text is written from strangers' input and stays in Discord.
 - **2026-12-22, owner:** the Discord bot answers in a thread on the report, which keeps the channel a plain list of reports. Without permission for threads it replies in the channel, because a missing answer is worse than a misplaced one.
 - **2026-12-22:** raid icons and ground markers are drawn on a canvas instead of using the game's icons, so no game art is shipped for them. Ground markers use the raid target numbering (1 star to 8 skull), the same as unit icons; the one logged ground marker (a square, WPFcAJyz1GRa24n6 fight 37) could not confirm that Warcraft Logs uses that order for both.
 - **2026-12-22, owner:** live logs get a refresh button with the age of the pull list, and no automatic checking for now. Every question to Warcraft Logs costs at least 1 of 1,000 points an hour, so checking every 5 seconds would use most of them (`docs/live-logging.md`).
