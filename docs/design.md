@@ -76,6 +76,6 @@ Use the existing keyboard shortcuts for play/pause and five-second skips. Give t
 
 ## Implementation and review
 
-Put the shell, control, and state tokens in [`src/styles.css`](src/styles.css). Apply the replay palette to canvas drawing and timeline elements in [`src/components/Replay.tsx`](src/components/Replay.tsx). Continue using the class palette in [`src/analysis/overview.ts`](src/analysis/overview.ts) for class swatches and map cores, with neutral labels and visible marker outlines where needed.
+Put the shell, control, and state tokens in [`src/styles.css`](../src/styles.css). Apply the replay palette to canvas drawing and timeline elements in [`src/components/Replay.tsx`](../src/components/Replay.tsx). Continue using the class palette in [`src/analysis/overview.ts`](../src/analysis/overview.ts) for class swatches and map cores, with neutral labels and visible marker outlines where needed.
 
 Review a real Warcraft Logs report on desktop. Phones are out of scope. Verify Chillhowl before expanding to other encounters. Check a kill and a wipe, sort a numeric column, tick an ability, and scrub through a cast and a death. Verify 4.5:1 contrast for normal text and 3:1 for focus rings and graphics needed to read the data. Check keyboard access for column sorting, ability checkboxes, mechanic jumps, and play/seek controls. Review the empty and error states alongside the data-filled screens.

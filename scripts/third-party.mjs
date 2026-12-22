@@ -12,6 +12,6 @@ for (const [path, pkg] of Object.entries(lock.packages)) {
 const rows = [...packages].sort(([a], [b]) => a < b ? -1 : a === b ? 0 : 1)
   .map(([name, license]) => `| ${name} | ${license} |`).join('\n');
 const output = `# Third-party licenses\n\nThe table covers npm packages in the pinned lockfile, including development and platform-specific packages.\n\n| Package | License |\n| --- | --- |\n${rows}\n`;
-const file = new URL('THIRD_PARTY.md', root);
+const file = new URL('docs/THIRD_PARTY.md', root);
 if (!process.argv.includes('--check')) writeFileSync(file, output);
-else if (readFileSync(file, 'utf8').replaceAll('\r\n', '\n') !== output) throw new Error('Regenerate THIRD_PARTY.md with node scripts/third-party.mjs');
+else if (readFileSync(file, 'utf8').replaceAll('\r\n', '\n') !== output) throw new Error('Regenerate docs/THIRD_PARTY.md with node scripts/third-party.mjs');

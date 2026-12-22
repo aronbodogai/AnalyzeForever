@@ -172,13 +172,8 @@ The site is configured for public hosting, so releases are tagged, the version i
 5. Repeat the replay step with reduced motion on.
 6. Send a problem report and check that it arrives in Discord.
 
-## Planned: who should be hit by what
+## Who should be hit by what
 
-This is a future feature, not a requirement yet. "Avoidable" is too simple, because the same ability can be right for one player and a mistake for another. Each boss needs a list of abilities with who is expected to be hit:
+"Avoidable" is too simple, because the same ability can be right for one player and a mistake for another. The replay therefore has a rule per boss ability (`src/analysis/mechanicRules.ts`): only tanks, only the cast's target, everyone, or nobody. A player hit outside the rule is underlined. Each rule names the guide it comes from.
 
-- nobody
-- one player
-- one tank, or both tanks
-- several players, such as a group sharing the damage
-
-The app could then show what the raid as a whole did wrong. Until that list exists, the app reports plain damage taken and does not call any damage avoidable.
+Still open: abilities that pick several players at once have no rule and are not judged, a Druid tanking off-role can be marked wrongly, and there is no summary for the raid as a whole. Overview reports plain damage taken and does not judge it.

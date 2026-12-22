@@ -1,5 +1,5 @@
 /**
- * Runs the Worker locally against stand-ins for Discord and Claude: npm run test:worker
+ * Runs the Worker locally against stand-ins for Discord and Claude: npm test
  * (needs `npm run build` once, and the internet for the CAPTCHA test key).
  */
 import assert from 'node:assert/strict';

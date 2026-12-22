@@ -171,6 +171,9 @@
 .role-mark { width:.85em; height:.85em; margin-right:3px; vertical-align:-1px; fill:currentColor; }
 .role-mark.tank { color:#8fb4e8; }
 .role-mark.healer { color:#7fd18b; }
+.wrong-hit { text-decoration: underline wavy #e5534b; text-underline-offset: 3px; }
+.mechanic-rule { font-size: 12px; line-height: 1.45; margin: 6px 0; }
+.mechanic-rule a { color: inherit; text-decoration: underline dotted; }
 
 /* Fingers need 44 px targets, as in styles.css. */
 @media (max-width: 650px), (pointer: coarse) {

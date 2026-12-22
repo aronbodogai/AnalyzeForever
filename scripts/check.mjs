@@ -9,7 +9,7 @@ const checks = {
   'Licence list': ['scripts/third-party.mjs', '--check'],
   'Secret scan': ['scripts/secret-scan.mjs'],
 };
-const afterBuild = { 'Bot tests': ['--test', 'scripts/worker.test.js'] };
+const afterBuild = { 'Bot tests': ['--test', 'test/bot.test.mjs'] };
 const failed = [];
 const run = ([name, args]) => new Promise((done) => {
   const start = Date.now();
