@@ -71,11 +71,11 @@ Use the existing keyboard shortcuts for play/pause and five-second skips. Give t
 ## Narrow screens and states
 
 - Below roughly 1000 px, stack the overview checklist below the table. Give the table its own horizontal scroll region so the page stays within the viewport.
-- Stack Replay in reading order as map, transport, then mechanics and deaths. Place the damage summary below the map when it would obstruct play. Below 600 px, use 16 px gutters, stack the report form, let pull metadata wrap, and give the timeline its own row. Aim for 44 px touch targets on playback controls and mobile actions.
+- Stack Replay in reading order as map, transport, then mechanics and deaths. Place the damage summary below the map when it would obstruct play. Below 600 px, use 16 px gutters, stack the report form, let pull metadata wrap, and give the timeline its own row.
 - Place loading and error messages where the affected content appears. Keep the fight or report context visible when available. Put sign-in recovery next to the error when authentication is required. For missing positions, show “No position data,” explain the advanced combat logging requirement, and keep Overview available.
 
 ## Implementation and review
 
 Put the shell, control, and state tokens in [`src/styles.css`](src/styles.css). Apply the replay palette to canvas drawing and timeline elements in [`src/components/Replay.tsx`](src/components/Replay.tsx). Continue using the class palette in [`src/analysis/overview.ts`](src/analysis/overview.ts) for class swatches and map cores, with neutral labels and visible marker outlines where needed.
 
-Review a real Warcraft Logs report on desktop and at 390 px. Verify Chillhowl before expanding to other encounters. Check a kill and a wipe, sort a numeric column, tick an ability, and scrub through a cast and a death. Verify 4.5:1 contrast for normal text and 3:1 for focus rings and graphics needed to read the data. Check keyboard access for column sorting, ability checkboxes, mechanic jumps, and play/seek controls. Review the empty and error states alongside the data-filled screens.
+Review a real Warcraft Logs report on desktop. Phones are out of scope. Verify Chillhowl before expanding to other encounters. Check a kill and a wipe, sort a numeric column, tick an ability, and scrub through a cast and a death. Verify 4.5:1 contrast for normal text and 3:1 for focus rings and graphics needed to read the data. Check keyboard access for column sorting, ability checkboxes, mechanic jumps, and play/seek controls. Review the empty and error states alongside the data-filled screens.

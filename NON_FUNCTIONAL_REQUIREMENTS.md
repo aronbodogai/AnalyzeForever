@@ -3,7 +3,7 @@
 Draft for review, 2026-12-22. It combines the party game template's requirements that apply here with new ones for this project. Template requirements keep their IDs, so gaps in the numbering are requirements that do not apply or were dropped.
 
 - **Scope:** a React single-page app that reads and analyzes Warcraft Logs reports in the browser, and a small Cloudflare Worker with two endpoints: `/api/wcl` reads public reports with the site's own Warcraft Logs client, and `/api/report` passes problem reports to Discord.
-- **Out of scope:** accounts of our own, server-side storage, offline use, languages other than English, access for AI agents.
+- **Out of scope:** phones and tablets, accounts of our own, server-side storage, offline use, languages other than English, access for AI agents.
 - **Origin:** *As is* keeps the template's intent, with game-only wording removed. *Adapted* means the requirement was rewritten for this project. *New* means it was written for this project.
 - **Status** is from a code read, typecheck and build on 2026-12-22: *Met*, *Partly*, *Gap* or *Not checked*. Update it when the work is done.
 - Targets marked † are proposed starting values that have not been measured yet.
@@ -32,8 +32,8 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
 | NFR-PERF-2 | Pull analysis is fast | Each tab's analysis takes ≤ 1 s† after the events have loaded, for the longest saved test pull | Timer around the analysis functions | Adapted | Not checked |
-| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a phone; all JavaScript ≤ 300 KB gzip, with the replay loaded only when opened | `vite build` size report; phone stopwatch | As is | Partly: `npm run check` enforces the size, now 289 KB in total; load time not measured |
-| NFR-PERF-4 | Smooth replay | 60 fps on a mid-range phone; honours `prefers-reduced-motion` | Browser performance panel with both motion settings | As is | Partly: 60 fps on a PC with real logs, including Onyxia with 40 players; not measured on a phone |
+| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a PC; all JavaScript ≤ 300 KB gzip, with the replay loaded only when opened | `vite build` size report; browser performance panel | As is | Partly: `npm run check` enforces the size, now 289 KB in total; load time not measured |
+| NFR-PERF-4 | Smooth replay | 60 fps on a mid-range PC; honours `prefers-reduced-motion` | Browser performance panel with both motion settings | As is | Partly: 60 fps on one PC with real logs, including Onyxia with 40 players; not measured on a weaker PC |
 | NFR-PERF-6 | Report endpoint rate | ≤ 5 reports per minute per address; excess gets a 429 and is not sent on | Send 6 reports within a minute | Adapted | Met: Worker test |
 | NFR-PERF-7 | Replay download size | The files in each boss room's own folder total ≤ 1 MB† | Folder sizes under `public/wowf/3d` | New | Partly: largest is about 660 KB; shared textures are not counted |
 
@@ -42,7 +42,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
 | NFR-CAP-1 | Largest pulls | All performance targets hold for the largest raid and longest pull, including two pulls compared in the replay | Repeat the performance checks on that log | Adapted | Not checked |
-| NFR-CAP-3 | Raid sizes | Tables and replay stay readable from the smallest to the largest raid size | Open a small and a full raid log on phone and PC | Adapted | Not checked |
+| NFR-CAP-3 | Raid sizes | Tables and replay stay readable from the smallest to the largest raid size | Open a small and a full raid log | Adapted | Not checked |
 | NFR-CAP-5 | Event loading limit | Loading stops at a fixed limit (now 200 pages), and the user is told when data is missing | Lower the limit and open a pull | Adapted | Gap: stops without a warning |
 
 ## Reliability
@@ -71,12 +71,11 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
-| NFR-UX-1 | Screen sizes | 360 px to 1920 px wide; the page never scrolls sideways, wide tables scroll in their own area | Emulate 360, 1440 and 1920 px | Adapted | Not checked |
+| NFR-UX-1 | Screen sizes | 1024 px† to 1920 px wide; the page never scrolls sideways, wide tables scroll in their own area | Emulate 1024, 1440 and 1920 px | Adapted | Not checked |
 | NFR-UX-2 | Accessibility | WCAG 2.2 AA contrast; everything works by keyboard; icon buttons are labelled; state is never shown by colour alone | axe scan; keyboard-only pass over all tabs | As is | Partly: with a real log, axe finds only class and parse colours below 4.5:1 (shaman blue 3.9, epic purple 3.9); sorting and the dialog work by keyboard; no full keyboard pass |
 | NFR-UX-3 | Design system | `design.md` is the visual source of truth: dark theme, colour tokens on `:root`, amber for actions, focus and selection | Visual review against `design.md` | Adapted | Not checked |
 | NFR-UX-4 | Onboarding | A new user gets from a report link to results in ≤ 2 minutes; sign-in, advanced combat logging and the ticked abilities are explained where they come up | Watch one new user | Adapted | Not checked |
 | NFR-UX-5 | Dialogs | Every dialog closes with its close button, Escape and a click outside | Manual check per dialog | As is | Met: checked in the browser |
-| NFR-UX-6 | Touch targets | ≥ 44×44 px on phones | Measure in device emulation | As is | Met: measured at 390 px on every tab with a real log |
 | NFR-UX-7 | Favicon | Transparent and legible on light and dark tabs; SVG plus 16, 32 and 48 px | Look at the icon on both tab colours | As is | Partly: files added; not yet seen on both tab colours |
 | NFR-UX-10 | Shareable views | A link reopens the same view, including the replay's time and selected mechanic | Open a copied link in another browser | New | Partly: links carry the pull and tab only |
 | NFR-UX-11 | Changed ability ticks | Overview shows when the ticked abilities differ from the defaults and has a "Reset to default" button | Tick an ability, reload, reset | New | Gap |
@@ -105,7 +104,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | NFR-ENV-2 | One-command start | `npm run dev` serves the app and the report Worker on port 5173, without sending to the real Discord channel | Send a report on the dev server | Adapted | Gap: the Worker does not run in dev |
 | NFR-ENV-3 | Same runtime as production | Worker code runs in Cloudflare's runtime in dev, tests and production; no Node-only APIs | Worker tests in that runtime | As is | Partly: tests run in that runtime; `npm run dev` still has no Worker |
 | NFR-ENV-4 | Site address | Sign-in returns to the address the app was opened on; the Worker uses `PUBLIC_ORIGIN`; each address is registered with its Warcraft Logs client | Sign in on the dev server and the live site | Adapted | Not checked |
-| NFR-ENV-5 | Browsers | Latest two versions of Chrome, Safari (including iOS) and Firefox, including the 3D replay | Phone smoke test in each browser | As is | Not checked |
+| NFR-ENV-5 | Browsers | Latest two versions of desktop Chrome, Safari and Firefox, including the 3D replay | Smoke test in each browser | As is | Not checked |
 | NFR-ENV-7 | Hosting | Served at `https://analyzeforever.aroncreates.com` as a Workers custom domain with a valid certificate; `workers_dev` is off | Open the site after a deploy | As is | Met: live site checked on 2026-12-22 |
 | NFR-ENV-8 | Complete deploys | A deploy from a clean clone includes everything the site needs, including the class icons | Build from a clean clone and compare with the live site | New | Gap: class icons are not in Git |
 
@@ -141,9 +140,9 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 
 The site is configured for public hosting, so releases are tagged, the version in `package.json` is raised for each release and shown in the app, `main` is protected, and a clean clone of the GitHub repository passes the quality gate. The repository can stay private; review the art permissions (NFR-LIC-3) before making it public.
 
-## Phone smoke test
+## Smoke test
 
-1. Open the live site on a phone and paste a report link.
+1. Open the live site and paste a report link.
 2. Sign in with Warcraft Logs and land on that report.
 3. Open a kill and a wipe, and visit Overview, Preparation, Gameplay and Positioning replay.
 4. Play the replay, scrub, and jump to a mechanic and a death.
