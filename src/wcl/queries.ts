@@ -13,7 +13,7 @@ export const QUERIES = {
         fights(killType: Encounters) {
           id name encounterID kill startTime endTime
           bossPercentage difficulty size
-          friendlyPlayers enemyNPCs { id }
+          inProgress friendlyPlayers enemyNPCs { id }
           boundingBox { minX maxX minY maxY }
           maps { id }
         }

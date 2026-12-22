@@ -5,6 +5,7 @@ import { getFight, getReport, type Async } from '../data';
 import type { FightData, Report } from '../types';
 import { NotSignedIn } from '../wcl/api';
 import { BackToFights } from '../components/BackToFights';
+import { RefreshPulls } from '../components/RefreshPulls';
 import { LoadError } from '../components/LoadError';
 import { Overview } from '../components/Overview';
 import { Preparation } from '../components/Preparation';
@@ -20,6 +21,8 @@ const Replay = lazy(() => import('../components/Replay').then(module => ({defaul
 export function FightPage({ code, fightID, tab }: { code: string; fightID: number; tab: FightTab }) {
   const [state, setState] = useState<Async<{ report: Report; data: FightData }>>({ status: 'loading' });
   const [needLogin, setNeedLogin] = useState<string | null>(null);
+  /** The newest pull list. Apart from `state`, so a refresh does not analyze the open pull again. */
+  const [latest, setLatest] = useState<Report | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -29,7 +32,9 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
         const fight = report.fights.find((f) => f.id === fightID);
         if (!fight) throw new Error(`Fight ${fightID} not found in this report.`);
         const data = await getFight(report, fight, (msg) => live && setState({ status: 'loading', msg }));
-        if (live) setState({ status: 'ok', value: { report, data } });
+        if (!live) return;
+        setLatest(report);
+        setState({ status: 'ok', value: { report, data } });
       } catch (e) {
         if (live && e instanceof NotSignedIn) setNeedLogin(e.host);
         if (live) setState({ status: 'error', error: String((e as Error).message ?? e) });
@@ -43,8 +48,8 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
   const siblings = useMemo(() => {
     if (state.status !== 'ok') return [];
     const enc = state.value.data.fight.encounterID;
-    return state.value.report.fights.filter((f) => f.encounterID === enc);
-  }, [state]);
+    return (latest ?? state.value.report).fights.filter((f) => f.encounterID === enc);
+  }, [state, latest]);
 
   if (state.status === 'loading') return <><BackToFights code={code} /><Loading>{state.msg ?? 'Loading fight…'}</Loading></>;
   if (state.status === 'error') return <><BackToFights code={code} /><LoadError message={state.error} signInTo={needLogin} /></>;
@@ -74,6 +79,7 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
             </a>
           ))}
         </div>
+        <RefreshPulls report={latest ?? report} onReport={setLatest} />
       </div>
       <div className="tabs">
         <a className={tab === 'overview' ? 'active' : ''} aria-current={tab === 'overview' ? 'page' : undefined} href={`#/report/${code}/fight/${f.id}`}>

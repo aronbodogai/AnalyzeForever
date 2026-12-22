@@ -1,36 +1,37 @@
-# Live logging (planned, not built)
+# Live logging
 
-Follow a report that is still being uploaded: new pulls appear on their own, without a page reload.
+Follow a report that is still being uploaded.
 
-## What it should do (owner, 2026-12-22)
+## Built: a refresh button
 
-* A finished pull appears by itself in the pull buttons at the top right, and in fight selection.
-* A toast says so, for example "New pull: Chillhowl, wipe 34%", with a link to it. The page never jumps there by itself.
-* Pulls already open are not loaded or analyzed again.
-* Ask for the pull list about every 5 seconds, within Warcraft Logs' limits.
+Beside the pull list, on fight selection and on every pull, a button asks for the pull list again and shows how old it is.
 
-## What it takes
+* New pulls appear without a page reload. The open pull stays as it is and is not analyzed again.
+* A pull that is still going (`inProgress`) is left out until it ends. An upload that broke off may leave that mark on for good
+  (not confirmed), so ten minutes after its last logged moment a pull is shown anyway.
+* A list younger than 15 seconds is not asked for again. `/api/wcl` keeps its copy equally long, so visitors without a sign-in
+  share one answer (per Cloudflare location).
 
-* **A small question.** A new query with only `revision`, `endTime` and the fights' id, boss, result, times and `inProgress`,
-  not the full `report` query with all actors and abilities. Compare it with the last answer.
-* **Refresh the names when a pull is new.** It can bring players, enemies and spells the page has not seen, so load `masterData`
-  again then. `loadReport` in `src/wcl/api.ts` keeps a report for the whole visit, so its copy must be replaced. Fights are
-  kept separately and must stay as they are. Components that depend on the `report` object must not recompute an open pull.
-* **Skip a pull that is still going** (`inProgress`) until it has ended.
-* **Know when to ask.** Only while the tab is visible and the report is recent. Slow down when nothing has changed for some
-  minutes, and stop after about half an hour.
-* **Share answers between visitors.** `/api/wcl` keeps the pull list for 60 seconds (`KEEP` in `worker/wcl.ts`). The new query needs
-  about 5 seconds, so everyone watching a log costs one question together (per Cloudflare location).
+## Not built: checking by itself (owner, 2026-12-22: button only for now)
+
+If it is wanted later: check about every 60 seconds, only while the tab is visible and the last pull is recent, and tell about a new
+pull with a toast ("New pull: Chillhowl, wipe 34%") that links to it. The page never jumps there by itself. Stop when 80 percent of
+the hour's points are used.
 
 ## Limits
 
-* Warcraft Logs gave a signed-in account 1,000 points an hour (measured 2026-12-22). Five of the small questions cost
-  about 1 point, so one log asked every 5 seconds is about 150 points an hour.
-* Visitors without a sign-in share the site's own allowance, whose size has not been checked. Several live logs at once could use
-  it up, and then nobody can open a report without signing in. Give live logs a fixed part of it, and slow down near the limit.
-* The site allows an address 60 questions a minute. One tab asks 12; several raiders behind one address add up.
+Measured 2026-12-22 with `rateLimitData`, and from Warcraft Logs'
+[API documentation](https://www.archon.gg/wow/articles/help/api-documentation).
+
+* Our client has 1,000 points an hour, of which 250 may go to rankings. They reset together every hour.
+* **Every question costs at least 1 point**, however small. A question with only the fights costs 1, our full `report` question 2.
+  One question every 5 seconds would be 720 points an hour, every 60 seconds 60.
+* All data of the Chillhowl pull costs about 14 points; its Gameplay tab alone costs 8, 6 of them for rankings.
+* A signed-in visitor has a small pool of their own that is spent first. After that the app's points are used.
+* Visitors without a sign-in share the site's own allowance. Its size has not been measured; probably also 1,000.
+* Warcraft Logs advises keeping the fight list of a live report for 5 to 10 minutes.
 
 ## To find out with a real live log
 
-* How soon after a pull ends Warcraft Logs lists it. If that takes a minute, asking every 5 seconds gains nothing.
-* Whether `inProgress` and `revision` behave as their names say.
+* How soon after a pull ends Warcraft Logs lists it.
+* Whether `inProgress` behaves as its name says.

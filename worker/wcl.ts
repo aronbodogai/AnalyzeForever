@@ -8,11 +8,11 @@ import { type Env, reply } from './shared';
 const WCL = 'https://www.warcraftlogs.com';
 
 /**
- * Seconds an answer is kept. The pull list is short-lived because a live log grows. A pull is
+ * Seconds an answer is kept. The pull list is short-lived because a live log grows and visitors can refresh it. A pull is
  * asked for by its exact time span, so a longer one is a new question. Ranks move slowly. One day at
  * most, so a report made private does not stay readable here.
  */
-const KEEP: Record<QueryName, number> = { report: 60, events: 86_400, prep: 86_400, output: 3_600 };
+const KEEP: Record<QueryName, number> = { report: 15, events: 86_400, prep: 86_400, output: 3_600 };
 
 /** Reads the question from the address; null when it is not one the app asks. */
 function parse(params: URLSearchParams) {

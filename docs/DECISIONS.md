@@ -2,6 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-22, owner:** live logs get a refresh button with the age of the pull list, and no automatic checking for now. Every question to Warcraft Logs costs at least 1 of 1,000 points an hour, so checking every 5 seconds would use most of them (`docs/live-logging.md`).
 - **2026-12-22, owner:** the raid buff warnings stay, but must reflect the true state. Forever's `combatantinfo` leaves out buffs cast by other players, so `src/analysis/raidBuffs.ts` reads the buff events: a buff that ends in the pull was on at the start, a buff that does not end at a first real death was not on, and casts from up to three earlier fights count while they last.
 - **2026-12-22:** one Prayer, Gift of the Wild or Arcane Brilliance reaches the whole raid in Forever, and a Greater Blessing one class (measured in log VkaXQAWMBGjPL6Y4), so proof on one player counts for the others unless the log says otherwise. Someone out of range of the cast can be shown as buffed. What the log does not show at all gets a yellow "not seen" warning instead of a red "missing".
 - **2026-12-22, owner:** the replay plays at 4× unless the visitor picks another speed.
