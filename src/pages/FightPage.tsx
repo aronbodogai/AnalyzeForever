@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Loading } from '../components/Loading';
 import { fmtTime } from '../analysis/overview';
 import { getFight, getReport, type Async } from '../data';
 import type { FightData, Report } from '../types';
@@ -42,7 +43,7 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
     return state.value.report.fights.filter((f) => f.encounterID === enc);
   }, [state]);
 
-  if (state.status === 'loading') return <div className="loading">{state.msg ?? 'Loading fight…'}</div>;
+  if (state.status === 'loading') return <Loading>{state.msg ?? 'Loading fight…'}</Loading>;
   if (state.status === 'error') return <LoadError message={state.error} signInTo={needLogin} />;
   const { report, data } = state.value;
   const f = data.fight;
@@ -82,7 +83,7 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
         </a>
       </div>
       {tab === 'overview' ? <Overview report={report} data={data} /> : tab === 'prep' ? <Preparation report={report} data={data} /> : tab === 'gameplay' ? <Gameplay report={report} data={data} /> : (
-        <Suspense fallback={<div className="loading">Loading replay…</div>}>
+        <Suspense fallback={<Loading>Loading replay…</Loading>}>
           <Replay report={report} data={data} />
         </Suspense>
       )}

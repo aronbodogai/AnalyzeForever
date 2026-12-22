@@ -101,7 +101,14 @@ test('a missing, failed or foreign CAPTCHA is refused', async () => {
   assert.ok(calls.every((call) => call === 'turnstile'));
 });
 
+/** Limits are counted per clock minute here, so a test that crosses into the next one would start over. */
+const roomInMinute = async () => {
+  const left = 60_000 - Date.now() % 60_000;
+  if (left < 8_000) await new Promise((done) => setTimeout(done, left + 100));
+};
+
 test('the sixth report in a minute is refused', async () => {
+  await roomInMinute();
   const seen = [];
   for (let i = 0; i < 6; i++) seen.push((await send({ report: report(), token: 'ok' })).status);
   assert.deepEqual(seen, [200, 200, 200, 200, 200, 429]);
@@ -161,6 +168,7 @@ test('private reports, an empty allowance and missing secrets ask for a sign-in'
 });
 
 test('one address can pass on 60 questions a minute', async () => {
+  await roomInMinute();
   const seen = [];
   for (let i = 1; i <= 61; i++) seen.push((await ask(`q=prep&code=${code('d')}&fight=${i}`)).status);
   assert.deepEqual([seen.filter((status) => status === 200).length, seen[60]], [60, 429]);

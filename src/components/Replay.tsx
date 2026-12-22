@@ -16,6 +16,7 @@ import { ReplayStage } from './ReplayStage';
 import { InfoCard } from './InfoCard';
 import { ReportProblem, type ReportContext } from './ReportProblem';
 import { useHoverCard } from './useHoverCard';
+import { isWrongHit, mechanicRule, RULE_TEXT, type MechanicRule } from '../analysis/mechanicRules';
 import '../replay/theme.css';
 
 const speeds = [.5, 1, 2, 4, 8];
@@ -49,6 +50,27 @@ function roomView(room: RoomInfo, raid: Bounds): Bounds {
 
 /** Players' roles in the shown pull, so names can carry a tank or healer mark. */
 const RolesContext = createContext<Roles | null>(null);
+/** The shown encounter's name, which picks the guide rules for its abilities. */
+const EncounterContext = createContext<string>('');
+
+/** The guide rule for a cast and, per player it hit, whether that hit broke it. */
+function useHitRule(step: Mechanic) {
+  const roles = useContext(RolesContext);
+  const rule = mechanicRule(useContext(EncounterContext), step.name);
+  const target = step.targetEstimated ? null : step.targetID;
+  return { rule, wrong: (id: number) => isWrongHit(rule, id, roles?.get(id), target) };
+}
+
+function RuleLine({ rule }: { rule: MechanicRule }) {
+  return (
+    <div className="mechanic-rule">
+      <strong>Should hit: {RULE_TEXT[rule.rule]}.</strong> {rule.advice}{' '}
+      <span className="muted">Source: {rule.sources.map((source, i) => (
+        <span key={source.url}>{i > 0 && ', '}<a href={source.url} target="_blank" rel="noreferrer">{source.name}</a></span>
+      ))}</span>
+    </div>
+  );
+}
 
 function useRoles(report: Report, data: FightData | null): Roles | null {
   const [roles, setRoles] = useState<Roles | null>(null);
@@ -70,13 +92,13 @@ const ROLE_MARK = {
 } as const;
 
 /** A player's name in class colour, with a small mark for tanks and healers. */
-function PlayerName({ id, report }: { id: number; report: Report }) {
+function PlayerName({ id, report, wrong = false }: { id: number; report: Report; wrong?: boolean }) {
   const roles = useContext(RolesContext);
   const actor = report.actors[id];
   const role = roles?.get(id);
   const mark = role === 'tank' || role === 'healer' ? ROLE_MARK[role] : null;
   return (
-    <span className="player-name" style={{ color: CLASS_COLORS[actor?.subType ?? ''] }}>
+    <span className={`player-name ${wrong ? 'wrong-hit' : ''}`} style={{ color: CLASS_COLORS[actor?.subType ?? ''] }} title={wrong ? 'Should not have been hit' : undefined}>
       {mark && <svg className={`role-mark ${role}`} viewBox="0 0 16 16" role="img" aria-label={mark.label}><title>{mark.label}</title><path d={mark.path} /></svg>}
       {actor?.name ?? 'Unknown'}
     </span>
@@ -94,11 +116,12 @@ const shortNum = (n: number) => n >= 1000 ? (n / 1000).toFixed(n >= 10_000 ? 0 :
 
 function HitLine({ step, report, limit = 3 }: { step: Mechanic; report: Report; limit?: number }) {
   const hits = hitsByPlayer(step);
+  const { wrong } = useHitRule(step);
   if (!hits.length) return null;
   return (
     <span className="mechanic-hits">
       {hits.slice(0, limit).map(([id, amount]) => {
-        return <span key={id} className="mechanic-hit"><PlayerName id={id} report={report} /> {shortNum(amount)}</span>;
+        return <span key={id} className="mechanic-hit"><PlayerName id={id} report={report} wrong={wrong(id)} /> {shortNum(amount)}</span>;
       })}
       {hits.length > limit && <span className="muted"> +{hits.length - limit}</span>}
     </span>
@@ -108,6 +131,7 @@ function HitLine({ step, report, limit = 3 }: { step: Mechanic; report: Report; 
 /** What one cast did, for the hover card. */
 function CastSummary({ step, report }: { step: Mechanic; report: Report }) {
   const hits = hitsByPlayer(step), limit = 6;
+  const { rule, wrong } = useHitRule(step);
   const target = step.targetID == null ? null : report.actors[step.targetID];
   return (
     <>
@@ -115,14 +139,20 @@ function CastSummary({ step, report }: { step: Mechanic; report: Report }) {
         <span>Cast at {fmtTime(step.start)}{target && <> on <PlayerName id={step.targetID!} report={report} />{step.targetEstimated && ' (likely)'}</>}</span>
         <span>{hits.length ? `${hits.length} hit` : 'No hits logged'}</span>
       </div>
+      {rule && <RuleLine rule={rule} />}
       {hits.length > 0 && <ul>
         {hits.slice(0, limit).map(([id, amount]) => (
-          <li key={id}><PlayerName id={id} report={report} /><span>{fmtNum(amount)}</span></li>
+          <li key={id}><PlayerName id={id} report={report} wrong={wrong(id)} /><span>{fmtNum(amount)}</span></li>
         ))}
         {hits.length > limit && <li className="muted">and {hits.length - limit} more</li>}
       </ul>}
     </>
   );
+}
+
+function RuleFact({ step }: { step: Mechanic }) {
+  const { rule } = useHitRule(step);
+  return rule ? <div className="mechanic-facts-hits"><dt>Should hit</dt><dd><RuleLine rule={rule} /></dd></div> : null;
 }
 
 function MechanicFacts({ replay, step, report, onSeek }: { replay: ReplayData; step: Mechanic; report: Report; onSeek: (time:number)=>void }) {
@@ -144,6 +174,7 @@ function MechanicFacts({ replay, step, report, onSeek }: { replay: ReplayData; s
       {(target || step.abilityID === TOSS) && <div><dt>{step.targetEstimated ? 'Likely target' : 'Target'}</dt><dd>{target?.name ?? 'Unknown'}{step.targetEstimated && <span className="muted small"> · boss facing</span>}</dd></div>}
       {displacement != null && <div><dt>Net movement</dt><dd>≈ {displacement.toFixed(1)} yd</dd></div>}
       <div><dt>Logged hits</dt><dd>{victims.size} {victims.size === 1 ? 'player' : 'players'}{damage ? ' · ' + fmtNum(damage) + ' damage' : ''}</dd></div>
+      <RuleFact step={step} />
       {victims.size > 0 && <div className="mechanic-facts-hits"><dt>Hit</dt><dd><HitLine step={step} report={report} limit={20} /></dd></div>}
       {impact && <div><dt>First impact</dt><dd><button type="button" className="impact-jump" onClick={()=>onSeek(impact.t)}>{timeText(impact.t)} ↗</button></dd></div>}
       {footprint && <div><dt>Estimated area</dt><dd>{footprint.radius} yd radius</dd></div>}
@@ -390,6 +421,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
 
   return (
     <RolesContext.Provider value={roles}>
+    <EncounterContext.Provider value={data.fight.name}>
     <div className="position-review">
       <h3 className="prep-title replay-title">Positioning replay<ReportProblem context={where('Replay',replayState)} {...reportProps} /></h3>
       <div className="replay-toolbar">
@@ -537,10 +569,11 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
       </details>
       <footer className="replay-help muted small">
   <span>Scroll to zoom · Space to play · ← → to seek 5 seconds</span>
-  <span>Red rings mark logged hits from a cast, amber rings other logged hits (pools, totems, adds), small violet rings raid-wide pulses. Shaded areas with a dashed edge are ground a mechanic left behind (ice patches, pools, void zones), drawn for as long as it lasts.{adds && ' Add focus is an estimate: the log does not record targets, so lines follow each damage dealer\'s aimed casts, then their damage, over the last 3 seconds.'}{' Spell effects and model animations follow the logged casts and hits; their shapes are illustrative.'}</span>
+  <span>Red rings mark logged hits from a cast, amber rings other logged hits (pools, totems, adds), small violet rings raid-wide pulses. Shaded areas with a dashed edge are ground a mechanic left behind (ice patches, pools, void zones), drawn for as long as it lasts. A player behind a boss shows as an outline.{adds && ' Add focus is an estimate: the log does not record targets, so lines follow each damage dealer\'s aimed casts, then their damage, over the last 3 seconds.'}{' Spell effects and model animations follow the logged casts and hits; their shapes are illustrative.'}</span>
   {room && <span>Room, models and ability art: <a href={guideURL(room)} target="_blank" rel="noreferrer">WoWF Guides {room.name} guide ↗</a></span>}
 </footer>
     </div>
+    </EncounterContext.Provider>
     </RolesContext.Provider>
   );
 }

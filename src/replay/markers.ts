@@ -37,6 +37,35 @@ export function markerStyle(actor: Actor, boss: boolean) {
   };
 }
 
+/** The puck as an outline in its color, for where a boss covers it. */
+export function createPuckOutline(marker: ReturnType<typeof markerStyle>) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const center = size / 2;
+  ctx.beginPath();
+  ctx.arc(center,center,71,0,Math.PI*2);
+  ctx.fillStyle = marker.color+'2E';
+  ctx.fill();
+  // A dark edge keeps the color readable on a model of the same color.
+  ctx.strokeStyle = '#09090BB0';
+  ctx.lineWidth = 17;
+  ctx.stroke();
+  ctx.strokeStyle = marker.color;
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  ctx.font = '800 58px "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#09090BB0';
+  ctx.lineWidth = 9;
+  ctx.strokeText(marker.caption,center,center+4,116);
+  ctx.fillStyle = marker.color;
+  ctx.fillText(marker.caption,center,center+4,116);
+  return canvas;
+}
+
 export function createPuckFace(marker: ReturnType<typeof markerStyle>) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;

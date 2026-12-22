@@ -1,28 +1,24 @@
 /**
- * Keeps the bot connected to Discord, so a new message triggers a read of the channel at once (inbox.ts).
+ * Keeps the bot connected to Discord, so a new message starts Claude at once (inbox.ts).
  * Discord announces channel messages only over a WebSocket that the bot opens itself, so one Durable
  * Object holds it. Its alarm sends the heartbeat Discord requires, which also keeps the object running,
  * and connects again after a drop, a deploy or a restart.
  *
+ * A ✅ on one of Claude's answers is noticed the same way and starts a fix (runs.ts).
+ *
  * An event is only the trigger: the text always comes from the channel's history. Every new connection
  * starts with a read as well, so whatever was sent in the meantime is picked up.
  */
-import { collectMessages, discord } from './inbox';
-import type { Env } from './shared';
+import { handleMessages } from './inbox';
+import { APPROVE, checkSilent, ClaudeBusy, discord, startApproved, takeAnswer } from './runs';
+import { type Env, record, reply, type Storage } from './shared';
 
-interface Context {
-  storage: {
-    get<T>(key: string): Promise<T | undefined>;
-    put(key: string, value: unknown): Promise<void>;
-    setAlarm(time: number): Promise<void>;
-  };
-}
 type Socket = WebSocket & { accept(): void };
 interface GatewayEvent { op: number; d: any; s: number | null; t: string | null }
 
 /** Discord resets the bot's token after 1000 new sessions in a day. This allows 864. */
 const RECONNECT_MS = 100_000;
-const GUILD_MESSAGES = 1 << 9;
+const GUILD_MESSAGES = 1 << 9, GUILD_MESSAGE_REACTIONS = 1 << 10;
 
 export class DiscordConnection {
   private socket?: Socket;
@@ -34,27 +30,47 @@ export class DiscordConnection {
   /** Set until everything announced so far has been read; a failed read is repeated with the next heartbeat. */
   private unread = false;
   private reading = false;
+  /** Set when someone may have approved a fix. */
+  private approvals = false;
+  /** Set when it is time to look for runs that never answered. */
+  private silent = false;
+  /** Set when Claude takes no more runs for now. */
+  private pausedUntil = 0;
   /** The newest message Discord announced, in case its history shows it a moment later. */
   private announced = 0n;
 
-  constructor(private ctx: Context, private env: Env) {}
+  constructor(private ctx: { storage: Storage }, private env: Env) {}
 
-  /** Connects if needed and says how it went. */
-  async fetch(): Promise<Response> {
-    if (!this.env.DISCORD_BOT_TOKEN || !this.env.DISCORD_CHANNEL_ID) {
-      return Response.json({ connected: false, problem: 'DISCORD_BOT_TOKEN or DISCORD_CHANNEL_ID is not set.' });
+  /** Takes an answer from Claude. Anything else connects if needed and says how it went. */
+  async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname === '/answer') {
+      try {
+        return await takeAnswer(this.env, this.ctx.storage, record(await request.json()));
+      } catch (error) {
+        this.report(error);
+        return reply(502, 'Discord did not take the answer. Try again in a minute.');
+      }
     }
+    const missing = this.missing();
+    if (missing.length) return Response.json({ connected: false, problem: 'Not set: ' + missing.join(', ') });
     if (!this.socket) await this.connect();
     for (let i = 0; i < 50 && this.socket && !this.ready; i++) await new Promise(done => setTimeout(done, 100));
     return Response.json({ connected: this.ready, problem: this.problem });
   }
 
+  private missing() {
+    return (['DISCORD_BOT_TOKEN', 'DISCORD_CHANNEL_ID', 'CLAUDE_FIRE_URL', 'CLAUDE_FIRE_TOKEN'] as const).filter(name => !this.env[name]);
+  }
+
   async alarm() {
+    // Setting a secret deploys the Worker again; the next look at /api/bot starts the bot.
+    if (this.missing().length) return;
     // First, so that nothing below can end the chain of alarms.
     await this.ctx.storage.setAlarm(Date.now() + this.interval);
     if (!this.socket) return this.connect();
     if (!this.acknowledged) return this.drop('Discord stopped answering heartbeats.');
     this.heartbeat();
+    this.silent = true;
     await this.read();
   }
 
@@ -88,7 +104,7 @@ export class DiscordConnection {
     if (op === 10) {
       this.interval = d.heartbeat_interval;
       this.send(2, {
-        token: this.env.DISCORD_BOT_TOKEN, intents: GUILD_MESSAGES,
+        token: this.env.DISCORD_BOT_TOKEN, intents: GUILD_MESSAGES | GUILD_MESSAGE_REACTIONS,
         properties: { os: 'cloudflare', browser: 'analyzeforever', device: 'analyzeforever' },
       });
       await this.ctx.storage.setAlarm(Date.now() + this.interval * Math.random());
@@ -102,6 +118,10 @@ export class DiscordConnection {
       this.ready = true;
       this.problem = undefined;
       this.unread = true;
+      this.approvals = true;
+      await this.read();
+    } else if (t === 'MESSAGE_REACTION_ADD' && d.channel_id === this.env.DISCORD_CHANNEL_ID && d.emoji?.name === APPROVE) {
+      this.approvals = true;
       await this.read();
     } else if (t === 'MESSAGE_CREATE' && d.channel_id === this.env.DISCORD_CHANNEL_ID) {
       const id = BigInt(d.id);
@@ -111,26 +131,41 @@ export class DiscordConnection {
     }
   }
 
+  /** One round at a time. What comes up meanwhile gets another round; what fails waits for the next heartbeat. */
   private async read() {
-    if (this.reading) return;
+    if (this.reading || Date.now() < this.pausedUntil) return;
     this.reading = true;
-    try {
-      while (this.unread) {
-        this.unread = false;
-        const newest = await collectMessages(this.env);
-        if (newest < this.announced) {
-          // Looked for once more with the next heartbeat; by then it is there or was deleted.
-          this.announced = 0n;
-          this.unread = true;
-          break;
-        }
+    let problem: unknown, failed = false;
+    const later: (() => void)[] = [];
+    const step = async (work: () => Promise<void>, again: () => void) => {
+      try {
+        await work();
+      } catch (error) {
+        if (error instanceof ClaudeBusy) this.pausedUntil = error.until;
+        failed = true;
+        problem = error;
+        later.push(again);
       }
-    } catch (error) {
-      this.unread = true;
-      this.report(error);
-    } finally {
-      this.reading = false;
+    };
+    while (this.unread || this.approvals || this.silent) {
+      const { unread, approvals, silent } = this;
+      this.unread = this.approvals = this.silent = false;
+      if (unread) await step(() => this.readMessages(later), () => { this.unread = true; });
+      if (approvals) await step(() => startApproved(this.env, this.ctx.storage), () => { this.approvals = true; });
+      if (silent) await step(() => checkSilent(this.env, this.ctx.storage), () => {});
     }
+    for (const again of later) again();
+    if (failed) this.report(problem);
+    else this.problem = undefined;
+    this.reading = false;
+  }
+
+  private async readMessages(later: (() => void)[]) {
+    const newest = await handleMessages(this.env, this.ctx.storage);
+    if (newest >= this.announced) return;
+    // Looked for once more with the next heartbeat; by then it is there or was deleted.
+    this.announced = 0n;
+    later.push(() => { this.unread = true; });
   }
 
   private heartbeat() {

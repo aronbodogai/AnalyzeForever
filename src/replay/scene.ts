@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { bossActorID, createPuckFace, markerStyle } from './markers';
+import { bossActorID, createPuckFace, createPuckOutline, markerStyle } from './markers';
 import { loadModel, loadRoom, modelFor, roomFor, toLocal, type Floor, type LoadedRoom } from './wowf';
 import { createEffects, effectDrawsLine, hasEffect } from './effects';
 import {
@@ -61,6 +61,8 @@ interface ActorPin {
   trail: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   label: THREE.Sprite;
   dead: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  /** A player's puck where a boss is on screen: solid in front of it, an outline behind it. */
+  overBoss?: { solid: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]; outline: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> };
   /** 3D model from the guide, turned to the logged facing. */
   model?: THREE.Group;
   /** Shown instead of `model` while the boss is off the ground. */
@@ -91,10 +93,32 @@ function label(text: string) {
   return sprite;
 }
 
+/** How solid the outline of a player behind a boss is. */
+const OUTLINE = .8;
+
+/** Draws a material only on a boss's pixels, or only off them. */
+function onStencil(material: THREE.Material, func: THREE.StencilFunc) {
+  material.stencilWrite = true;
+  material.stencilWriteMask = 0;
+  material.stencilRef = 1;
+  material.stencilFunc = func;
+}
+
+/** Marks where a boss model is on screen, for `onStencil`. */
+function markPixels(model: THREE.Object3D) {
+  model.traverse(object => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const material = object.material as THREE.Material;
+    material.stencilWrite = true;
+    material.stencilRef = 1;
+    material.stencilZPass = THREE.ReplaceStencilOp;
+  });
+}
+
 export function createReplayScene(
   host: HTMLElement, replay: ReplayData, report: Report, _chillhowl: boolean, sync: CameraSync,
 ) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, stencil: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x07090d);
   renderer.domElement.setAttribute('aria-hidden', 'true');
@@ -176,6 +200,7 @@ export function createReplayScene(
     const player = players.has(id);
     const marker = markerStyle(actor,id===bossID);
     const { color, radius } = marker;
+    const boss = id === bossID || (!player && actor.subType === 'Boss');
     const height = id === bossID ? .52 : .34;
     const group = new THREE.Group();
     const body = new THREE.Mesh(bodyGeometry,own(new THREE.MeshStandardMaterial({
@@ -214,18 +239,42 @@ export function createReplayScene(
     own(name.material.map!); own(name.material);
     const dead = new THREE.LineSegments(crossGeometry,own(new THREE.LineBasicMaterial({ color:0xf08b88 })));
     group.add(body,face,ring,health,name,dead);
+    let overBoss: ActorPin['overBoss'];
     if (player) {
-      // Players stay visible through walls, arches and boss models (the
-      // Umbrinoth room hides most of the raid otherwise).
+      // Players stay visible through walls and arches (the Umbrinoth room
+      // hides most of the raid otherwise).
       for (const part of [body,face,ring,dead]) {
         (part.material as THREE.Material).depthTest = false;
         part.renderOrder = 4;
       }
+      // On a boss's pixels depth decides: solid in front of the boss, an outline behind it.
+      const solid = [body,face].map(part => {
+        onStencil(part.material,THREE.NotEqualStencilFunc);
+        const copy = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(part.geometry,own(part.material.clone()));
+        copy.position.copy(part.position);
+        copy.scale.copy(part.scale);
+        copy.renderOrder = 4;
+        copy.material.depthTest = true;
+        copy.material.depthWrite = false;
+        onStencil(copy.material,THREE.EqualStencilFunc);
+        return copy;
+      });
+      const outlineMap = own(new THREE.CanvasTexture(createPuckOutline(marker)));
+      outlineMap.colorSpace = THREE.SRGBColorSpace;
+      const outline = new THREE.Mesh(faceGeometry,own(new THREE.MeshBasicMaterial({
+        map:outlineMap, transparent:true, opacity:OUTLINE, depthWrite:false, depthFunc:THREE.GreaterDepth,
+      })));
+      onStencil(outline.material,THREE.EqualStencilFunc);
+      outline.position.copy(face.position);
+      outline.scale.copy(face.scale);
+      outline.renderOrder = 4;
+      group.add(...solid,outline);
+      overBoss = { solid, outline };
     }
     scene.add(group,trail);
     const spec = modelFor(room,actor);
     const pin: ActorPin = {
-      id,radius,height,group,body,face,ground:ring,health,trail,label:name,dead,
+      id,radius,height,group,body,face,overBoss,ground:ring,health,trail,label:name,dead,
       turn:spec?.turn !== false, yaw:spec?.yaw ?? 0, labelHeight:name.position.y,
     };
     pins.push(pin);
@@ -235,6 +284,7 @@ export function createReplayScene(
         model.userData.baseScale = model.scale.x;
         model.rotation.order = 'YZX';
         pin.model = model;
+        if (boss) markPixels(model);
         pin.labelHeight = spec.height + 1.2;
         name.position.y = pin.labelHeight;
         group.add(model);
@@ -252,6 +302,7 @@ export function createReplayScene(
           object.renderOrder = 3;
           (object.material as THREE.Material).transparent = true;
         });
+        if (boss) markPixels(model);
         pin.air = { model, height:air.height, rise:air.rise };
         group.add(model);
         render();
@@ -371,6 +422,16 @@ export function createReplayScene(
         model.scale.setScalar(model.userData.baseScale*pose.sc);
       }
       pin.face.rotation.y = capAngle;
+      if (pin.overBoss) {
+        const { solid, outline } = pin.overBoss;
+        for (const part of solid) {
+          part.visible = pin.face.visible;
+          part.material.opacity = stale ? .32 : 1;
+        }
+        solid[1]!.rotation.y = outline.rotation.y = capAngle;
+        outline.visible = pin.face.visible;
+        outline.material.opacity = stale ? OUTLINE*.5 : OUTLINE;
+      }
       pin.ground.visible = !dead && pin.id === focusID;
       pin.dead.visible = dead;
       const enemy = !players.has(pin.id);

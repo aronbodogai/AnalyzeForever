@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Loading } from './Loading';
 import { CLASS_COLORS, fmtTime } from '../analysis/overview';
 import { ReportProblem, type ReportContext } from './ReportProblem';
 import {
@@ -44,7 +45,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
   const prep = useMemo(() => (players ? buildPreparation(report, data, players) : null), [report, data, players]);
 
   if (error) return <div className="error">{error}</div>;
-  if (!prep) return <div className="loading">Loading gear and buffs…</div>;
+  if (!prep) return <Loading>Loading gear and buffs…</Loading>;
   const { rows, warnings } = prep;
   if (!rows.length) return <div className="muted">This log has no gear or buff data for this pull.</div>;
 

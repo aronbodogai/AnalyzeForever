@@ -2,10 +2,11 @@
 
 Draft for review, 2026-12-22. It combines the party game template's requirements that apply here with new ones for this project. Template requirements keep their IDs, so gaps in the numbering are requirements that do not apply or were dropped.
 
-- **Scope:** a React single-page app that reads and analyzes Warcraft Logs reports in the browser, and a small Cloudflare Worker: `/api/wcl` reads public reports with the site's own Warcraft Logs client, `/api/report` passes problem reports to Discord, and a Discord bot stores the messages of the reports channel in a D1 database.
+- **Scope:** a React single-page app that reads and analyzes Warcraft Logs reports in the browser, and a small Cloudflare Worker: `/api/wcl` reads public reports with the site's own Warcraft Logs client, `/api/report` passes problem reports to Discord, and a Discord bot starts a Claude Code cloud run for each message in the reports channel, posts its findings there and, once the owner approves, has it open a pull request with a fix.
 - **Out of scope:** phones and tablets, accounts of our own, storing logs or analysis on a server, offline use, languages other than English, access for AI agents.
 - **Origin:** *As is* keeps the template's intent, with game-only wording removed. *Adapted* means the requirement was rewritten for this project. *New* means it was written for this project.
 - **Status** is from a code read, typecheck and build on 2026-12-22: *Met*, *Partly*, *Gap* or *Not checked*. Update it when the work is done.
+- **Quality comes first.** Speed and size targets are recommendations. When one conflicts with visual quality, such as smooth, detailed animations, keep the quality and show a loading indicator instead. Requirements for accurate results, security and privacy stay firm.
 - Targets marked † are proposed starting values that have not been measured yet.
 
 ## Accurate results
@@ -32,7 +33,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
 | NFR-PERF-2 | Pull analysis is fast | Each tab's analysis takes ≤ 1 s† after the events have loaded, for the longest saved test pull | Timer around the analysis functions | Adapted | Not checked |
-| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a PC; all JavaScript ≤ 300 KB gzip, with the replay loaded only when opened | `vite build` size report; browser performance panel | As is | Partly: `npm run check` enforces the size, now 295 KB in total; load time not measured |
+| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a PC; JavaScript around 300 KB gzip as a guide, with the replay loaded only when opened; anything slower shows a loading indicator | `vite build` size report; browser performance panel | As is | Partly: `npm run check` reports the size, now 295 KB in total; pages and the replay stage show a spinner while loading; load time not measured |
 | NFR-PERF-4 | Smooth replay | 60 fps on a mid-range PC; honours `prefers-reduced-motion` | Browser performance panel with both motion settings | As is | Partly: 60 fps on one PC with real logs, including Onyxia with 40 players; not measured on a weaker PC |
 | NFR-PERF-6 | Report endpoint rate | ≤ 5 reports per minute per address; excess gets a 429 and is not sent on | Send 6 reports within a minute | Adapted | Met: Worker test |
 | NFR-PERF-7 | Replay download size | The files in each boss room's own folder total ≤ 1 MB† | Folder sizes under `public/wowf/3d` | New | Partly: largest is about 660 KB; shared textures are not counted |
@@ -113,8 +114,30 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
 | NFR-OBS-1 | Structured logs | One JSON line per report request with its outcome and report number; no tokens, addresses, names or report text | Read the Worker log after a good and a rejected report | Adapted | Gap: only failures are logged, as plain text |
-| NFR-OBS-2 | Reproducible problems | "Report a problem" is on every tab and carries the log, pull, tab, app version and link needed to see the same view | Send one from each tab and reopen it | Adapted | Partly: Preparation tab only |
+| NFR-OBS-2 | Reproducible problems | "Report a problem" is on every tab and carries the log, pull, tab, app version and link needed to see the same view | Send one from each tab and reopen it | Adapted | Partly: on every tab; not yet reopened from a report |
 | NFR-OBS-3 | Client errors | An uncaught error shows a message with a code and a way to recover, never a blank page | Throw a test error in dev | As is | Met: error screen and notice with a code, checked in the browser |
+
+## Automatic handling of user reports
+
+Users can report a problem right where they are likely to notice one, above all wherever the site shows calculated or interpreted results. Each report is handled automatically up to a proposed fix. A person decides what goes live. The requirements are general, so other projects can use them; the last column is about this one.
+
+| ID | Requirement | Target | Check | Origin | Status |
+| --- | --- | --- | --- | --- | --- |
+| NFR-REP-1 | Report where it happens | The report option sits next to calculated or interpreted results. The report carries what is needed to reproduce the problem, and the user sees what is sent | Send a report from each such place and reproduce it from the report alone | New | Partly: next to the tables on every tab and in the replay; the form does not mention character names (NFR-SEC-6) |
+| NFR-REP-2 | Queued | Every accepted report is queued durably; an outage or a usage limit delays reports but never loses them | Stop the process, send reports, start it again | New | Partly: tested with stand-ins for Discord and Claude; a run that stays silent three times is given up, and the bot says so in Discord |
+| NFR-REP-3 | Starts on arrival | A new report starts the process by itself, without a schedule that looks for new ones | Send a report and time the start | New | Partly: tested with stand-ins only |
+| NFR-REP-4 | Pre-qualified cheaply | A small model stops spam, empty reports and anything that is not about the product, with minimal effort | Send "thanks" and an empty complaint; no fix starts | New | Partly: built, not tried with real runs |
+| NFR-REP-5 | Fix as a pull request | A more capable agent takes the qualified reports, confirms the problem and opens a pull request, or says why there is no fix | Report a known bug and follow it to the pull request | New | Partly: built, not tried with real runs |
+| NFR-REP-6 | A person decides | A person reviews every pull request; the process never merges, deploys or changes the live site or its data | Review the agents' access and the branch protection | New | Partly: the prompts forbid it, but nothing enforces it until `main` is protected |
+| NFR-REP-7 | Untrusted text | Report text describes a problem and never gives the agents instructions; agents get only the access their step needs | Send a report that contains instructions | New | Partly: passed on as untrusted text; access is set by hand in each cloud task |
+| NFR-REP-8 | Limited and traceable | The number of reports and agent runs is limited, and the outcome of every report can be looked up | Exceed the limits; look up a rejected report | New | Partly: limits in place; the outcome of a message that is no report is only in its Claude Code session |
+
+Each project decides:
+
+- **Approval before a fix:** whether a person approves a qualified report first or the fix starts by itself. Here the bot's owner approves it with a ✅ in Discord.
+- **Queue and outcomes:** where they live. Here in the Discord reports channel.
+- **Models:** here Haiku on low effort to pre-qualify and investigate, and Opus to fix.
+- **Limits:** here 5 reports a minute per address (NFR-PERF-6) and 30 runs an hour per Claude Code task.
 
 ## Assets and licences
 
@@ -127,14 +150,14 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
-| NFR-DONE-1 | Credentials checked | Before a deploy: Warcraft Logs client ID set, and `TURNSTILE_SECRET`, `DISCORD_WEBHOOK_URL`, `WCL_CLIENT_ID`, `WCL_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` and `DISCORD_CHANNEL_ID` present on the Worker | Script that reports what is missing, never the values | Adapted | Gap: no script |
+| NFR-DONE-1 | Credentials checked | Before a deploy: Warcraft Logs client ID set, and `TURNSTILE_SECRET`, `DISCORD_WEBHOOK_URL`, `WCL_CLIENT_ID`, `WCL_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_CHANNEL_ID`, `CLAUDE_FIRE_URL`, `CLAUDE_FIRE_TOKEN`, `CLAUDE_FIX_URL` and `CLAUDE_FIX_TOKEN` present on the Worker | Script that reports what is missing, never the values | Adapted | Gap: no script |
 | NFR-DONE-2 | Checked on a real log | Replay changes are checked on a real report, Chillhowl first, for positions, cast timing and hits; other changes on a real kill and wipe | Note in the pull request naming the log | Adapted | Replay rule is in `AGENTS.md`; the rest is new |
 | NFR-DONE-3 | Findings closed | No open blocking finding from that check or from problem reports about the changed area | Pull request review | Adapted | New |
 | NFR-DONE-4 | Quality gate passes | `npm run check` passes locally and in CI | CI status on the pull request | As is | Partly: `npm run check` passes locally; CI has not run yet |
 
 ## Quality gate
 
-`npm run check` runs its checks at the same time, shows every failure and takes ≤ 3 minutes: typecheck of app and Worker, Worker tests, Discord bot tests, build with the size limit, licence list check, and secret scan. CI runs the same command on every pull request. Still to add: analysis tests on saved logs, and one browser test that opens a saved log and visits every tab.
+`npm run check` runs its checks at the same time, shows every failure and takes ≤ 3 minutes: typecheck of app and Worker, Worker tests, Discord bot tests, build with a size report, licence list check, and secret scan. CI runs the same command on every pull request. Still to add: analysis tests on saved logs, and one browser test that opens a saved log and visits every tab.
 
 ## Versioning and backup
 
@@ -149,13 +172,8 @@ The site is configured for public hosting, so releases are tagged, the version i
 5. Repeat the replay step with reduced motion on.
 6. Send a problem report and check that it arrives in Discord.
 
-## Planned: who should be hit by what
+## Who should be hit by what
 
-This is a future feature, not a requirement yet. "Avoidable" is too simple, because the same ability can be right for one player and a mistake for another. Each boss needs a list of abilities with who is expected to be hit:
+"Avoidable" is too simple, because the same ability can be right for one player and a mistake for another. The replay therefore has a rule per boss ability (`src/analysis/mechanicRules.ts`): only tanks, only the cast's target, everyone, or nobody. A player hit outside the rule is underlined. Each rule names the guide it comes from.
 
-- nobody
-- one player
-- one tank, or both tanks
-- several players, such as a group sharing the damage
-
-The app could then show what the raid as a whole did wrong. Until that list exists, the app reports plain damage taken and does not call any damage avoidable.
+Still open: abilities that pick several players at once have no rule and are not judged, a Druid tanking off-role can be marked wrongly, and there is no summary for the raid as a whole. Overview reports plain damage taken and does not judge it.

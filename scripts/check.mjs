@@ -9,7 +9,7 @@ const checks = {
   'Licence list': ['scripts/third-party.mjs', '--check'],
   'Secret scan': ['scripts/secret-scan.mjs'],
 };
-const afterBuild = { 'Bot tests': ['--test', 'scripts/worker.test.js'] };
+const afterBuild = { 'Bot tests': ['--test', 'test/bot.test.mjs'] };
 const failed = [];
 const run = ([name, args]) => new Promise((done) => {
   const start = Date.now();
@@ -19,6 +19,7 @@ const run = ([name, args]) => new Promise((done) => {
   child.stderr.on('data', (data) => { output += data; });
   child.on('close', (code) => {
     console.log(`${code ? 'FAILED' : 'ok    '} ${name} (${((Date.now() - start) / 1000).toFixed(1)}s)`);
+    for (const note of output.match(/^Note: .*$/gm) ?? []) console.log('       ' + note);
     if (code) failed.push(`\n--- ${name} ---\n${output}`);
     done(code);
   });
