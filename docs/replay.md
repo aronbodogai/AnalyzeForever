@@ -25,8 +25,14 @@ pictures, from [WoWF Guides](https://wowfguides.com/), used with the author's pe
 * Each room is centred on the guide's map pin for that boss. Log positions are world east/north, so a
   translation lines them up; markers stand on the room's floor height.
 * Hyjal rooms are outdoors: a textured terrain disc with the guide's trees, rocks and ruins placed on it,
-  a cliff skirt around the rim, and water where the guide has it. Tracker Stillwind's wind plays its baked
-  animation. Kathris's and The Wild King's rooms are centred from the logs (see `public/wowf/CREDITS.md`).
+  and water where the guide has it. Tracker Stillwind's wind plays its baked animation. Kathris's and The Wild
+  King's rooms are centred from the logs (see `public/wowf/CREDITS.md`).
+* Around the eight surface Hyjal rooms, 360 yards of the zone come from the guide's Hyjal Summit map: the game's
+  terrain height grid (8.3 yd cells) draped with the stitched minimap, and the ruins and trees on it. Raids that
+  kite out (Ancient of Decay, Minderel, Gloomlurker, Anara) stand on that ground at its real height.
+  `scripts/wowf/build_zone.py` cuts it. The room's cliff skirt shows only where the zone ground is missing or
+  drops away from the rim (Gloomlurker's cave mouth). The four underground rooms have none: their caves fall
+  apart into floating pieces once cut, and raids stay inside them. The Wild King's room is off the zone map.
 * Past the edge of the detailed room the surroundings come from the guide's whole-raid map, so raids that
   kite far (Amethrax, Chillhowl) still stand on real ground.
 * Boss facing is hundredths of a radian, clockwise from east (checked against the tank direction on seven

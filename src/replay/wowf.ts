@@ -33,6 +33,20 @@ interface ArenaFile {
   tx?: Record<string, string>;
 }
 
+/** The game's ground and buildings around a Hyjal Summit room, cut from the guide's zone map (build_zone.py). */
+interface ZoneFile {
+  /** Folder of the building textures. */
+  tex: string;
+  /** Height grid of the terrain around the room, in room coordinates; cells the room covers are holes. */
+  terrain?: {
+    x0: number; z0: number; s: number; nr: number; nc: number; hq: [number, number]; h: string; hole: string;
+    /** Where the grid sits on the zone's ground picture: u, v, width, height. */
+    uv: [number, number, number, number];
+    tex: string;
+  };
+  parts: PackedMesh[];
+}
+
 function decode<T extends Int16Array | Int8Array | Uint8Array | Uint16Array | Float32Array>(text: string, Type: new (buffer: ArrayBuffer) => T): T {
   const binary = atob(text);
   const bytes = new Uint8Array(binary.length);
@@ -238,8 +252,11 @@ export interface Floor {
 }
 
 const FLOOR_REACH = 112;
+/** Hyjal raids kite far past the room; the zone ground reaches this far. */
+const ZONE_REACH = 360;
 
-function rasterFloor(floor: Floor, points: Float32Array, index: Uint16Array, accept: (y: number) => boolean, kind: number) {
+function rasterFloor(floor: Floor, points: Float32Array, index: ArrayLike<number>, accept: (y: number) => boolean, kind: number,
+  keep?: (cell: number, h: number) => boolean) {
   const { size, reach, heights } = floor;
   for (let t = 0; t < index.length; t += 3) {
     const a = index[t]! * 3, b = index[t + 1]! * 3, c = index[t + 2]! * 3;
@@ -262,6 +279,7 @@ function rasterFloor(floor: Floor, points: Float32Array, index: Uint16Array, acc
         if (l1 < -.02 || l2 < -.02 || l3 < -.02) continue;
         const h = l1 * ay + l2 * by + l3 * cy;
         const cell = j * size + i;
+        if (keep && !keep(cell, h)) continue;
         // The detailed room wins over the map; within one source keep the highest walkable top.
         if (floor.kind[cell]! > kind) continue;
         if (floor.kind[cell]! < kind || h > heights[cell]!) { heights[cell] = h; floor.kind[cell] = kind; }
@@ -270,8 +288,8 @@ function rasterFloor(floor: Floor, points: Float32Array, index: Uint16Array, acc
   }
 }
 
-function makeFloor(): Floor {
-  const reach = FLOOR_REACH, size = reach * 2 + 1;
+function makeFloor(reach = FLOOR_REACH): Floor {
+  const size = reach * 2 + 1;
   const floor: Floor = {
     reach, size, heights: new Float32Array(size * size), kind: new Uint8Array(size * size),
     heightAt(x, z) {
@@ -314,17 +332,23 @@ export interface LoadedRoom {
 /** Load the room and its surroundings. `onTexture` fires as textures arrive. */
 export async function loadRoom(room: RoomInfo, onTexture: () => void): Promise<LoadedRoom> {
   const dir = `3d/${room.key}/`;
-  const [arena, context] = await Promise.all([
+  const [arena, context, zone] = await Promise.all([
     json<ArenaFile>(dir + 'arena.json'),
     room.standalone ? null : json<PackedMesh>(dir + 'context.json').catch(() => null),
+    room.outdoor ? json<ZoneFile>(dir + 'context.json').catch(() => null) : null,
   ]);
   registerPacked(dir, arena.tx);
   const root = new THREE.Group();
-  const floor = makeFloor();
+  const floor = makeFloor(zone ? ZONE_REACH : FLOOR_REACH);
+  if (zone) root.add(buildZone(zone, room, floor, onTexture));
   if (arena.terrain) root.add(buildTerrain(arena.terrain, room, dir, floor, onTexture));
   if (arena.wmo) root.add(buildMesh(arena.wmo, { dir, onTexture, tint: room.tint }));
   if (arena.platform) root.add(buildMesh(arena.platform, { dir, onTexture }));
-  if (room.outdoor) root.add(buildEdge(arena, room));
+  // With the zone's ground around it the disc needs a cliff edge only where that ground is missing or drops away.
+  if (room.outdoor) root.add(buildEdge(arena, room, zone?.terrain ? (x, z, top) => {
+    const cell = Math.round(z + floor.reach) * floor.size + Math.round(x + floor.reach);
+    return !floor.kind[cell] || floor.heights[cell]! < top - 1.5;
+  } : undefined));
   if (room.outdoor?.cover) root.add(buildCover(room.outdoor.cover, dir, onTexture));
   if (room.outdoor?.water) root.add(buildWater(room.outdoor.water, arena.terrain?.R ?? room.radius));
   if (arena.props?.length) void addProps(root, arena.props, onTexture);
@@ -344,6 +368,56 @@ export async function loadRoom(room: RoomInfo, onTexture: () => void): Promise<L
 }
 
 // ---------- outdoor rooms (port of the guide's buildArena)
+
+/** The zone's ground and buildings past the room's disc, so a raid that leaves the room stands on real ground. */
+function buildZone(zone: ZoneFile, room: RoomInfo, floor: Floor, onTexture: () => void) {
+  const group = new THREE.Group();
+  const t = zone.terrain;
+  let ground: Float32Array | null = null, hasGround: Uint8Array | null = null;
+  if (t) {
+    const { nr, nc } = t, heights = decode(t.h, Int16Array), holes = decode(t.hole, Uint8Array);
+    const p = new Float32Array(nr * nc * 3), uv = new Float32Array(nr * nc * 2);
+    for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) {
+      const k = i * nc + j;
+      p[k * 3] = t.x0 + j * t.s; p[k * 3 + 1] = heights[k]! * t.hq[0] + t.hq[1]; p[k * 3 + 2] = t.z0 + i * t.s;
+      uv[k * 2] = t.uv[0] + j / (nc - 1) * t.uv[2]; uv[k * 2 + 1] = t.uv[1] + i / (nr - 1) * t.uv[3];
+    }
+    const index: number[] = [];
+    for (let i = 0; i < nr - 1; i++) for (let j = 0; j < nc - 1; j++) {
+      if (holes[i * (nc - 1) + j]) continue;
+      const a = i * nc + j, b = a + 1, c = a + nc, d = c + 1;
+      index.push(a, c, b, b, c, d);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    const map = texture(zone.tex + t.tex, onTexture);
+    map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
+    const shade = new THREE.Color(room.tint ? linear(room.tint) : 0xffffff).multiplyScalar(room.contextShade ?? 1);
+    group.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
+      map, color: shade,
+      // The grid is coarse and runs a little under the room's edge; the room wins where they meet.
+      polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8,
+    })));
+    rasterFloor(floor, p, index, () => true, 1);
+    ground = floor.heights.slice();
+    hasGround = floor.kind.slice();
+  }
+  for (const part of zone.parts) {
+    group.add(buildMesh(part, { dir: zone.tex, onTexture, tint: room.tint, shade: room.contextShade }));
+    const p = positions(part);
+    for (const m of part.m) {
+      const index = decode(m.i, Uint16Array);
+      // Bridges and ledges just over the ground carry the raid; roofs and canopies do not. Underground rooms
+      // have no terrain, so their cave floors are taken near the room's own height.
+      if (ground) rasterFloor(floor, p, index, () => true, 1, (cell, h) => !hasGround![cell] || h < ground![cell]! + 6);
+      else rasterFloor(floor, p, index, y => y < 6 && y > -12, 1);
+    }
+  }
+  return group;
+}
 
 const linear = (color: number) => new THREE.Color(color).convertSRGBToLinear();
 
@@ -365,7 +439,7 @@ function buildTerrain(terrain: NonNullable<ArenaFile['terrain']>, room: RoomInfo
 }
 
 /** The cliff around the disc, from its rim heights down to the base, shaded from `edgeTop` to dark. */
-function buildEdge(arena: ArenaFile, room: RoomInfo) {
+function buildEdge(arena: ArenaFile, room: RoomInfo, needed?: (x: number, z: number, top: number) => boolean) {
   const n = 360, outdoor = room.outdoor!, R = arena.terrain?.R ?? room.radius, water = outdoor.water;
   const ring = arena.terrain ? decode(arena.terrain.ring, Float32Array) : new Float32Array(n).fill(water ? water.y : 0);
   const base = outdoor.base ?? -7, top = linear(outdoor.edgeTop ?? 0x4a3a2a), bottom = linear(0x0e1415);
@@ -375,7 +449,12 @@ function buildEdge(arena: ArenaFile, room: RoomInfo) {
     const x = Math.cos(a) * (R + .03), z = Math.sin(a) * (R + .03);
     vertices.push(x, h, z, x, base, z);
     colors.push(top.r, top.g, top.b, bottom.r, bottom.g, bottom.b);
-    if (k < n) { const b = k * 2; index.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    const show = (j: number) => {
+      if (!needed) return true;
+      const a2 = j / n * Math.PI * 2;
+      return needed(Math.cos(a2) * (R + 3), Math.sin(a2) * (R + 3), ring[j % n]!);
+    };
+    if (k < n && (show(k) || show(k + 1))) { const b = k * 2; index.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));

@@ -52,6 +52,12 @@ For Hyjal Summit, with its page saved as `hyjal.html` (one page holds all thirte
 
     python -I scripts/wowf/fetch_wowf.py hyjal.html public/wowf hyjal-summit
 
+The ground around the surface Hyjal rooms is cut from the guide's 4 MB Hyjal Summit zone map
+(`https://wowfguides.com/hyjal-summit/3d/map/map.json`, saved anywhere outside the project), and its
+textures go to `3d/hyjalmap/`:
+
+    python -I scripts/wowf/build_zone.py map.json public/wowf src/replay/rooms.ts
+
 `build_context.py` downloads the 3 MB whole-raid map to cut the surroundings from it; delete
 `public/wowf/3d/map/map.json` afterwards, the app does not use it.
 
