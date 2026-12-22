@@ -18,12 +18,15 @@ from a source that stood still).
 
 ## Boss rooms (WoWF Guides)
 
-All nine Barrow Deeps bosses and Onyxia replay in their real room with 3D boss and add models and the guide's ability
+All nine Barrow Deeps bosses, Onyxia and all thirteen Hyjal Summit bosses replay in their real room with 3D boss and add models and the guide's ability
 pictures, from [WoWF Guides](https://wowfguides.com/), used with the author's permission. See
 `public/wowf/CREDITS.md` for what is there and how to rebuild it (`scripts/wowf/`).
 
 * Each room is centred on the guide's map pin for that boss. Log positions are world east/north, so a
   translation lines them up; markers stand on the room's floor height.
+* Hyjal rooms are outdoors: a textured terrain disc with the guide's trees, rocks and ruins placed on it,
+  a cliff skirt around the rim, and water where the guide has it. Tracker Stillwind's wind plays its baked
+  animation. Kathris's and The Wild King's rooms are centred from the logs (see `public/wowf/CREDITS.md`).
 * Past the edge of the detailed room the surroundings come from the guide's whole-raid map, so raids that
   kite far (Amethrax, Chillhowl) still stand on real ground.
 * Boss facing is hundredths of a radian, clockwise from east (checked against the tank direction on seven

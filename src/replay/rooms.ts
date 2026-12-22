@@ -1,4 +1,4 @@
-// Boss rooms, models and ability art from WoWF Guides (Barrow Deeps and
+// Boss rooms, models and ability art from WoWF Guides (Barrow Deeps, Hyjal Summit and
 // Onyxia's Lair, https://wowfguides.com/), used with the author's permission.
 // The files live in public/wowf; scripts that rebuild them are described in
 // public/wowf/CREDITS.md.
@@ -15,7 +15,9 @@ import type { Actor, Fight } from '../types';
 
 export type BossKey =
   | 'chillhowl' | 'tangleclaw' | 'amethrax' | 'khalith' | 'well'
-  | 'dellynar' | 'ravus' | 'sonya' | 'umbrinoth' | 'onyxia';
+  | 'dellynar' | 'ravus' | 'sonya' | 'umbrinoth' | 'onyxia'
+  | 'bandalar' | 'ancientofdecay' | 'battalion' | 'hippogryph' | 'gloomlurker' | 'gharalis' | 'haunted'
+  | 'anara' | 'minderel' | 'stillwind' | 'council' | 'nythus' | 'wildking';
 
 export interface ModelSpec {
   /** Matches the Warcraft Logs actor name. */
@@ -30,8 +32,20 @@ export interface ModelSpec {
   yaw?: number;
   /** Draw as a translucent tinted copy (images, avatars, spirits). */
   ghost?: string;
+  /** Texture swaps that turn the file into another creature (Hyjal Summit reuses models). */
+  tex?: Record<string, string>;
   /** Second model for the time the boss is in the air, drawn at its own height. */
   air?: { file: string; scale: number; height: number; rise: number };
+}
+
+/** How the guide draws an outdoor Hyjal Summit room: a disc with a cliff edge, maybe water or a covering floor. */
+export interface OutdoorLook {
+  /** Height the cliff edge goes down to. */
+  base?: number;
+  edgeTop?: number;
+  water?: { y: number; color: number; opacity?: number };
+  /** A closed floor drawn over a platform that is open on one side. */
+  cover?: { r: number; y: number; tex: string; yd: number };
 }
 
 export interface RoomInfo {
@@ -51,11 +65,15 @@ export interface RoomInfo {
   standalone?: boolean;
   /** Highest walkable floor over the pin, in yards (default 5). */
   walk?: number;
+  /** Set for Hyjal Summit rooms, which are discs drawn on their own. */
+  outdoor?: OutdoorLook;
   /** Portrait file, when it is not boss-face.png. */
   face?: string;
   models: ModelSpec[];
   art: Record<string, string>;
 }
+
+const HYJAL = 'https://wowfguides.com/hyjal-summit/';
 
 const ROOMS: RoomInfo[] = [
   { key:'chillhowl', name:'Chillhowl', encounterID:3491, pin:[-232,800,595.4], radius:58, tint:0xbfc8cf, contextShade:1.3,
@@ -135,6 +153,116 @@ const ROOMS: RoomInfo[] = [
     art:{'Flame Breath':'flamebreath.jpg','Tail Sweep':'tailsweep.jpg','Wing Buffet':'wingbuffet.jpg','Fireball':'fireball.jpg',
       'Breath':'deepbreath.jpg','Engulfing Flames':'deepbreath.jpg','Bellowing Roar':'roar.jpg','Blast Nova':'blastnova.jpg',
       'Ignite Weapon':'ignite.jpg'} },
+  // ---------- Hyjal Summit (https://wowfguides.com/hyjal-summit/). Rooms are discs drawn on their own, centred on the
+  // guide's map pin, which matches log positions; The Wild King is through a portal, so his centre is taken from logs.
+  { key:'bandalar', name:'Bandalar, Summit Guardian', encounterID:3337, pin:[-4871.4,-5048.7,1194.6], radius:60, guide:HYJAL+'bandalar/',
+    standalone:true, outdoor:{cover:{r:22.6,y:-.08,tex:'wmo_330874.jpg',yd:16}},
+    models:[
+      {match:/^Bandalar/,file:'bandalar.json',scale:2.6,height:10.4},
+      {match:/^Treant$/,file:'treant.json',scale:1.5,height:5},
+    ],
+    art:{'Entangling Roots':'roots.jpg',"Heaven's Wrath":'wrath.jpg','Force of Nature':'fon.jpg','Thorns Aura':'thorns.jpg','Wild Slash':'wildslash.jpg'} },
+  { key:'ancientofdecay', name:'Ancient of Decay', encounterID:3344, pin:[-4465.6,-5079.1,1126.8], radius:58, guide:HYJAL+'ancientofdecay/',
+    standalone:true, outdoor:{},
+    models:[
+      {match:/^Ancient of Decay$/,file:'aod.json',scale:1.5,height:13.9},
+      {match:/^Fungus$/,file:'fungus.json',scale:1.1,height:2.8,turn:false},
+    ],
+    art:{'Putrid Strike':'strike.jpg','Mycosis':'mycosis.jpg','Rotting Breath':'breath.jpg','Putrefaction':'putre.jpg','Spore Explosion':'putre.jpg'} },
+  { key:'battalion', name:'Time-Lost Battalion', encounterID:3339, pin:[-4179.2,-5035.4,1144.3], radius:58, guide:HYJAL+'battalion/',
+    standalone:true, outdoor:{},
+    models:[
+      {match:/^Vaelorian$/,file:'vaelorian.json',scale:3,height:7.6},
+      {match:/^Basaltus$/,file:'basaltus.json',scale:1.6,height:11.7},
+      {match:/^Astraea$/,file:'astraea.json',scale:5,height:15},
+      {match:/^Archer$/,file:'archer.json',scale:2,height:4.6},
+      {match:/^Huntress$/,file:'archer.json',scale:2.2,height:5,tex:{'t_7872713.jpg':'t_7872935.jpg','t_1001763.png':'t_1001761.png'}},
+      {match:/^Druid of the Claw$/,file:'vaelorian.json',scale:2,height:5,tex:{'t_7344024.jpg':'t_7872492.jpg','t_3621937.png':'t_3621927.png'}},
+      {match:/^Dryad$/,file:'dryad.json',scale:2,height:4.4},
+      {match:/^Treant Sapling$/,file:'sapling.json',scale:1.4,height:4.6},
+    ],
+    art:{'Chaos Brand':'brand.jpg','Metamorphosis':'meta.jpg','Boulder Toss':'boulder.jpg','Prismatic Aegis':'aegis.jpg','Avalanche Wave':'wave.jpg'} },
+  { key:'hippogryph', name:'Sylvestris Dusksong', encounterID:3340, pin:[-3855.6,-5052.9,1190.1], radius:58, guide:HYJAL+'sylvestris/',
+    standalone:true, outdoor:{}, tint:0xb4b8b2,
+    models:[
+      {match:/^Sylvestris/,file:'syl.json',scale:1.8,height:4.2},
+      {match:/^Stormwraith$/,file:'stormwraith.json',scale:3,height:9.9},
+    ],
+    art:{'Ricochet':'rico.jpg','Charged Shot':'charged.jpg','Rain of Arrows':'rain.jpg',"Elune's Grace":'grace.jpg','Storm Leap':'leap.jpg','Ruination':'ruin.jpg'} },
+  { key:'gloomlurker', name:'Old Gloomlurker', encounterID:3338, pin:[-4601.2,-4705.1,1068.3], radius:58, guide:HYJAL+'gloomlurker/',
+    standalone:true, outdoor:{water:{y:.5,color:0x46583c,opacity:.6}},
+    models:[
+      {match:/^Old Gloomlurker$/,file:'gloomlurker.json',scale:3,height:16.5},
+      {match:/^Foglurker$/,file:'gloomlurker.json',scale:1.7,height:9.3,ghost:'#a9bcd6'},
+      {match:/^Mist-Forgotten Horror$/,file:'gloomlurker.json',scale:1.5,height:8.2,tex:{'t_589866.jpg':'t_589869.jpg','t_589867.png':'t_589870.png'}},
+    ],
+    art:{'Gruesome Wail':'wail.jpg','Beseech the Mists':'beseech.jpg','Renewing Fog':'fog.jpg','Mournful Blow':'blow.jpg'} },
+  { key:'gharalis', name:'Gharalis the Abyssal', encounterID:3345, pin:[-4418.5,-4907.2,446.6], radius:58, guide:HYJAL+'gharalis/',
+    standalone:true, outdoor:{base:-10,edgeTop:0x1d2a2c,water:{y:-1.94,color:0x2d5f6a,opacity:.72}},
+    models:[
+      {match:/^Gharalis/,file:'gharalis.json',scale:2.5,height:8.7},
+      {match:/^Kathris$/,file:'kathris.json',scale:2,height:6.8},
+    ],
+    art:{'Rotting Spit':'spit.jpg','Boiling Scream':'scream.jpg','Reeking Miasma':'miasma.jpg','Vicious Bite':'bite.jpg',
+      'Unstable Possession':'possession.jpg','Piercing Wail':'wail.jpg'} },
+  { key:'haunted', name:'Kathris the Haunted', encounterID:3346, pin:[-3751.1,-5381,373.4], radius:70, guide:HYJAL+'haunted/',
+    standalone:true, outdoor:{base:-10,edgeTop:0x1d2a2c},
+    models:[
+      {match:/^Kathris$/,file:'kathris.json',scale:2.6,height:8.8},
+      {match:/^Fragmented Soul$/,file:'soul.json',scale:2.3,height:5.6,ghost:'#bfe6ff'},
+    ],
+    art:{'Shriek':'shriek.jpg','Shrouding Bolt':'bolt.jpg','Haunt':'haunt.jpg','Tortured Mind':'mind.jpg','Soul Tether':'tether.jpg','Soul Rip':'rip.jpg'} },
+  { key:'anara', name:'Anara Chillwind', encounterID:3341, pin:[-5010.3,-5320.6,1251.8], radius:58, guide:HYJAL+'anara/',
+    standalone:true, outdoor:{}, tint:0x7f888f,
+    models:[{match:/^Anara Chillwind$/,file:'anara.json',scale:1.8,height:4.2}],
+    art:{'Lunar Mark':'lmark.jpg','Lunar Fire':'lfire.jpg','Starfall':'starfall.jpg','Lunar Cascade':'cascade.jpg','Umbral Mark':'umark.jpg',
+      'Singularity':'sing.jpg','Astral Bulwark':'bulwark.jpg','Umbral Fire':'ufire.jpg'} },
+  { key:'minderel', name:'Elder Minderel', encounterID:3342, pin:[-5149.4,-5642.2,1334.5], radius:62, guide:HYJAL+'minderel/',
+    standalone:true, outdoor:{}, tint:0x76828b,
+    models:[
+      {match:/^Elder Minderel$/,file:'minderel.json',scale:2,height:4.7},
+      {match:/^Huntress Aelandra$/,file:'aelandra.json',scale:1.6,height:3.7},
+      {match:/^Huntress Sylandris$/,file:'sylandris.json',scale:1.6,height:3.7},
+      {match:/^Blackthorne Sentinel$/,file:'sentinel.json',scale:1.3,height:3},
+      {match:/^Druid of the Talon$/,file:'owl.json',scale:1.5,height:4.3},
+      {match:/^Druid of the Claw$/,file:'claw.json',scale:1.4,height:2.6},
+      {match:/^Ala'ro$/,file:'claw.json',scale:2.2,height:4},
+    ],
+    art:{'Lunar Rage':'rage.jpg','Crystallize':'crys.jpg','Cyclone':'cyclone.jpg','Cyclonic Winds':'cyclone.jpg','Prismatic Affliction':'prism.jpg'} },
+  { key:'stillwind', name:'Tracker Stillwind', encounterID:3343, pin:[-5348,-5575,1409.7], radius:58, guide:HYJAL+'stillwind/',
+    standalone:true, outdoor:{}, tint:0x6e7880,
+    models:[
+      {match:/^Tracker Stillwind$/,file:'stillwind.json',scale:2,height:4.7},
+      {match:/^Wind$/,file:'wind.json',scale:2.55,height:14},
+    ],
+    art:{'Burning Blade':'bblade.jpg','Serrated Barb':'barb.jpg','Multi-Shot':'multi.jpg','Frosted Armaments':'frost.jpg',
+      'Freezing Arrow':'arrow.jpg','Freezing Trap':'arrow.jpg','Howling Wind':'howl.jpg','Fiery Armaments':'fire.jpg','Enrage':'enrage.jpg'} },
+  { key:'council', name:'Council of Thorns', encounterID:3347, pin:[-5014,-5045,1042], radius:84, guide:HYJAL+'council/',
+    standalone:true, walk:22, outdoor:{base:-30,edgeTop:0x1f2b22}, face:'sendariel-face.png',
+    models:[
+      {match:/^Elder Sendariel$/,file:'sendariel.json',scale:1.8,height:4.2},
+      {match:/^Baelin Ashleaf$/,file:'baelin.json',scale:1.8,height:4.2},
+      {match:/^Mave Whisperwind$/,file:'mave.json',scale:1.8,height:4.2},
+      {match:/^Lady Starsong$/,file:'starsong.json',scale:1.8,height:4.2},
+      {match:/^Treant$/,file:'treant2.json',scale:1.2,height:4},
+    ],
+    art:{'Force of Nature':'fon.jpg','Hurricane':'hurricane.jpg','Tranquility':'tranq.jpg','Empowering Roar':'roar.jpg','Starsurge':'surge.jpg'} },
+  { key:'nythus', name:'Nythus the Dreambound', encounterID:3348, pin:[-5065.4,-5047.1,1022.9], radius:50, guide:HYJAL+'nythus/',
+    standalone:true, outdoor:{base:-26,edgeTop:0x1f2b22},
+    models:[
+      {match:/^Nythus/,file:'nythus.json',scale:7,height:31},
+      {match:/^Crushing Bramble$/,file:'thorn03.json',scale:.32,height:2.4,turn:false},
+    ],
+    art:{'Emerald Lightning':'lightning.jpg','Breath of Decay':'breath.jpg','Crushing Brambles':'bramble.jpg','Unstable Dream':'dream.jpg',
+      'Dreamless Waking':'waking.jpg'} },
+  { key:'wildking', name:'The Wild King', encounterID:3349, pin:[-14280,-4792,916.6], radius:50, guide:HYJAL+'wildking/',
+    standalone:true, outdoor:{base:-10,edgeTop:0x24301f},
+    models:[
+      {match:/^Valdrus Blackthorne$/,file:'valdrus.json',scale:2,height:4.7},
+      {match:/^Wild Spirit$/,file:'orb.json',scale:2.6,height:3.2,ghost:'#d8ffd0'},
+    ],
+    art:{'Cosmic Wrath':'cosmic.jpg','Savage Slam':'slam.jpg','Dreamfall':'dreamfall.jpg','Convoke the Spirits':'fixate.jpg',
+      'Wild Form':'wild.jpg','Spider Form':'spider.jpg','Thunder Lizard Form':'lizard.jpg','Dread Raven Form':'raven.jpg'} },
 ];
 
 export const wowfBase = () => import.meta.env.BASE_URL + 'wowf/';
