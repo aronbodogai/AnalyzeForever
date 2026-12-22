@@ -448,7 +448,17 @@ export function mapBounds(replays: ReplayData[]) {
   return boundsFor(points()) ?? {x:0,y:0,span:50};
 }
 
-export function raidBounds(views: { replay: ReplayData; time: number | null }[]) {
+/** A place that must be in view, `height` yards off the ground. */
+export interface FramePoint extends Point { height?: number }
+/** The area to frame; `points` let a turned camera fit what it really sees. */
+export interface Frame { x: number; y: number; span: number; points?: FramePoint[] }
+
+/** Frames the raid and the boss, and `extra` places that must be in view with them. */
+export function raidBounds(views: { replay: ReplayData; time: number | null }[], extra: FramePoint[] = []): Frame | null {
+  const framed = (points: FramePoint[]) => {
+    const bounds = boundsFor(points);
+    return bounds && { ...bounds, points };
+  };
   // Players and the enemies that cast listed mechanics; far-off trash and adds
   // (Corrupted Tears, Fungal Brutes) would zoom the view out to nothing.
   const group: Point[] = [], keep: Point[] = [];
@@ -473,12 +483,12 @@ export function raidBounds(views: { replay: ReplayData; time: number | null }[])
   }
   // One player kiting far away, or an add across the room, would shrink everyone
   // else to dots: frame the group and let distant outliers sit at the edge.
-  if (group.length < 4) return boundsFor([...group,...keep]);
+  if (group.length < 4) return framed([...group,...keep,...extra]);
   const mid = (xs: number[]) => xs.sort((a,b)=>a-b)[Math.floor(xs.length/2)]!;
   const cx = mid(group.map(p=>p.x)), cy = mid(group.map(p=>p.y));
   const dist = group.map(p=>Math.hypot(p.x-cx,p.y-cy));
   const limit = Math.max(2.5*mid([...dist]),15*YARDS);
-  return boundsFor([...group.filter((_,i)=>dist[i]! <= limit),...keep]);
+  return framed([...group.filter((_,i)=>dist[i]! <= limit),...keep,...extra]);
 }
 
 export function canReplay(data: FightData) {

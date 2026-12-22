@@ -2,8 +2,8 @@
 
 Draft for review, 2026-12-22. It combines the party game template's requirements that apply here with new ones for this project. Template requirements keep their IDs, so gaps in the numbering are requirements that do not apply or were dropped.
 
-- **Scope:** a React single-page app that reads and analyzes Warcraft Logs reports in the browser, and a small Cloudflare Worker with two endpoints: `/api/wcl` reads public reports with the site's own Warcraft Logs client, and `/api/report` passes problem reports to Discord.
-- **Out of scope:** phones and tablets, accounts of our own, server-side storage, offline use, languages other than English, access for AI agents.
+- **Scope:** a React single-page app that reads and analyzes Warcraft Logs reports in the browser, and a small Cloudflare Worker: `/api/wcl` reads public reports with the site's own Warcraft Logs client, `/api/report` passes problem reports to Discord, and a Discord bot stores the messages of the reports channel in a D1 database.
+- **Out of scope:** phones and tablets, accounts of our own, storing logs or analysis on a server, offline use, languages other than English, access for AI agents.
 - **Origin:** *As is* keeps the template's intent, with game-only wording removed. *Adapted* means the requirement was rewritten for this project. *New* means it was written for this project.
 - **Status** is from a code read, typecheck and build on 2026-12-22: *Met*, *Partly*, *Gap* or *Not checked*. Update it when the work is done.
 - Targets marked † are proposed starting values that have not been measured yet.
@@ -32,7 +32,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
 | NFR-PERF-2 | Pull analysis is fast | Each tab's analysis takes ≤ 1 s† after the events have loaded, for the longest saved test pull | Timer around the analysis functions | Adapted | Not checked |
-| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a PC; all JavaScript ≤ 300 KB gzip, with the replay loaded only when opened | `vite build` size report; browser performance panel | As is | Partly: `npm run check` enforces the size, now 289 KB in total; load time not measured |
+| NFR-PERF-3 | First load | Interactive in ≤ 3 s on a PC; all JavaScript ≤ 300 KB gzip, with the replay loaded only when opened | `vite build` size report; browser performance panel | As is | Partly: `npm run check` enforces the size, now 295 KB in total; load time not measured |
 | NFR-PERF-4 | Smooth replay | 60 fps on a mid-range PC; honours `prefers-reduced-motion` | Browser performance panel with both motion settings | As is | Partly: 60 fps on one PC with real logs, including Onyxia with 40 players; not measured on a weaker PC |
 | NFR-PERF-6 | Report endpoint rate | ≤ 5 reports per minute per address; excess gets a 429 and is not sent on | Send 6 reports within a minute | Adapted | Met: Worker test |
 | NFR-PERF-7 | Replay download size | The files in each boss room's own folder total ≤ 1 MB† | Folder sizes under `public/wowf/3d` | New | Partly: largest is about 660 KB; shared textures are not counted |
@@ -102,7 +102,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | --- | --- | --- | --- | --- | --- |
 | NFR-ENV-1 | Toolchain | Clean setup in ≤ 15 minutes; Node pinned in `.nvmrc` and `engines`; Vite and Wrangler installed in the project | Set up on a clean machine | As is | Partly: Node pinned; setup not tried on a clean machine, macOS or Linux |
 | NFR-ENV-2 | One-command start | `npm run dev` serves the app and the report Worker on port 5173, without sending to the real Discord channel | Send a report on the dev server | Adapted | Gap: the Worker does not run in dev |
-| NFR-ENV-3 | Same runtime as production | Worker code runs in Cloudflare's runtime in dev, tests and production; no Node-only APIs | Worker tests in that runtime | As is | Partly: tests run in that runtime; `npm run dev` still has no Worker |
+| NFR-ENV-3 | Same runtime as production | Worker code runs in Cloudflare's runtime in dev, tests and production; no Node-only APIs | Worker tests in that runtime | As is | Partly: tests run in that runtime, and `npm run dev:worker` runs the Worker locally; the dev server uses it for problem reports only |
 | NFR-ENV-4 | Site address | Sign-in returns to the address the app was opened on; the Worker uses `PUBLIC_ORIGIN`; each address is registered with its Warcraft Logs client | Sign in on the dev server and the live site | Adapted | Not checked |
 | NFR-ENV-5 | Browsers | Latest two versions of desktop Chrome, Safari and Firefox, including the 3D replay | Smoke test in each browser | As is | Not checked |
 | NFR-ENV-7 | Hosting | Served at `https://analyzeforever.aroncreates.com` as a Workers custom domain with a valid certificate; `workers_dev` is off | Open the site after a deploy | As is | Met: live site checked on 2026-12-22 |
@@ -127,14 +127,14 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
-| NFR-DONE-1 | Credentials checked | Before a deploy: Warcraft Logs client ID set, and `TURNSTILE_SECRET`, `DISCORD_WEBHOOK_URL`, `WCL_CLIENT_ID` and `WCL_CLIENT_SECRET` present on the Worker | Script that reports what is missing, never the values | Adapted | Gap: no script |
+| NFR-DONE-1 | Credentials checked | Before a deploy: Warcraft Logs client ID set, and `TURNSTILE_SECRET`, `DISCORD_WEBHOOK_URL`, `WCL_CLIENT_ID`, `WCL_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` and `DISCORD_CHANNEL_ID` present on the Worker | Script that reports what is missing, never the values | Adapted | Gap: no script |
 | NFR-DONE-2 | Checked on a real log | Replay changes are checked on a real report, Chillhowl first, for positions, cast timing and hits; other changes on a real kill and wipe | Note in the pull request naming the log | Adapted | Replay rule is in `AGENTS.md`; the rest is new |
 | NFR-DONE-3 | Findings closed | No open blocking finding from that check or from problem reports about the changed area | Pull request review | Adapted | New |
 | NFR-DONE-4 | Quality gate passes | `npm run check` passes locally and in CI | CI status on the pull request | As is | Partly: `npm run check` passes locally; CI has not run yet |
 
 ## Quality gate
 
-`npm run check` runs its checks at the same time, shows every failure and takes ≤ 3 minutes: typecheck of app and Worker, Worker tests, build with the size limit, licence list check, and secret scan. CI runs the same command on every pull request. Still to add: analysis tests on saved logs, and one browser test that opens a saved log and visits every tab.
+`npm run check` runs its checks at the same time, shows every failure and takes ≤ 3 minutes: typecheck of app and Worker, Worker tests, Discord bot tests, build with the size limit, licence list check, and secret scan. CI runs the same command on every pull request. Still to add: analysis tests on saved logs, and one browser test that opens a saved log and visits every tab.
 
 ## Versioning and backup
 

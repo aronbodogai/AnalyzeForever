@@ -12,10 +12,10 @@ export function Home({ signedIn }: { signedIn: boolean }) {
   function analyze() {
     const code = parseReportCode(input);
     if (!code) {
-      setErr('That does not look like a Warcraft Logs report link.');
+      setErr('That does not look like a Warcraft Logs report link or ID. An ID is 16 letters and numbers.');
       return;
     }
-    const host = parseReportHost(input);
+    const host = parseReportHost(input, code);
     setReportHost(code, host);
     const fight = parseFightParam(input);
     const target = fight && /^\d+$/.test(fight) ? `/report/${code}/fight/${fight}` : `/report/${code}`;
@@ -38,16 +38,16 @@ export function Home({ signedIn }: { signedIn: boolean }) {
         <span className="logo big">◭</span> AnalyzeForever
       </h1>
       <p className="lead">
-        Paste a <b>Warcraft Logs</b> report link. Everything is analyzed in your browser: who took damage and from what, who
+        Paste a <b>Warcraft Logs</b> report link or just its ID. Everything is analyzed in your browser: who took damage and from what, who
         used potions, and an animated replay of positions and boss mechanics.
       </p>
       <div className="analyze-row">
         <input
-          aria-label="Warcraft Logs report link"
+          aria-label="Warcraft Logs report link or ID"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && analyze()}
-          placeholder="https://www.warcraftlogs.com/reports/<report code>"
+          placeholder="Report link, or the 16-character ID at its end"
         />
         <button className="primary" onClick={analyze}>
           Analyze ›

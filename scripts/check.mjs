@@ -1,4 +1,4 @@
-// The quality gate (NFR-DONE-4). The checks do not depend on each other, so they run together.
+// The quality gate (NFR-DONE-4). The checks run together; only the bot tests wait, because they need the build.
 import { spawn } from 'node:child_process';
 
 const checks = {
@@ -9,8 +9,9 @@ const checks = {
   'Licence list': ['scripts/third-party.mjs', '--check'],
   'Secret scan': ['scripts/secret-scan.mjs'],
 };
+const afterBuild = { 'Bot tests': ['--test', 'scripts/worker.test.js'] };
 const failed = [];
-await Promise.all(Object.entries(checks).map(([name, args]) => new Promise((done) => {
+const run = ([name, args]) => new Promise((done) => {
   const start = Date.now();
   let output = '';
   const child = spawn(process.execPath, args);
@@ -19,8 +20,12 @@ await Promise.all(Object.entries(checks).map(([name, args]) => new Promise((done
   child.on('close', (code) => {
     console.log(`${code ? 'FAILED' : 'ok    '} ${name} (${((Date.now() - start) / 1000).toFixed(1)}s)`);
     if (code) failed.push(`\n--- ${name} ---\n${output}`);
-    done();
+    done(code);
   });
-})));
+});
+await Promise.all(Object.entries(checks).map(async ([name, args]) => {
+  const code = await run([name, args]);
+  if (name === 'Build and size' && !code) await Promise.all(Object.entries(afterBuild).map(run));
+}));
 console.log(failed.join('\n'));
 if (failed.length) process.exitCode = 1;

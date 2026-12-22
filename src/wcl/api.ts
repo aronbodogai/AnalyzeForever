@@ -1,15 +1,20 @@
 // Warcraft Logs v2 GraphQL client: with the visitor's own sign-in, or else through the site's server.
 import type { Ability, Actor, Fight, FightData, FightEvent, PositionSample, Report } from '../types';
-import { getToken, type Host } from './auth';
+import { getToken, signedInHosts, type Host } from './auth';
 import { QUERIES, type QueryName } from './queries';
 
 /** Only the published site has a server that can read public reports; the dev server needs a sign-in. */
 export const SITE_READS_REPORTS = !import.meta.env.DEV;
 
-/** Flavor host from a pasted link: www, classic, forever, sod, fresh, ... */
-export function parseReportHost(input: string): Host {
-  const m = input.match(/https?:\/\/([a-z]+)\.warcraftlogs\.com/i);
-  return m ? m[1]!.toLowerCase() : 'www';
+/**
+ * Flavor host from a pasted link: www, classic, forever, sod, fresh, ... A bare report ID names none, so it
+ * uses the host this report was opened on before, or else one the visitor is signed in to: either can read it.
+ */
+export function parseReportHost(input: string, code: string): Host {
+  const m = input.match(/(?:^|\/\/|\s)([a-z]+)\.warcraftlogs\.com/i);
+  if (m) return m[1]!.toLowerCase();
+  const known = reportHost(code);
+  return getToken(known) ? known : signedInHosts()[0] ?? known;
 }
 
 // Which host a report code lives on (remembered from the pasted link).
@@ -20,13 +25,12 @@ export function reportHost(code: string): Host {
   return localStorage.getItem(`af.host.${code}`) || 'www';
 }
 
-/** Pulls the report code out of a pasted link or returns the input if it already is one. */
+/** Pulls the report code out of a pasted link, or takes a bare report ID (with or without ?fight=). */
 export function parseReportCode(input: string): string | null {
   const s = input.trim();
   const m = s.match(/reports\/([a-zA-Z0-9]{16})/);
   if (m) return m[1]!;
-  if (/^[a-zA-Z0-9]{16}$/.test(s)) return s;
-  return null;
+  return s.match(/^([a-zA-Z0-9]{16})(?:[/?#].*)?$/)?.[1] ?? null;
 }
 
 /** Optional ?fight= value from a pasted link ("last" or a number). */

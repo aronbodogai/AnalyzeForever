@@ -173,6 +173,11 @@ const FX: Record<number, Fx> = {
 
 /** True when the ability has its own drawn effect (the scene then skips its plain footprint). */
 export const hasEffect = (abilityID: number) => abilityID in FX;
+/** The ground an ability covers around its caster: a full circle, or a cone of `half` radians to each side. */
+export function effectArea(abilityID: number): { radius: number; half?: number; rear?: boolean } | null {
+  const fx = FX[abilityID];
+  return fx?.r && ['nova', 'vortex', 'cone'].includes(fx.kind) ? { radius: fx.r, half: fx.half, rear: fx.rear } : null;
+}
 /** True when the effect already draws a line from caster to target. */
 export const effectDrawsLine = (abilityID: number) => ['toss', 'mark', 'bolt', 'chain', 'run'].includes(FX[abilityID]?.kind ?? '');
 

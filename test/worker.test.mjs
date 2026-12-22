@@ -39,10 +39,10 @@ before(async () => {
   assert.equal(output.length, 1);
   const script = output[0].code;
   const { workerOptions } = readConfig('wrangler.jsonc');
-  const { compatibilityDate, compatibilityFlags, ratelimits, bindings } = workerOptions;
+  const { compatibilityDate, compatibilityFlags, ratelimits, bindings, durableObjects, d1Databases } = workerOptions;
   const make = (secrets) => new Miniflare(convertV4MiniflareOptions({
     modules: [{ type: 'ESModule', path: 'index.mjs', contents: script }],
-    compatibilityDate, compatibilityFlags, ratelimits,
+    compatibilityDate, compatibilityFlags, ratelimits, durableObjects, d1Databases,
     bindings: { ...bindings, ...secrets },
     outboundService: outside,
   }));

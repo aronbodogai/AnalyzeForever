@@ -5,20 +5,43 @@ import { loadModel, loadRoom, modelFor, roomFor, toLocal, type Floor, type Loade
 import { createEffects, effectDrawsLine, hasEffect } from './effects';
 import {
   YARDS, estimatedFootprint, impactPosition, mechanicColor, positionAt, recentMechanicHits,
-  type Mechanic, type Point, type ReplayData, type mapBounds,
+  type Frame, type Mechanic, type Point, type ReplayData,
 } from '../analysis/replay';
 import { liftAt } from '../analysis/onyxia';
 import type { Report } from '../types';
 
-export type Bounds = ReturnType<typeof mapBounds>;
+export type Bounds = Frame;
 export type CameraCommand = 'raid' | 'full' | 'top';
 export type View = { position: THREE.Vector3; target: THREE.Vector3; zoom: number };
-export type CameraSync = { view?: View; listeners: Set<(view: View) => void> };
+export type CameraSync = {
+  view?: View;
+  listeners: Set<(view: View) => void>;
+  /** The user turned, moved or zoomed the camera by hand. */
+  onUserMove?: () => void;
+};
+
+/** Where the camera is gliding to. Without an offset it keeps its angle. */
+interface Goal { target: THREE.Vector3; zoom: number; offset?: THREE.Vector3 }
+
+/** One step of a critically damped spring: eases in and out, never overshoots. */
+function glide(from: number, to: number, speed: { v: number }, time: number, dt: number) {
+  const omega = 2/time, x = omega*dt;
+  const decay = 1/(1+x+.48*x*x+.235*x*x*x);
+  const change = from-to;
+  const push = (speed.v+omega*change)*dt;
+  speed.v = (speed.v-omega*push)*decay;
+  return to+(change+push)*decay;
+}
+/** Seconds the glide takes to settle, roughly. Zooming in is slow, so the view does not breathe between casts. */
+const PAN = .6, ZOOM_OUT = .55, ZOOM_IN = 1.8;
 
 export interface StageFrame {
   time: number | null;
   bounds: Bounds;
+  /** What to frame. */
   focus: Bounds;
+  /** Keep gliding to `focus` as it changes. */
+  follow?: boolean;
   mechanic?: Mechanic;
   names: boolean;
   trails: boolean;
@@ -117,7 +140,9 @@ export function createReplayScene(
       floor = loaded.floor;
       roomRoot.add(loaded.root);
       placeRoom();
-      render();
+      // The floor height is known now, so the opening view can be set right at once.
+      if (current?.follow) snap(framing(current.focus));
+      else render();
     }).catch(() => {
       if (disposed) return;
       ground.visible = grid.visible = true;
@@ -490,35 +515,144 @@ export function createReplayScene(
     render();
   }
 
-  function shareCamera() {
+  let goal: Goal | null = null;
+  let raf = 0, last = 0;
+  const speeds = Array.from({length:7},() => ({v:0}));
+
+  /** The view that frames `focus` from an angle, the current one unless given. */
+  function framing(focus: Bounds, offset = camera.position.clone().sub(controls.target)): Goal {
+    const { bounds } = current!;
+    const target = point(focus,bounds,0);
+    // The cast bar and hit labels cover the bottom of the stage, so frame the
+    // raid a little above centre: move the target toward the camera on the ground.
+    const down = offset.clone().setY(0);
+    if (down.lengthSq() < 1e-6) down.set(0,0,1);
+    down.normalize();
+    if (!focus.points?.length) {
+      target.add(down.multiplyScalar(focus.span*.1));
+      return { target, zoom:bounds.span/focus.span };
+    }
+    // Measure the points along the screen's own axes, as seen from this angle.
+    const back = offset.clone().normalize();
+    const right = new THREE.Vector3(down.z,0,-down.x);
+    const above = back.clone().cross(right);
+    let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+    for (const place of focus.points) {
+      const p = point(place,bounds,place.height ?? 0);
+      const u = p.dot(right), v = p.dot(above);
+      minU = Math.min(minU,u); maxU = Math.max(maxU,u);
+      minV = Math.min(minV,v); maxV = Math.max(maxV,v);
+    }
+    const aspect = Math.max(1,host.clientWidth)/Math.max(1,host.clientHeight);
+    const tall = Math.max(1,1/aspect);
+    const size = Math.max(34,(maxU-minU)/Math.max(1,aspect),(maxV-minV)/.84/tall)+14;
+    const u = (minU+maxU)/2, v = (minV+maxV)/2-size*tall*.08;
+    target.addScaledVector(right,u-target.dot(right));
+    target.addScaledVector(down,(v-target.dot(above))/down.dot(above));
+    return { target, zoom:bounds.span/size };
+  }
+
+  function stop() {
+    goal = null;
+    cancelAnimationFrame(raf);
+    raf = 0;
+    for (const speed of speeds) speed.v = 0;
+  }
+
+  function show(target: THREE.Vector3, offset: THREE.Vector3, zoom: number) {
+    controls.maxZoom = Math.max(6,zoom*2);
+    applyCamera({position:target.clone().add(offset),target,zoom});
+    shareCamera(false);
+  }
+
+  function snap(next: Goal) {
+    stop();
+    show(next.target,next.offset ?? camera.position.clone().sub(controls.target),next.zoom);
+  }
+
+  function glideTo(next: Goal) {
+    if (reducedMotion.matches) {
+      // No gliding: hold still, and re-frame at once when the raid leaves the frame.
+      const wide = current!.bounds.span/camera.zoom, off = next.target.distanceTo(controls.target);
+      const ratio = next.zoom/camera.zoom;
+      if (next.offset || !current!.follow || off > wide*.25 || ratio < .85 || ratio > 1.8) snap(next);
+      return;
+    }
+    goal = next;
+    if (raf) return;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+
+  function tick(now: number) {
+    raf = 0;
+    if (!goal || disposed) return;
+    const dt = Math.min(.05,Math.max(.001,(now-last)/1000));
+    last = now;
+    const offset = camera.position.clone().sub(controls.target);
+    const target = controls.target.clone();
+    const axes = ['x','y','z'] as const;
+    let left = 0;
+    axes.forEach((axis,i) => {
+      target[axis] = glide(target[axis],goal!.target[axis],speeds[i]!,PAN,dt);
+      left = Math.max(left,Math.abs(target[axis]-goal!.target[axis]),Math.abs(speeds[i]!.v)*.1);
+      if (!goal!.offset) return;
+      offset[axis] = glide(offset[axis],goal!.offset[axis],speeds[i+3]!,PAN,dt);
+      left = Math.max(left,Math.abs(offset[axis]-goal!.offset[axis]),Math.abs(speeds[i+3]!.v)*.1);
+    });
+    const size = Math.log(camera.zoom), wanted = Math.log(goal.zoom);
+    const zoom = glide(size,wanted,speeds[6]!,wanted < size || !current?.follow ? ZOOM_OUT : ZOOM_IN,dt);
+    left = Math.max(left,Math.abs(zoom-wanted)*20,Math.abs(speeds[6]!.v)*2);
+    if (left < .02) {
+      const end = goal;
+      snap({...end, offset:end.offset ?? offset});
+      return;
+    }
+    raf = requestAnimationFrame(tick);
+    show(target,offset,Math.exp(zoom));
+  }
+
+  function shareCamera(draw = true) {
     if (applying || disposed) return;
     sync.view = {position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom};
-    for (const listener of sync.listeners) if (listener !== applyCamera) listener(sync.view);
-    render();
+    for (const listener of sync.listeners) if (listener !== onShared) listener(sync.view);
+    if (draw) render();
   }
-  sync.listeners.add(applyCamera);
-  controls.addEventListener('change',shareCamera);
+  function onShared(view: View) {
+    stop();
+    applyCamera(view);
+  }
+  sync.listeners.add(onShared);
+  // Changes made by code happen while `applying`, so what is left is the user's hand.
+  controls.addEventListener('change',() => {
+    if (applying || disposed) return;
+    stop();
+    if (current) current.follow = false;
+    sync.onUserMove?.();
+    shareCamera();
+  });
 
-  function reset(action: CameraCommand = 'raid') {
+  /** Moves to a fixed view: the raid from the current angle, the area from the default angle, or straight down. */
+  function reset(action: CameraCommand, focus: Bounds) {
     if (!current) return;
     const span = current.bounds.span;
-    const topDown = action === 'top';
-    const target = topDown ? controls.target.clone() : point(current.focus,current.bounds,0);
-    const zoom = topDown ? camera.zoom : span/current.focus.span;
-    controls.maxZoom = Math.max(6,zoom*2);
-    const offset = action === 'raid' && sync.view
-      ? camera.position.clone().sub(controls.target)
-      : new THREE.Vector3(topDown ? 0 : span*.49,span*(topDown ? 1.55 : 1.42),span*(topDown ? .024 : .77));
-    if (action === 'raid') {
-      // The cast bar and hit labels cover the bottom of the stage, so frame the
-      // raid a little above centre: move the target toward the camera on the ground.
-      const down = new THREE.Vector3(offset.x,0,offset.z);
-      if (down.lengthSq() < 1e-6) down.set(0,0,1);
-      target.add(down.normalize().multiplyScalar(current.focus.span*.1));
-    }
-    const view = {position:target.clone().add(offset),target,zoom};
-    applyCamera(view);
-    shareCamera();
+    if (action === 'raid') glideTo(framing(focus));
+    else if (action === 'top') glideTo({
+      // While following, the next frame sets the target and zoom and keeps this angle.
+      target:controls.target.clone(),zoom:camera.zoom,offset:new THREE.Vector3(0,span*1.55,span*.024),
+    });
+    else glideTo({
+      target:point(focus,current.bounds,0),zoom:span/focus.span,offset:new THREE.Vector3(span*.49,span*1.42,span*.77),
+    });
+  }
+
+  /** The bounds are the scene's origin and scale; when they change, keep looking at the same place. */
+  function rebase(from: Bounds, to: Bounds) {
+    const ratio = to.span/from.span;
+    const target = controls.target.clone();
+    target.x += (from.x-to.x)/YARDS;
+    target.z -= (from.y-to.y)/YARDS;
+    snap({target,zoom:camera.zoom*ratio,offset:camera.position.clone().sub(controls.target).multiplyScalar(ratio)});
   }
 
   function resize() {
@@ -558,15 +692,17 @@ export function createReplayScene(
         if (!players.has(pin.id)) continue;
         total++; if (ok) inside++;
       }
-      return { inside, total, bossInside, pixelsPerYard: rect.width*camera.zoom/(camera.right-camera.left) };
+      return { inside, total, bossInside, pixelsPerYard: rect.width*camera.zoom/(camera.right-camera.left),
+        target: controls.target.toArray(), zoom: camera.zoom, angle: controls.getAzimuthalAngle(), polar: controls.getPolarAngle() };
     });
   }
 
   return {
     update(frame: StageFrame) {
       const first = !current;
-      const changed = current?.bounds !== frame.bounds;
-      current = frame;
+      const before = current?.bounds;
+      const changed = before !== frame.bounds;
+      current = {...frame};
       if (changed) {
         const scale = Math.max(50,Math.ceil(frame.bounds.span/10)*10);
         ground.scale.set(scale,scale,1);
@@ -575,10 +711,16 @@ export function createReplayScene(
         resize();
       }
       if (first) {
+        const { span } = frame.bounds;
         if (sync.view) applyCamera(sync.view);
-        else reset();
-      }
-      render();
+        else {
+          camera.position.copy(controls.target).add(new THREE.Vector3(span*.49,span*1.42,span*.77));
+          snap(framing(frame.focus));
+        }
+      } else if (before && changed) rebase(before,frame.bounds);
+      if (frame.follow) glideTo({...framing(frame.focus,goal?.offset),offset:goal?.offset});
+      // A glide draws every frame itself.
+      if (!raf) render();
     },
     reset,
     actorAt(clientX: number,clientY: number) {
@@ -608,7 +750,8 @@ export function createReplayScene(
       disposed = true;
       observer.disconnect();
       controls.dispose();
-      sync.listeners.delete(applyCamera);
+      cancelAnimationFrame(raf);
+      sync.listeners.delete(onShared);
       loadedRoom?.dispose();
       effects.dispose();
       for (const model of pins.flatMap(pin => [pin.model,pin.air?.model])) model?.traverse(object => {

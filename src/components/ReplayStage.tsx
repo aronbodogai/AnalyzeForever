@@ -4,7 +4,7 @@ import { YARDS, activeChannel, fightDuration, impactPosition, positionAt, recent
 import type { AddFocus } from '../analysis/adds';
 import type { Report } from '../types';
 import { AddPanel } from './AddPanel';
-import { createReplayScene, type CameraCommand, type CameraSync, type StageFrame } from '../replay/scene';
+import { createReplayScene, type Bounds, type CameraCommand, type CameraSync, type StageFrame } from '../replay/scene';
 import { bossActorID, createPuckFace, markerStyle } from '../replay/markers';
 import { loadFloor, roomFor, type Floor } from '../replay/wowf';
 
@@ -87,7 +87,7 @@ function drawFallback(canvas: HTMLCanvasElement, frame: StageFrame, replay: Repl
   }
 }
 
-export function ReplayStage({ replay, report, chillhowl, sync, frame, step, pull, command, adds, linger }: {
+export function ReplayStage({ replay, report, chillhowl, sync, frame, step, pull, command, adds, linger, onFollow }: {
   replay: ReplayData;
   report: Report;
   chillhowl: boolean;
@@ -95,10 +95,12 @@ export function ReplayStage({ replay, report, chillhowl, sync, frame, step, pull
   frame: StageFrame;
   step?: Mechanic;
   pull: number;
-  command?: { id: number; action: CameraCommand };
+  command?: { id: number; action: CameraCommand; focus: Bounds };
   adds?: AddFocus;
   /** How long the breakdown stays after an add dies, in fight time. */
   linger: number;
+  /** Turns camera following on or off. Only the first stage shows the controls. */
+  onFollow?: (on: boolean) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -159,10 +161,10 @@ export function ReplayStage({ replay, report, chillhowl, sync, frame, step, pull
     return () => { active = false; observer.disconnect(); };
   },[fallback,replay,report,pucks,floor]);
 
-  useEffect(() => { if (command) scene.current?.reset(command.action); },[command]);
+  useEffect(() => { if (command) scene.current?.reset(command.action,command.focus); },[command]);
 
   const { fight } = replay.data;
-  const room = roomFor(fight);
+  const touch = window.matchMedia('(pointer: coarse)').matches;
   const time = frame.time;
   const channel = time == null ? undefined : activeChannel(replay,time);
   const cast = channel ?? step;
@@ -205,9 +207,12 @@ export function ReplayStage({ replay, report, chillhowl, sync, frame, step, pull
         {hoverSample.quality === 'last seen' && ' · last seen '+fmtTime(hoverSample.t)}
       </div>}
       {adds && time != null && <AddPanel focus={adds} data={replay.data} report={report} time={time} linger={linger} hovered={hovered} />}
-      <div className="stage-footer">
-        {room ? room.name + ' room · WoWF Guides' : 'Open arena · sized to pull'}{fallback && ' · Top down'}
-      </div>
+      {onFollow && <div className="stage-footer">
+        <label title="Pans and zooms with the raid and its mechanics. Turns off when you move the camera yourself.">
+          <input type="checkbox" checked={Boolean(frame.follow)} onChange={event=>onFollow(event.target.checked)} /> Follow raid and mechanics
+        </label>
+        <span>{fallback ? 'Top down' : touch ? 'Drag rotates · two fingers move' : 'Left-drag rotates · right-drag moves'}</span>
+      </div>}
     </section>
   );
 }
