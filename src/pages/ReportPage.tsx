@@ -4,7 +4,7 @@ import { fmtTime } from '../analysis/overview';
 import { getReport, type Async } from '../data';
 import type { Fight, Report } from '../types';
 import { NotSignedIn } from '../wcl/api';
-import { getClientId, login } from '../wcl/auth';
+import { LoadError } from '../components/LoadError';
 
 const DIFFICULTY: Record<number, string> = { 1: 'LFR', 3: 'Normal', 4: 'Heroic', 5: 'Mythic' };
 
@@ -39,17 +39,7 @@ export function ReportPage({ code }: { code: string }) {
   }, [bosses]);
 
   if (state.status === 'loading') return <div className="loading">Loading report…</div>;
-  if (state.status === 'error')
-    return (
-      <div className="error">
-        {state.error}{' '}
-        {needLogin && getClientId() && (
-          <button className="secondary" onClick={() => login(needLogin)}>
-            Sign in to {needLogin}.warcraftlogs.com
-          </button>
-        )}
-      </div>
-    );
+  if (state.status === 'error') return <LoadError message={state.error} signInTo={needLogin} />;
   const report = state.value;
 
   return (

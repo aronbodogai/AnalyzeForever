@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { fmtTime } from '../analysis/overview';
 import { getFight, getReport, type Async } from '../data';
 import type { FightData, Report } from '../types';
+import { NotSignedIn } from '../wcl/api';
+import { LoadError } from '../components/LoadError';
 import { Overview } from '../components/Overview';
 import { Preparation } from '../components/Preparation';
 import { Gameplay } from '../components/Gameplay';
@@ -13,6 +15,7 @@ const Replay = lazy(() => import('../components/Replay').then(module => ({defaul
 
 export function FightPage({ code, fightID, tab }: { code: string; fightID: number; tab: FightTab }) {
   const [state, setState] = useState<Async<{ report: Report; data: FightData }>>({ status: 'loading' });
+  const [needLogin, setNeedLogin] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -24,6 +27,7 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
         const data = await getFight(report, fight, (msg) => live && setState({ status: 'loading', msg }));
         if (live) setState({ status: 'ok', value: { report, data } });
       } catch (e) {
+        if (live && e instanceof NotSignedIn) setNeedLogin(e.host);
         if (live) setState({ status: 'error', error: String((e as Error).message ?? e) });
       }
     })();
@@ -39,7 +43,7 @@ export function FightPage({ code, fightID, tab }: { code: string; fightID: numbe
   }, [state]);
 
   if (state.status === 'loading') return <div className="loading">{state.msg ?? 'Loading fight…'}</div>;
-  if (state.status === 'error') return <div className="error">{state.error}</div>;
+  if (state.status === 'error') return <LoadError message={state.error} signInTo={needLogin} />;
   const { report, data } = state.value;
   const f = data.fight;
   const idx = siblings.findIndex((s) => s.id === f.id);

@@ -3,7 +3,8 @@ import { mechanicsAcrossPulls } from '../analysis/bossSummary';
 import { CLASS_COLORS, fmtNum, fmtTime } from '../analysis/overview';
 import { getFight, getReport } from '../data';
 import type { Fight, FightData, Report } from '../types';
-import { iconUrl } from '../wcl/api';
+import { iconUrl, NotSignedIn } from '../wcl/api';
+import { LoadError } from '../components/LoadError';
 import { HoverInfo } from '../components/InfoCard';
 import type { MechanicRow } from '../analysis/bossSummary';
 
@@ -13,6 +14,7 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
   const [loaded, setLoaded] = useState<{ fight: Fight; data: FightData }[]>([]);
   const [progress, setProgress] = useState('Loading report…');
   const [error, setError] = useState<string | null>(null);
+  const [needLogin, setNeedLogin] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -31,7 +33,11 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
         setLoaded([...done]);
       }
       setProgress('');
-    })().catch((e) => live && setError(String((e as Error).message ?? e)));
+    })().catch((e) => {
+      if (!live) return;
+      if (e instanceof NotSignedIn) setNeedLogin(e.host);
+      setError(String((e as Error).message ?? e));
+    });
     return () => {
       live = false;
     };
@@ -39,7 +45,7 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
 
   const rows = useMemo(() => (report ? mechanicsAcrossPulls(report, loaded) : []), [report, loaded]);
 
-  if (error) return <div className="error">{error}</div>;
+  if (error) return <LoadError message={error} signInTo={needLogin} />;
   if (!report) return <div className="loading">{progress}</div>;
   const pulls = report.fights.filter((f) => f.encounterID === encounterID);
   const bossName = pulls[0]?.name ?? 'Boss';
