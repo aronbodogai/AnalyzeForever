@@ -53,7 +53,7 @@ npm run check      # types, tests, build, licence list, secret scan
 * `docs/replay.md` - how the positioning replay, hover cards and add focus work, and what the logs cannot tell.
 * `docs/game-versions.md` - how a pull is matched to the guides of its patch, and what to do when a patch comes out.
 * `docs/discord-bot.md` - the Discord bot that starts Claude on reports: how it works, setup and local runs.
-* `docs/live-logging.md` - plan for following a log while it is uploaded; not built yet.
+* `docs/live-logging.md` - following a log while it is uploaded: the refresh button, Warcraft Logs' limits, and what is not built.
 * `docs/NON_FUNCTIONAL_REQUIREMENTS.md` - requirements; `docs/DECISIONS.md` - trade-offs, with dates.
 * `docs/design.md` - colors, type and layout.
 * `docs/THIRD_PARTY.md` - licences of the npm packages.
@@ -110,6 +110,7 @@ such endpoint and always needs a sign-in.
 * `scripts/` - the checks behind `npm run check`, and tools that rebuild item IDs and boss rooms.
 * `src/wcl/` - PKCE auth and GraphQL loader (pagination, normalization into `src/types.ts`).
 * `src/analysis/overview.ts` - overview rows, damage sources, boss cast timeline.
+* `src/analysis/pullList.ts` - which pulls are listed, and which are new after a refresh.
 * `src/analysis/preparation.ts` - role groups, consumable and raid buff sorting, enchant checks.
 * `src/analysis/raidBuffs.ts` - who had which raid buff at the pull, from the buff events.
 * `src/components/Preparation.tsx` - the Preparation tab.

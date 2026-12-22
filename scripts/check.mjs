@@ -7,6 +7,7 @@ const checks = {
   'Game version tests': ['--test', 'test/game-version.test.mjs'],
   'Worker tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/worker.test.mjs'],
   'Raid buff tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/raid-buffs.test.mjs'],
+  'Pull list tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/pull-list.test.mjs'],
   'Build and size': ['scripts/bundle-size.mjs'],
   'Licence list': ['scripts/third-party.mjs', '--check'],
   'Secret scan': ['scripts/secret-scan.mjs'],

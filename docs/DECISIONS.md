@@ -2,6 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-22, owner:** live logs get a refresh button with the age of the pull list, and no automatic checking for now. Every question to Warcraft Logs costs at least 1 of 1,000 points an hour, so checking every 5 seconds would use most of them (`docs/live-logging.md`).
 - **2026-12-22:** Hyjal Summit rooms are drawn from the guide's outdoor arena (terrain disc, cliff rim, props) and stand alone, without a cut of the whole-zone map around them. Raids that run past the rim land on the dark skirt. The Wild King's and Kathris's rooms are centred from the logs, not the guide's pins, which sit tens of yards from where those fights happen.
 - **2026-12-22:** auto attacks (Sylvestris's Shoot), idle buffs (the Council's Guidance casts during Bandalar) and per-add repeats (each Putrefaction mushroom's Spore Explosion) are left out of the Hyjal mechanics lists, so the list shows the boss's own abilities. Their damage still counts.
 - **2026-12-22, owner:** the raid buff warnings stay, but must reflect the true state. Forever's `combatantinfo` leaves out buffs cast by other players, so `src/analysis/raidBuffs.ts` reads the buff events: a buff that ends in the pull was on at the start, a buff that does not end at a first real death was not on, and casts from up to three earlier fights count while they last.

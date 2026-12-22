@@ -1,6 +1,8 @@
 import type { Fight, FightData, Report } from './types';
 import { loadFight, loadReport } from './wcl/api';
 
+export { refreshReport, reportLoadedAt } from './wcl/api';
+
 export const getReport = loadReport;
 
 export function getFight(report: Report, fight: Fight, onProgress?: (msg: string) => void): Promise<FightData> {

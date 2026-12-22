@@ -1,4 +1,5 @@
 // Warcraft Logs v2 GraphQL client: with the visitor's own sign-in, or else through the site's server.
+import { finishedPulls } from '../analysis/pullList';
 import type { EarlierBuff } from '../analysis/raidBuffs';
 import type { Ability, Actor, Fight, FightData, FightEvent, PositionSample, Report } from '../types';
 import { getToken, signedInHosts, type Host } from './auth';
@@ -90,42 +91,61 @@ interface RawReport {
   owner?: { name: string };
   zone?: { name: string };
   region?: { slug: string } | null;
-  fights: (Omit<Fight, 'enemyNPCs' | 'mapIDs'> & { enemyNPCs: { id: number }[]; maps: { id: number }[] })[];
+  fights: (Omit<Fight, 'enemyNPCs' | 'mapIDs'> & { inProgress?: boolean | null; enemyNPCs: { id: number }[]; maps: { id: number }[] })[];
   masterData: { actors: Actor[]; abilities: Ability[] };
 }
 
 const reportCache = new Map<string, Promise<Report>>();
+const reportTimes = new Map<string, number>();
+/** A pull list this fresh is not asked for again: every question costs points, and the site keeps its copy this long. */
+const FRESH = 15_000;
+
+/** When the report's pull list was last read. */
+export const reportLoadedAt = (code: string) => reportTimes.get(code);
+
+/** Reads the report again. The old copy stays in use until the new one is here, and when that fails. */
+export async function refreshReport(code: string): Promise<Report> {
+  const old = reportCache.get(code);
+  if (old && Date.now() - (reportTimes.get(code) ?? 0) < FRESH) return old;
+  const fresh = await fetchReport(code);
+  reportCache.set(code, Promise.resolve(fresh));
+  return fresh;
+}
 
 export function loadReport(code: string): Promise<Report> {
   if (!reportCache.has(code)) {
-    const p = gql<{ reportData: { report: RawReport | null } }>(reportHost(code), 'report', { code }).then(({ reportData }) => {
-      const r = reportData.report;
-      if (!r) throw new Error('Report not found or private.');
-      const actors: Record<number, Actor> = {};
-      for (const a of r.masterData.actors) actors[a.id] = a;
-      const abilities: Record<number, Ability> = {};
-      for (const a of r.masterData.abilities) abilities[a.gameID] = a;
-      return {
-        code: r.code,
-        title: r.title,
-        startTime: r.startTime,
-        owner: r.owner?.name,
-        zone: r.zone?.name,
-        region: r.region?.slug,
-        actors,
-        abilities,
-        fights: r.fights.map((f) => ({
-          ...f,
-          friendlyPlayers: f.friendlyPlayers ?? [],
-          enemyNPCs: (f.enemyNPCs ?? []).map((e) => e.id),
-          mapIDs: (f.maps ?? []).map((m) => m.id),
-        })),
-      } satisfies Report;
-    });
+    const p = fetchReport(code);
     p.catch(() => reportCache.delete(code));
     reportCache.set(code, p);
   }
   return reportCache.get(code)!;
+}
+
+async function fetchReport(code: string): Promise<Report> {
+  const { reportData } = await gql<{ reportData: { report: RawReport | null } }>(reportHost(code), 'report', { code });
+  const r = reportData.report;
+  if (!r) throw new Error('Report not found or private.');
+  const actors: Record<number, Actor> = {};
+  for (const a of r.masterData.actors) actors[a.id] = a;
+  const abilities: Record<number, Ability> = {};
+  for (const a of r.masterData.abilities) abilities[a.gameID] = a;
+  reportTimes.set(code, Date.now());
+  return {
+    code: r.code,
+    title: r.title,
+    startTime: r.startTime,
+    owner: r.owner?.name,
+    zone: r.zone?.name,
+    region: r.region?.slug,
+    actors,
+    abilities,
+    fights: finishedPulls(r.fights, r.startTime, Date.now()).map((f) => ({
+      ...f,
+      friendlyPlayers: f.friendlyPlayers ?? [],
+      enemyNPCs: (f.enemyNPCs ?? []).map((e) => e.id),
+      mapIDs: (f.maps ?? []).map((m) => m.id),
+    })),
+  };
 }
 
 // Shape of one raw WCL event (only the fields we read).
@@ -189,7 +209,8 @@ async function fetchAllEvents(
 const fightCache = new Map<string, Promise<FightData>>();
 
 export function loadFight(report: Report, fight: Fight, onProgress?: (msg: string) => void): Promise<FightData> {
-  const key = `${report.code}:${fight.id}`;
+  // With the end time, so a pull read too early is loaded again once it is longer.
+  const key = `${report.code}:${fight.id}:${fight.endTime}`;
   if (!fightCache.has(key)) {
     const p = (async () => {
       // With dataType All, WCL ignores hostilityType and returns every event

@@ -6,6 +6,7 @@ import { getReport, type Async } from '../data';
 import type { Fight, Report } from '../types';
 import { NotSignedIn } from '../wcl/api';
 import { LoadError } from '../components/LoadError';
+import { RefreshPulls } from '../components/RefreshPulls';
 import { bossPortrait } from '../replay/rooms';
 
 const DIFFICULTY: Record<number, string> = { 1: 'LFR', 3: 'Normal', 4: 'Heroic', 5: 'Mythic' };
@@ -46,12 +47,15 @@ export function ReportPage({ code }: { code: string }) {
 
   return (
     <div className="report-page">
-      <div className="page-head">
-        <h2>{report.title}</h2>
-        <div className="muted">
-          {report.zone && <>{report.zone} · </>}
-          {new Date(report.startTime).toLocaleString()}
+      <div className="page-head with-refresh">
+        <div>
+          <h2>{report.title}</h2>
+          <div className="muted">
+            {report.zone && <>{report.zone} · </>}
+            {new Date(report.startTime).toLocaleString()}
+          </div>
         </div>
+        <RefreshPulls report={report} onReport={(value) => setState({ status: 'ok', value })} />
       </div>
       <h3 className="section-title">Pick a boss</h3>
       {bosses.length === 0 && <div className="muted">No boss encounters in this report.</div>}

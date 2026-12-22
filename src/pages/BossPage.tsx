@@ -6,6 +6,7 @@ import { getFight, getReport } from '../data';
 import type { Fight, FightData, Report } from '../types';
 import { iconUrl, NotSignedIn } from '../wcl/api';
 import { BackToFights } from '../components/BackToFights';
+import { RefreshPulls } from '../components/RefreshPulls';
 import { LoadError } from '../components/LoadError';
 import { HoverInfo } from '../components/InfoCard';
 import type { MechanicRow } from '../analysis/bossSummary';
@@ -17,6 +18,8 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
   const [progress, setProgress] = useState('Loading report…');
   const [error, setError] = useState<string | null>(null);
   const [needLogin, setNeedLogin] = useState<string | null>(null);
+  /** Counts refreshes: each one goes through the pulls again, and only new ones are downloaded. */
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -43,7 +46,7 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
     return () => {
       live = false;
     };
-  }, [code, encounterID]);
+  }, [code, encounterID, round]);
 
   const rows = useMemo(() => (report ? mechanicsAcrossPulls(report, loaded) : []), [report, loaded]);
 
@@ -64,6 +67,7 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
             {progress && <> · {progress}</>}
           </div>
         </div>
+        <RefreshPulls report={report} onReport={() => setRound((n) => n + 1)} />
       </div>
       <section className="card table-card">
         <table className="players boss-mechanics">
