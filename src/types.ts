@@ -86,9 +86,29 @@ export interface PositionSample {
   hp?: number;
 }
 
+/** A raid target icon going onto (icon 1-8) or off (icon 0) a unit. */
+export interface RaidMark {
+  t: number;
+  icon: number;
+}
+
+/** A ground marker (world marker) a player placed, in report coordinates. */
+export interface WorldMark {
+  t: number;
+  icon: number;
+  x: number;
+  y: number;
+  /** When it was cleared, if it was in the pull. */
+  end?: number;
+}
+
 export interface FightData {
   fight: Fight;
   events: FightEvent[];
   /** Position samples per actor id, sorted by time. */
   tracks: Record<number, PositionSample[]>;
+  /** Raid target icon changes per actor id, sorted by time. */
+  marks?: Record<number, RaidMark[]>;
+  /** Ground markers placed during the pull. */
+  worldMarks?: WorldMark[];
 }
