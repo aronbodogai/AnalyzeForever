@@ -209,7 +209,7 @@ input[type=checkbox] { accent-color: var(--gold); }
 .hover-anchor { display: inline-flex; }
 .ench .hover-anchor, .ench-name { display: block; overflow: hidden; text-overflow: ellipsis; }
 .potions { display: inline-flex; flex-direction: column; align-items: flex-start; }
-.prep-warning.warn { color: #e0b050; }
+.prep-warning.warn, .buff-unseen { color: #e0b050; }
 .prep-warnings { display: flex; flex-direction: column; gap: 4px; margin: 6px 16px 4px; }
 .prep-warning { font-size: 13px; padding: 6px 10px; border-radius: 3px; border-left: 3px solid; background: var(--panel-2); }
 .prep-warning.bad { border-color: var(--wipe, #d05050); color: var(--text); }

@@ -74,6 +74,8 @@ export interface FightEvent {
   absorbed?: number;
   /** Target HP percent after the event, when known. */
   hp?: number;
+  /** A death that was a hunter's Feign Death. */
+  feign?: boolean;
 }
 
 export interface PositionSample {

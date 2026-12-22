@@ -2,6 +2,8 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-22, owner:** the raid buff warnings stay, but must reflect the true state. Forever's `combatantinfo` leaves out buffs cast by other players, so `src/analysis/raidBuffs.ts` reads the buff events: a buff that ends in the pull was on at the start, a buff that does not end at a first real death was not on, and casts from up to three earlier fights count while they last.
+- **2026-12-22:** one Prayer, Gift of the Wild or Arcane Brilliance reaches the whole raid in Forever, and a Greater Blessing one class (measured in log VkaXQAWMBGjPL6Y4), so proof on one player counts for the others unless the log says otherwise. Someone out of range of the cast can be shown as buffed. What the log does not show at all gets a yellow "not seen" warning instead of a red "missing".
 - **2026-12-22, owner:** the replay plays at 4× unless the visitor picks another speed.
 - **2026-12-22, owner:** the top bar no longer repeats the pull's tabs. A back button before the boss name leads to fight selection.
 - **2026-12-22, owner:** guides are kept per game version, and each pull is held against the guides of its own patch (`docs/game-versions.md`). Only guide data is versioned, not the code or the site: old logs still get new features and fixes, and a patch lists only what it changed. The patch comes from the pull's date, because Warcraft Logs does not record it.
