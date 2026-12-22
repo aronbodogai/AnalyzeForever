@@ -1,0 +1,87 @@
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { fmtTime } from '../analysis/overview';
+import { getFight, getReport, type Async } from '../data';
+import type { FightData, Report } from '../types';
+import { Overview } from '../components/Overview';
+import { Preparation } from '../components/Preparation';
+import { Gameplay } from '../components/Gameplay';
+
+export const FIGHT_TABS = ['overview', 'prep', 'gameplay', 'replay'] as const;
+export type FightTab = (typeof FIGHT_TABS)[number];
+
+const Replay = lazy(() => import('../components/Replay').then(module => ({default:module.Replay})));
+
+export function FightPage({ code, fightID, tab }: { code: string; fightID: number; tab: FightTab }) {
+  const [state, setState] = useState<Async<{ report: Report; data: FightData }>>({ status: 'loading' });
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const report = await getReport(code);
+        const fight = report.fights.find((f) => f.id === fightID);
+        if (!fight) throw new Error(`Fight ${fightID} not found in this report.`);
+        const data = await getFight(report, fight, (msg) => live && setState({ status: 'loading', msg }));
+        if (live) setState({ status: 'ok', value: { report, data } });
+      } catch (e) {
+        if (live) setState({ status: 'error', error: String((e as Error).message ?? e) });
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [code, fightID]);
+
+  const siblings = useMemo(() => {
+    if (state.status !== 'ok') return [];
+    const enc = state.value.data.fight.encounterID;
+    return state.value.report.fights.filter((f) => f.encounterID === enc);
+  }, [state]);
+
+  if (state.status === 'loading') return <div className="loading">{state.msg ?? 'Loading fight…'}</div>;
+  if (state.status === 'error') return <div className="error">{state.error}</div>;
+  const { report, data } = state.value;
+  const f = data.fight;
+  const idx = siblings.findIndex((s) => s.id === f.id);
+
+  return (
+    <div className="fight-page">
+      <div className="fight-head">
+        <div>
+          <h2>
+            {f.name} <span className={`badge ${f.kill ? 'kill' : 'wipe'}`}>{f.kill ? 'Kill' : `Wipe ${f.bossPercentage?.toFixed(1) ?? ''}%`}</span>
+          </h2>
+          <div className="muted">
+            Pull {idx + 1} of {siblings.length} · {fmtTime(f.endTime - f.startTime)} · {f.friendlyPlayers.length} players
+          </div>
+        </div>
+        <div className="pull-switch">
+          {siblings.map((s, i) => (
+            <a key={s.id} className={`pip-link ${s.kill ? 'kill' : 'wipe'} ${s.id === f.id ? 'active' : ''}`} href={`#/report/${code}/fight/${s.id}${tab === 'overview' ? '' : `/${tab}`}`} title={`Pull ${i + 1}`} aria-label={`Pull ${i + 1}, ${s.kill ? 'kill' : 'wipe'}`} aria-current={s.id === f.id ? 'page' : undefined}>
+              {i + 1}
+            </a>
+          ))}
+        </div>
+      </div>
+      <div className="tabs">
+        <a className={tab === 'overview' ? 'active' : ''} href={`#/report/${code}/fight/${f.id}`}>
+          Overview
+        </a>
+        <a className={tab === 'prep' ? 'active' : ''} href={`#/report/${code}/fight/${f.id}/prep`}>
+          Preparation
+        </a>
+        <a className={tab === 'gameplay' ? 'active' : ''} href={`#/report/${code}/fight/${f.id}/gameplay`}>
+          Gameplay
+        </a>
+        <a className={tab === 'replay' ? 'active' : ''} href={`#/report/${code}/fight/${f.id}/replay`}>
+          Positioning replay
+        </a>
+      </div>
+      {tab === 'overview' ? <Overview report={report} data={data} /> : tab === 'prep' ? <Preparation report={report} data={data} /> : tab === 'gameplay' ? <Gameplay report={report} data={data} /> : (
+        <Suspense fallback={<div className="loading">Loading replay…</div>}>
+          <Replay report={report} data={data} />
+        </Suspense>
+      )}
+    </div>
+  );
+}

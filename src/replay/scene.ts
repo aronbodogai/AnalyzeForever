@@ -1,0 +1,595 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { bossActorID, createPuckFace, markerStyle } from './markers';
+import { loadModel, loadRoom, modelFor, roomFor, toLocal, type Floor, type LoadedRoom } from './wowf';
+import { createEffects, effectDrawsLine, hasEffect } from './effects';
+import {
+  YARDS, estimatedFootprint, impactPosition, mechanicColor, positionAt, recentMechanicHits,
+  type Mechanic, type Point, type ReplayData, type mapBounds,
+} from '../analysis/replay';
+import type { Report } from '../types';
+
+export type Bounds = ReturnType<typeof mapBounds>;
+export type CameraCommand = 'raid' | 'full' | 'top';
+export type View = { position: THREE.Vector3; target: THREE.Vector3; zoom: number };
+export type CameraSync = { view?: View; listeners: Set<(view: View) => void> };
+
+export interface StageFrame {
+  time: number | null;
+  bounds: Bounds;
+  focus: Bounds;
+  mechanic?: Mechanic;
+  names: boolean;
+  trails: boolean;
+  /** Damage dealers and the add each is on. */
+  links?: { player: number; target: number }[];
+}
+
+interface ActorPin {
+  id: number;
+  group: THREE.Group;
+  radius: number;
+  height: number;
+  body: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
+  face: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+  ground: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  health: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  trail: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  label: THREE.Sprite;
+  dead: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  /** 3D model from the guide, turned to the logged facing. */
+  model?: THREE.Group;
+  turn: boolean;
+  yaw: number;
+  labelHeight: number;
+}
+
+function label(text: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 72;
+  const ctx = canvas.getContext('2d')!;
+  ctx.font = '600 30px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 8;
+  ctx.strokeText(text, 256, 36, 490);
+  ctx.fillStyle = '#f0eff2';
+  ctx.fillText(text, 256, 36, 490);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }));
+  sprite.scale.set(18, 2.5, 1);
+  sprite.renderOrder = 5;
+  return sprite;
+}
+
+export function createReplayScene(
+  host: HTMLElement, replay: ReplayData, report: Report, _chillhowl: boolean, sync: CameraSync,
+) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x07090d);
+  renderer.domElement.setAttribute('aria-hidden', 'true');
+  host.append(renderer.domElement);
+  const owned = new Set<{ dispose(): void }>();
+  const own = <T extends { dispose(): void }>(object: T): T => { owned.add(object); return object; };
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xcfdbea, 0x4b3b32, 2.0));
+  const key = new THREE.DirectionalLight(0xffe6c6, 2.3);
+  key.position.set(-25,40,15);
+  scene.add(key);
+  const camera = new THREE.OrthographicCamera(-32,32,28,-28,.1,10_000);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = false;
+  controls.minPolarAngle = Math.PI / 120;
+  controls.maxPolarAngle = Math.PI / 2.32;
+  controls.minZoom = .32;
+  controls.maxZoom = 6;
+  controls.zoomToCursor = true;
+
+  let current: StageFrame | undefined;
+  let disposed = false;
+  let applying = false;
+
+  // Barrow Deeps bosses get their real room; anything else an open floor with a grid.
+  const room = roomFor(replay.data.fight);
+  const baseMaterial = own(new THREE.MeshStandardMaterial({color:0x131a23,roughness:1}));
+  const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(1,1)),baseMaterial);
+  const grid = new THREE.GridHelper(1,12,0x354151,0x283244);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -.08;
+  scene.add(ground,grid);
+  own(grid.geometry); own(grid.material);
+  let loadedRoom: LoadedRoom | null = null;
+  let floor: Floor | null = null;
+  const roomRoot = new THREE.Group();
+  scene.add(roomRoot);
+  if (room) {
+    ground.visible = grid.visible = false;
+    void loadRoom(room,() => render()).then(loaded => {
+      if (disposed) { loaded.dispose(); return; }
+      loadedRoom = loaded;
+      floor = loaded.floor;
+      roomRoot.add(loaded.root);
+      placeRoom();
+      render();
+    }).catch(() => {
+      if (disposed) return;
+      ground.visible = grid.visible = true;
+      render();
+    });
+  }
+  /** Floor height under a report position, in yards. */
+  const floorAt = (p: Point) => {
+    if (!room || !floor) return 0;
+    const [x,z] = toLocal(room,p.x,p.y);
+    return floor.heightAt(x,z);
+  };
+  function placeRoom() {
+    if (!room || !current) return;
+    roomRoot.position.set(room.pin[0]-current.bounds.x/YARDS,0,current.bounds.y/YARDS-room.pin[1]);
+  }
+
+  const players = new Set(replay.data.fight.friendlyPlayers);
+  const bossID = bossActorID(report,replay.data.fight);
+  const bodyGeometry = own(new THREE.CylinderGeometry(1,1,.34,48));
+  const faceGeometry = own(new THREE.CircleGeometry(1,48).rotateX(-Math.PI/2));
+  const ringGeometry = own(new THREE.RingGeometry(.95,1,48));
+  const crossGeometry = own(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-.6,.1,-.6),new THREE.Vector3(.6,.1,.6),
+    new THREE.Vector3(.6,.1,-.6),new THREE.Vector3(-.6,.1,.6),
+  ]));
+  const pins: ActorPin[] = [];
+  for (const id of [...replay.data.fight.friendlyPlayers, ...replay.data.fight.enemyNPCs]) {
+    const actor = report.actors[id];
+    if (!actor || !replay.data.tracks[id]?.length) continue;
+    const player = players.has(id);
+    const marker = markerStyle(actor,id===bossID);
+    const { color, radius } = marker;
+    const height = id === bossID ? .52 : .34;
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(bodyGeometry,own(new THREE.MeshStandardMaterial({
+      color:new THREE.Color(color).multiplyScalar(.48), emissive:color, emissiveIntensity:.09,
+      roughness:.74, transparent:true,
+    })));
+    body.scale.set(radius,height/.34,radius);
+    body.position.y = height/2;
+    const puck = createPuckFace(marker);
+    const map = own(new THREE.CanvasTexture(puck.canvas));
+    map.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.Mesh(faceGeometry,own(new THREE.MeshBasicMaterial({
+      map, transparent:true, alphaTest:.02,
+    })));
+    face.position.y = height+.01;
+    face.scale.setScalar(radius);
+    void puck.ready.then(loaded => {
+      if (!loaded || disposed) return;
+      map.needsUpdate = true;
+      render();
+    });
+    const ring = new THREE.Mesh(ringGeometry,own(new THREE.MeshBasicMaterial({
+      color:0xf0c783, transparent:true, side:THREE.DoubleSide,
+    })));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = .07;
+    ring.scale.setScalar(radius+.13);
+    const health = new THREE.Line(own(new THREE.BufferGeometry()),own(new THREE.LineBasicMaterial({
+      color:0x76c99a, transparent:true,
+    })));
+    const trail = new THREE.Line(own(new THREE.BufferGeometry()),own(new THREE.LineBasicMaterial({
+      color, transparent:true, opacity:.42,
+    })));
+    const name = label(actor.name);
+    name.position.y = height+(player ? 1.65 : 2.45);
+    own(name.material.map!); own(name.material);
+    const dead = new THREE.LineSegments(crossGeometry,own(new THREE.LineBasicMaterial({ color:0xf08b88 })));
+    group.add(body,face,ring,health,name,dead);
+    if (player) {
+      // Players stay visible through walls, arches and boss models (the
+      // Umbrinoth room hides most of the raid otherwise).
+      for (const part of [body,face,ring,dead]) {
+        (part.material as THREE.Material).depthTest = false;
+        part.renderOrder = 4;
+      }
+    }
+    scene.add(group,trail);
+    const spec = modelFor(room,actor);
+    const pin: ActorPin = {
+      id,radius,height,group,body,face,ground:ring,health,trail,label:name,dead,
+      turn:spec?.turn !== false, yaw:spec?.yaw ?? 0, labelHeight:name.position.y,
+    };
+    pins.push(pin);
+    if (room && spec) {
+      void loadModel(room,spec,() => render()).then(model => {
+        if (disposed) return;
+        model.userData.baseScale = model.scale.x;
+        model.rotation.order = 'YZX';
+        pin.model = model;
+        pin.labelHeight = spec.height + 1.2;
+        name.position.y = pin.labelHeight;
+        group.add(model);
+        render();
+      }).catch(() => {});
+    }
+  }
+
+  const bossFacing = new THREE.Mesh(own(new THREE.RingGeometry(2.28,4.35,36,1,-.29,.58)),
+    own(new THREE.MeshBasicMaterial({color:0xf08b88,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false})));
+  const facingRoot = new THREE.Group();
+  bossFacing.rotation.x = -Math.PI / 2;
+  facingRoot.add(bossFacing);
+  scene.add(facingRoot);
+
+  const targetLine = new THREE.Line(own(new THREE.BufferGeometry()), own(new THREE.LineDashedMaterial({
+    color:0xe4b66b,dashSize:.73,gapSize:.42,transparent:true,opacity:.85,
+  })));
+  const footprint = new THREE.Mesh(own(new THREE.RingGeometry(.96,1,48)),own(new THREE.MeshBasicMaterial({
+    color:0xe4b66b,transparent:true,opacity:.68,side:THREE.DoubleSide,depthWrite:false,
+  })));
+  footprint.rotation.x = -Math.PI / 2;
+  scene.add(targetLine,footprint);
+  // One line per damage dealer, to the add they are on.
+  const focusShape = own(new THREE.CylinderGeometry(.11,.11,1,6));
+  const up = new THREE.Vector3(0,1,0);
+  const focusLines = new Map(replay.data.fight.friendlyPlayers.map(id => {
+    const actor = report.actors[id];
+    const line = new THREE.Mesh(focusShape,own(new THREE.MeshBasicMaterial({
+      color:actor ? markerStyle(actor,false).color : 0xffffff,transparent:true,opacity:.85,depthTest:false,
+    })));
+    line.renderOrder = 3;
+    line.visible = false;
+    scene.add(line);
+    return [id,line] as const;
+  }));
+  // How many damage dealers are on an add, above it. Made when first needed.
+  const countLabels = new Map<string,THREE.Sprite>();
+  const countLabel = (id: number,count: number) => {
+    const key = id+':'+count;
+    let sprite = countLabels.get(key);
+    if (!sprite) {
+      sprite = label(count+' on it');
+      own(sprite.material.map!); own(sprite.material);
+      scene.add(sprite);
+      countLabels.set(key,sprite);
+    }
+    return sprite;
+  };
+  const hitRing = own(new THREE.RingGeometry(1.7,2.25,48));
+  const hitRings = Array.from({length:Math.max(1, replay.data.fight.friendlyPlayers.length * 3)}, () => {
+    // Drawn over models and walls so a hit is never hidden; red enough to read on snow.
+    const hit = new THREE.Mesh(hitRing,own(new THREE.MeshBasicMaterial({
+      color:0xff4f4a,side:THREE.DoubleSide,transparent:true,opacity:.95,depthWrite:false,depthTest:false,
+    })));
+    hit.renderOrder = 6;
+    hit.rotation.x = -Math.PI / 2;
+    scene.add(hit);
+    return hit;
+  });
+  // Spell effects, weather and model poses from the guide, driven by the log.
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const effects = createEffects(scene,replay,room?.key ?? null);
+
+  const point = (p: Point, bounds: Bounds, height = .16) =>
+    new THREE.Vector3((p.x - bounds.x)/YARDS,floorAt(p)+height,-(p.y - bounds.y)/YARDS);
+
+  function render() {
+    if (!current || disposed) return;
+    const { bounds, time, mechanic, names, trails } = current;
+    const focusID = mechanic?.targetID;
+    const t = time ?? -1;
+    let bossPoint: THREE.Vector3 | undefined;
+    const capAngle = Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z);
+    for (const pin of pins) {
+      const track = replay.data.tracks[pin.id];
+      // Players and bosses are there from the pull: before their first logged position
+      // they show where they were first seen. Adds spawn later, so an add first seen
+      // more than 3 s into the pull stays hidden until then, and a dead add is cleared
+      // 5 s after it dies.
+      const add = !players.has(pin.id) && pin.id !== bossID;
+      const spawnsLater = add && Boolean(track?.length) && track![0].t > 3000;
+      const sample = positionAt(track,t) ?? (track?.length && t >= 0 && t < track[0].t && !spawnsLater
+        ? { ...track[0], quality: 'interpolated' as const } : null);
+      const lastChange = (replay.actorChanges.get(pin.id) ?? []).filter(e=>e.t<=t).at(-1);
+      const cleared = add && lastChange?.type === 'death' && t - lastChange.t > 5000;
+      pin.group.visible = Boolean(sample) && !cleared;
+      pin.trail.visible = false;
+      if (!sample || cleared) continue;
+      const isBoss = pin.id === bossID;
+      const dead = lastChange?.type === 'death';
+      const stale = sample.quality === 'last seen' && t - sample.t > 4000;
+      pin.group.position.copy(point(sample,bounds,0));
+      pin.body.visible = !dead && !pin.model;
+      pin.face.visible = !dead && !pin.model;
+      if (pin.model) {
+        // Dead models stay, fallen over by the death pose.
+        pin.model.visible = true;
+        // Logged facing is hundredths of a radian, clockwise from east; models face +x.
+        let yaw = pin.model.userData.yaw ?? pin.yaw;
+        if (pin.turn && sample.facing != null) yaw = -sample.facing/(replay.tracksInRadians ? 1 : 100);
+        else if (!pin.turn) yaw = pin.yaw;
+        pin.model.userData.yaw = yaw;
+        const pose = effects.poseAt(pin.id,t);
+        const jitter = reducedMotion.matches ? 0 : pose.shake*.08;
+        pin.model.rotation.set(pose.roll,yaw+pose.spin,pose.lean);
+        pin.model.position.set(Math.cos(yaw)*pose.fwd + Math.sin(t*.05)*jitter,pose.dy-pose.sink,
+          -Math.sin(yaw)*pose.fwd + Math.cos(t*.043)*jitter);
+        pin.model.scale.setScalar(pin.model.userData.baseScale*pose.sc);
+      }
+      pin.face.rotation.y = capAngle;
+      pin.ground.visible = !dead && pin.id === focusID;
+      pin.dead.visible = dead;
+      const enemy = !players.has(pin.id);
+      pin.label.visible = names || isBoss || pin.id === focusID || (enemy && !pin.model);
+      pin.body.material.opacity = stale ? .32 : 1;
+      pin.face.material.opacity = stale ? .45 : 1;
+      pin.ground.material.opacity = stale ? .32 : 1;
+      pin.label.material.opacity = stale ? .56 : 1;
+      pin.health.visible = !dead && sample.hp != null && !stale;
+      if (pin.health.visible) {
+        const arc = Math.max(0,Math.min(1,sample.hp! / 100));
+        const hpRadius = pin.radius+.26;
+        const arcPoints = Array.from({length:21},(_,i) => new THREE.Vector3(
+          Math.cos(arc * Math.PI * 2 * i/20) * hpRadius,.075,Math.sin(arc * Math.PI * 2 * i/20) * hpRadius,
+        ));
+        pin.health.geometry.setFromPoints(arcPoints);
+        pin.health.material.color.setHex(arc > .5 ? 0x76c99a : arc > .25 ? 0xe4b66b : 0xf08b88);
+      }
+      if (trails && !stale && !dead && players.has(pin.id)) {
+        const positions: THREE.Vector3[] = [];
+        for (let i=0; i<=12; i++) {
+          const old = positionAt(replay.data.tracks[pin.id],t - (12-i)*180);
+          if (!old || old.quality === 'last seen') positions.length = 0;
+          else positions.push(point(old,bounds,.035));
+        }
+        if (positions.length > 1) {
+          pin.trail.geometry.setFromPoints(Array.from({length:13},(_,i)=>positions[Math.min(i,positions.length-1)]));
+          pin.trail.visible = true;
+          pin.trail.frustumCulled = false;
+        }
+      }
+      if (!isBoss) continue;
+      bossPoint = pin.group.position;
+      const radians = (sample.facing ?? 0) / (replay.tracksInRadians ? 1 : 100);
+      facingRoot.position.copy(bossPoint);
+      facingRoot.position.y += .09;
+      facingRoot.rotation.y = -radians;
+      facingRoot.visible = sample.facing !== undefined && !stale;
+    }
+    if (!bossPoint) facingRoot.visible = false;
+
+    for (const line of focusLines.values()) line.visible = false;
+    for (const sprite of countLabels.values()) sprite.visible = false;
+    const attackers = new Map<number,number>();
+    for (const link of current.links ?? []) attackers.set(link.target,(attackers.get(link.target) ?? 0)+1);
+    for (const [id,count] of attackers) {
+      const pin = pins.find(other => other.id === id);
+      if (!pin?.group.visible) continue;
+      const sprite = countLabel(id,count);
+      sprite.position.copy(pin.group.position);
+      sprite.position.y += pin.labelHeight+(pin.label.visible ? 1.9 : 0);
+      sprite.visible = true;
+    }
+    for (const link of current.links ?? []) {
+      const line = focusLines.get(link.player);
+      const from = pins.find(pin => pin.id === link.player)?.group, to = pins.find(pin => pin.id === link.target)?.group;
+      if (!line || !from?.visible || !to?.visible) continue;
+      const start = from.position.clone().setY(from.position.y+.5);
+      const along = to.position.clone().setY(to.position.y+1).sub(start);
+      const length = along.length();
+      if (length < .1) continue;
+      line.position.copy(start).addScaledVector(along,.5);
+      line.scale.set(1,length,1);
+      line.quaternion.setFromUnitVectors(up,along.normalize());
+      line.visible = true;
+    }
+
+    const castActive = mechanic && time != null && t >= mechanic.start &&
+      t <= (mechanic.end ?? mechanic.success ?? mechanic.start + 1000) + 850;
+    const estimated = castActive ? estimatedFootprint(replay,mechanic) : null;
+    const target = castActive && mechanic.targetID != null
+      ? positionAt(replay.data.tracks[mechanic.targetID],mechanic.start) : null;
+    const castSource = castActive ? positionAt(replay.data.tracks[mechanic.sourceID],t) : null;
+    targetLine.visible = Boolean(target && target.quality !== 'last seen' && castSource && castSource.quality !== 'last seen')
+      && !effectDrawsLine(mechanic!.abilityID);
+    if (targetLine.visible && target && castSource && mechanic) {
+      targetLine.material.color.set(mechanicColor(mechanic.abilityID));
+      targetLine.geometry.setFromPoints([point(castSource,bounds,1.3),point(target,bounds,.15)]);
+      targetLine.computeLineDistances();
+      targetLine.frustumCulled = false;
+    }
+    footprint.visible = Boolean(estimated) && !hasEffect(mechanic!.abilityID);
+    if (estimated) {
+      footprint.position.copy(point(estimated.position,bounds,.12));
+      footprint.scale.set(estimated.radius,estimated.radius,1);
+    }
+    // Red: hits from a listed cast. Amber: hazards no cast explains (pools, totems, adds).
+    type Impact = {position:Point; age:number; id:number; hitAt:number};
+    const impacts = new Map<number,Impact>();
+    const hazards = new Map<number,Impact>();
+    const pulses = new Map<number,Impact>();
+    if (time != null) {
+      for (const [list, into] of [[replay.mechanicHits, impacts], [replay.hazardHits, hazards], [replay.pulseHits, pulses]] as const) {
+        for (const event of recentMechanicHits(replay,t,1150,list)) {
+          const position = impactPosition(replay,event);
+          if (position) into.set(event.targetID,{position,age:(t-event.t)/1150,id:event.targetID,hitAt:event.t});
+        }
+      }
+    }
+    const points = [...[...impacts.values()].map(impact => ({...impact, kind:0})),
+      ...[...hazards.values()].map(impact => ({...impact, kind:1})),
+      ...[...pulses.values()].map(impact => ({...impact, kind:2}))];
+    // Development only: lets an in-browser check confirm each drawn ring sits on the hit player.
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__replayProbe = {
+      t, rings: points.map(impact => ({ kind: impact.kind, id: impact.id, hitAt: impact.hitAt, at: point(impact.position,bounds,0),
+        then: (() => { const p = positionAt(replay.data.tracks[impact.id],impact.hitAt); return p ? point(p,bounds,0) : null; })() })),
+      pins: pins.filter(pin => pin.group.visible).map(pin => ({ id: pin.id, at: pin.group.position.clone() })),
+    };
+    hitRings.forEach((hit,i) => {
+      const impact = points[i];
+      hit.visible = Boolean(impact);
+      if (!impact) return;
+      // Red: hit from a listed cast. Amber: hazard. Violet, small and faint: raid-wide pulse.
+      hit.material.color.set([0xff4f4a,0xffb43c,0xa98bff][impact.kind]);
+      hit.position.copy(point(impact.position,bounds,[.23,.21,.19][impact.kind]));
+      const motion = reducedMotion.matches ? 0 : impact.age;
+      const pulse = impact.kind === 2;
+      hit.scale.setScalar((pulse ? .62 : 1)+motion*(pulse ? .3 : .78));
+      hit.material.opacity = (pulse ? .55 : .95)-motion*(pulse ? .4 : .73);
+    });
+    const fx = effects.frame({
+      time:t, reducedMotion:reducedMotion.matches,
+      posOf:(id,at) => { const p = positionAt(replay.data.tracks[id],at); return p ? point(p,bounds,0) : null; },
+      hitAt:event => { const p = impactPosition(replay,event); return p ? point(p,bounds,0) : null; },
+      ground:p => point(p,bounds,0),
+      facingOf:(id,at) => { const p = positionAt(replay.data.tracks[id],at); return p?.facing == null ? null : p.facing/(replay.tracksInRadians ? 1 : 100); },
+    });
+    // A short camera shake on heavy hits, undone right after the frame is drawn.
+    camera.position.x += fx.shake.x; camera.position.z += fx.shake.y;
+    renderer.render(scene,camera);
+    camera.position.x -= fx.shake.x; camera.position.z -= fx.shake.y;
+  }
+
+  function applyCamera(view: View) {
+    applying = true;
+    camera.position.copy(view.position);
+    controls.target.copy(view.target);
+    camera.zoom = view.zoom;
+    camera.updateProjectionMatrix();
+    controls.update();
+    applying = false;
+    render();
+  }
+
+  function shareCamera() {
+    if (applying || disposed) return;
+    sync.view = {position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom};
+    for (const listener of sync.listeners) if (listener !== applyCamera) listener(sync.view);
+    render();
+  }
+  sync.listeners.add(applyCamera);
+  controls.addEventListener('change',shareCamera);
+
+  function reset(action: CameraCommand = 'raid') {
+    if (!current) return;
+    const span = current.bounds.span;
+    const topDown = action === 'top';
+    const target = topDown ? controls.target.clone() : point(current.focus,current.bounds,0);
+    const zoom = topDown ? camera.zoom : span/current.focus.span;
+    controls.maxZoom = Math.max(6,zoom*2);
+    const offset = action === 'raid' && sync.view
+      ? camera.position.clone().sub(controls.target)
+      : new THREE.Vector3(topDown ? 0 : span*.49,span*(topDown ? 1.55 : 1.42),span*(topDown ? .024 : .77));
+    if (action === 'raid') {
+      // The cast bar and hit labels cover the bottom of the stage, so frame the
+      // raid a little above centre: move the target toward the camera on the ground.
+      const down = new THREE.Vector3(offset.x,0,offset.z);
+      if (down.lengthSq() < 1e-6) down.set(0,0,1);
+      target.add(down.normalize().multiplyScalar(current.focus.span*.1));
+    }
+    const view = {position:target.clone().add(offset),target,zoom};
+    applyCamera(view);
+    shareCamera();
+  }
+
+  function resize() {
+    if (!current || disposed) return;
+    const width = Math.max(1,host.clientWidth);
+    const height = Math.max(1,host.clientHeight);
+    const span = current.bounds.span;
+    const aspect = width / height;
+    controls.maxZoom = Math.max(6,span/current.focus.span*2);
+    const horizontal = span/2 * Math.max(1,aspect);
+    const vertical = span/2 * Math.max(1,1/aspect);
+    camera.left = -horizontal; camera.right = horizontal;
+    camera.top = vertical; camera.bottom = -vertical;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width,height,false);
+    render();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+
+  // Development probe for checking framing across a whole fight from the browser console:
+  // how many visible players are inside the view, and how large a yard is on screen.
+  if (import.meta.env.DEV) {
+    const probes = ((window as unknown as {__replayProbes?: (() => unknown)[]}).__replayProbes ??= []);
+    probes.length = 0;
+    probes.push(() => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const screen = new THREE.Vector3();
+      let inside = 0, total = 0;
+      const boss = pins.find(pin => pin.id === bossID);
+      let bossInside: boolean | null = null;
+      for (const pin of pins) {
+        if (!pin.group.visible) continue;
+        screen.copy(pin.group.position).project(camera);
+        const ok = Math.abs(screen.x) <= 1 && Math.abs(screen.y) <= 1;
+        if (pin === boss) bossInside = ok;
+        if (!players.has(pin.id)) continue;
+        total++; if (ok) inside++;
+      }
+      return { inside, total, bossInside, pixelsPerYard: rect.width*camera.zoom/(camera.right-camera.left) };
+    });
+  }
+
+  return {
+    update(frame: StageFrame) {
+      const first = !current;
+      const changed = current?.bounds !== frame.bounds;
+      current = frame;
+      if (changed) {
+        const scale = Math.max(50,Math.ceil(frame.bounds.span/10)*10);
+        ground.scale.set(scale,scale,1);
+        grid.scale.set(scale,1,scale);
+        placeRoom();
+        resize();
+      }
+      if (first) {
+        if (sync.view) applyCamera(sync.view);
+        else reset();
+      }
+      render();
+    },
+    reset,
+    actorAt(clientX: number,clientY: number) {
+      const time = current?.time;
+      if (time == null) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      const screen = new THREE.Vector3();
+      let nearest: number | null = null;
+      let nearestDistance = Infinity;
+      const pixelsPerYard = rect.width * camera.zoom / (camera.right-camera.left);
+      for (const pin of pins) {
+        if (!pin.group.visible) continue;
+        screen.copy(pin.group.position);
+        screen.y += pin.height;
+        screen.project(camera);
+        const x = rect.left + (screen.x+1)*rect.width/2;
+        const y = rect.top + (1-screen.y)*rect.height/2;
+        const distance = Math.hypot(x-clientX,y-clientY);
+        if (distance < nearestDistance && distance <= pin.radius*pixelsPerYard+5) {
+          nearest = pin.id;
+          nearestDistance = distance;
+        }
+      }
+      return nearest;
+    },
+    dispose() {
+      disposed = true;
+      observer.disconnect();
+      controls.dispose();
+      sync.listeners.delete(applyCamera);
+      loadedRoom?.dispose();
+      effects.dispose();
+      for (const pin of pins) if (pin.model) pin.model.traverse(object => {
+        if (object instanceof THREE.Mesh) { object.geometry.dispose(); (object.material as THREE.Material).dispose(); }
+      });
+      for (const resource of owned) resource.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    },
+  };
+}

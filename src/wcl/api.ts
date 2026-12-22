@@ -1,0 +1,410 @@
+// Warcraft Logs v2 GraphQL client. Uses the user endpoint (token from PKCE login).
+import type { Ability, Actor, Fight, FightData, FightEvent, PositionSample, Report } from '../types';
+import { getToken, type Host } from './auth';
+
+/** Flavor host from a pasted link: www, classic, forever, sod, fresh, ... */
+export function parseReportHost(input: string): Host {
+  const m = input.match(/https?:\/\/([a-z]+)\.warcraftlogs\.com/i);
+  return m ? m[1].toLowerCase() : 'www';
+}
+
+// Which host a report code lives on (remembered from the pasted link).
+export function setReportHost(code: string, host: Host) {
+  localStorage.setItem(`af.host.${code}`, host);
+}
+export function reportHost(code: string): Host {
+  return localStorage.getItem(`af.host.${code}`) || 'www';
+}
+
+/** Pulls the report code out of a pasted link or returns the input if it already is one. */
+export function parseReportCode(input: string): string | null {
+  const s = input.trim();
+  const m = s.match(/reports\/([a-zA-Z0-9]{16})/);
+  if (m) return m[1];
+  if (/^[a-zA-Z0-9]{16}$/.test(s)) return s;
+  return null;
+}
+
+/** Optional ?fight= value from a pasted link ("last" or a number). */
+export function parseFightParam(input: string): string | null {
+  const m = input.match(/[?&#]fight=([a-z0-9]+)/i);
+  return m ? m[1] : null;
+}
+
+export class NotSignedIn extends Error {
+  constructor(public host: Host) {
+    super(`Not signed in to ${host}.warcraftlogs.com.`);
+  }
+}
+
+// Some flavor hosts (e.g. forever) sign you in but serve no /api/v2 of their
+// own (404). Their tokens work on the www API, which can read any report.
+const HOSTS_WITH_API = new Set(['www', 'classic']);
+function apiHost(host: Host): Host {
+  return HOSTS_WITH_API.has(host) ? host : 'www';
+}
+
+async function gql<T>(host: Host, query: string, variables: Record<string, unknown>): Promise<T> {
+  const token = getToken(host);
+  if (!token) throw new NotSignedIn(host);
+  const res = await fetch(`https://${apiHost(host)}.warcraftlogs.com/api/v2/user`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!res.ok) throw new Error(`Warcraft Logs API error ${res.status}`);
+  const json = await res.json();
+  if (json.errors?.length) throw new Error(json.errors.map((e: { message: string }) => e.message).join('; '));
+  return json.data as T;
+}
+
+const REPORT_QUERY = /* GraphQL */ `
+  query Report($code: String!) {
+    reportData {
+      report(code: $code) {
+        code
+        title
+        startTime
+        owner { name }
+        zone { name }
+        fights(killType: Encounters) {
+          id name encounterID kill startTime endTime
+          bossPercentage difficulty size
+          friendlyPlayers enemyNPCs { id }
+          boundingBox { minX maxX minY maxY }
+          maps { id }
+        }
+        masterData {
+          actors { id name type subType petOwner gameID }
+          abilities { gameID name icon type }
+        }
+      }
+    }
+  }
+`;
+
+interface RawReport {
+  code: string;
+  title: string;
+  startTime: number;
+  owner?: { name: string };
+  zone?: { name: string };
+  fights: (Omit<Fight, 'enemyNPCs' | 'mapIDs'> & { enemyNPCs: { id: number }[]; maps: { id: number }[] })[];
+  masterData: { actors: Actor[]; abilities: Ability[] };
+}
+
+const reportCache = new Map<string, Promise<Report>>();
+
+export function loadReport(code: string): Promise<Report> {
+  if (!reportCache.has(code)) {
+    const p = gql<{ reportData: { report: RawReport | null } }>(reportHost(code), REPORT_QUERY, { code }).then(({ reportData }) => {
+      const r = reportData.report;
+      if (!r) throw new Error('Report not found or private.');
+      const actors: Record<number, Actor> = {};
+      for (const a of r.masterData.actors) actors[a.id] = a;
+      const abilities: Record<number, Ability> = {};
+      for (const a of r.masterData.abilities) abilities[a.gameID] = a;
+      return {
+        code: r.code,
+        title: r.title,
+        startTime: r.startTime,
+        owner: r.owner?.name,
+        zone: r.zone?.name,
+        actors,
+        abilities,
+        fights: r.fights.map((f) => ({
+          ...f,
+          friendlyPlayers: f.friendlyPlayers ?? [],
+          enemyNPCs: (f.enemyNPCs ?? []).map((e) => e.id),
+          mapIDs: (f.maps ?? []).map((m) => m.id),
+        })),
+      } satisfies Report;
+    });
+    p.catch(() => reportCache.delete(code));
+    reportCache.set(code, p);
+  }
+  return reportCache.get(code)!;
+}
+
+const EVENTS_QUERY = /* GraphQL */ `
+  query Events($code: String!, $fight: Int!, $start: Float!, $end: Float!) {
+    reportData {
+      report(code: $code) {
+        events(
+          fightIDs: [$fight]
+          startTime: $start
+          endTime: $end
+          includeResources: true
+          limit: 10000
+        ) {
+          data
+          nextPageTimestamp
+        }
+      }
+    }
+  }
+`;
+
+// Shape of one raw WCL event (only the fields we read).
+interface RawEvent {
+  timestamp: number;
+  type: string;
+  sourceID?: number;
+  targetID?: number;
+  abilityGameID?: number;
+  amount?: number;
+  absorbed?: number;
+  hitPoints?: number;
+  maxHitPoints?: number;
+  x?: number;
+  y?: number;
+  facing?: number;
+  /** 1 = x/y/hitPoints describe the source, 2 = the target. */
+  resourceActor?: number;
+  /** Which copy of an NPC this is, when several share one actor id (adds). */
+  sourceInstance?: number;
+  targetInstance?: number;
+}
+
+/**
+ * WCL gives every copy of the same NPC one actor id and tells them apart only by
+ * sourceInstance / targetInstance. Copies past the first get their own id here, so
+ * each add keeps its own position track instead of all of them sharing one.
+ */
+const INSTANCE_BASE = 1_000_000;
+export const instanceID = (id: number, instance?: number) =>
+  instance && instance > 1 && id >= 0 ? INSTANCE_BASE + id * 1000 + instance : id;
+export const baseActorID = (id: number) => id >= INSTANCE_BASE ? Math.floor((id - INSTANCE_BASE) / 1000) : id;
+
+const KEEP = new Set(['damage', 'heal', 'cast', 'begincast', 'applybuff', 'removebuff', 'applydebuff', 'removedebuff', 'death', 'resurrect']);
+
+async function fetchAllEvents(
+  code: string,
+  fight: Fight,
+  onProgress?: (pct: number) => void,
+): Promise<RawEvent[]> {
+  const out: RawEvent[] = [];
+  let start = fight.startTime;
+  const span = fight.endTime - fight.startTime || 1;
+  for (let page = 0; page < 200; page++) {
+    const data = await gql<{ reportData: { report: { events: { data: RawEvent[]; nextPageTimestamp: number | null } } } }>(
+      reportHost(code),
+      EVENTS_QUERY,
+      { code, fight: fight.id, start, end: fight.endTime },
+    );
+    const ev = data.reportData.report.events;
+    out.push(...ev.data);
+    if (!ev.nextPageTimestamp) break;
+    start = ev.nextPageTimestamp;
+    onProgress?.((start - fight.startTime) / span);
+  }
+  return out;
+}
+
+const fightCache = new Map<string, Promise<FightData>>();
+
+export function loadFight(report: Report, fight: Fight, onProgress?: (msg: string) => void): Promise<FightData> {
+  const key = `${report.code}:${fight.id}`;
+  if (!fightCache.has(key)) {
+    const p = (async () => {
+      // With dataType All, WCL ignores hostilityType and returns every event
+      // (friendly and enemy) in one stream, so one pass is enough.
+      onProgress?.('Loading events…');
+      const all = await fetchAllEvents(report.code, fight, (x) =>
+        onProgress?.(`Loading events… ${Math.round(x * 100)}%`),
+      );
+      const data = normalize(fight, all);
+      // Each extra add copy is listed as an actor of its own, named like the first.
+      for (const id of data.fight.enemyNPCs) {
+        const base = report.actors[baseActorID(id)];
+        if (id !== baseActorID(id) && base && !report.actors[id]) report.actors[id] = { ...base, id };
+      }
+      return data;
+    })();
+    p.catch(() => fightCache.delete(key));
+    fightCache.set(key, p);
+  }
+  return fightCache.get(key)!;
+}
+
+/** Turns raw WCL events into our event list + per-actor position tracks. */
+export function normalize(fight: Fight, raw: RawEvent[]): FightData {
+  raw.sort((a, b) => a.timestamp - b.timestamp);
+  const events: FightEvent[] = [];
+  const tracks: Record<number, PositionSample[]> = {};
+  for (const r of raw) {
+    const t = r.timestamp - fight.startTime;
+    if (r.x !== undefined && r.y !== undefined) {
+      const who = r.resourceActor === 2 ? instanceID(r.targetID ?? -1, r.targetInstance) : instanceID(r.sourceID ?? -1, r.sourceInstance);
+      if (who !== undefined && who >= 0) {
+        const track = (tracks[who] ??= []);
+        const last = track[track.length - 1];
+        // Drop near-duplicate samples to keep tracks small.
+        if (!last || t - last.t > 150 || last.x !== r.x || last.y !== r.y ||
+            last.facing !== r.facing || (r.maxHitPoints && r.hitPoints !== undefined && last.hp !== (100 * r.hitPoints) / r.maxHitPoints)) {
+          track.push({
+            t,
+            x: r.x,
+            y: r.y,
+            facing: r.facing,
+            hp: r.maxHitPoints ? (100 * (r.hitPoints ?? 0)) / r.maxHitPoints : undefined,
+          });
+        }
+      }
+    }
+    if (!KEEP.has(r.type)) continue;
+    events.push({
+      t,
+      type: r.type as FightEvent['type'],
+      sourceID: instanceID(r.sourceID ?? -1, r.sourceInstance),
+      targetID: instanceID(r.targetID ?? -1, r.targetInstance),
+      abilityID: r.abilityGameID ?? 0,
+      position: r.resourceActor === 2 && r.x !== undefined && r.y !== undefined ? { x: r.x, y: r.y } : undefined,
+      amount: r.amount,
+      absorbed: r.absorbed,
+      hp:
+        r.resourceActor === 2 && r.maxHitPoints ? (100 * (r.hitPoints ?? 0)) / r.maxHitPoints : undefined,
+    });
+  }
+  // Extra add copies join the fight's enemy list after their first copy.
+  const enemies = new Set(fight.enemyNPCs);
+  const copies = new Set<number>();
+  for (const e of events) for (const id of [e.sourceID, e.targetID]) {
+    if (id !== baseActorID(id) && enemies.has(baseActorID(id))) copies.add(id);
+  }
+  for (const id of Object.keys(tracks).map(Number)) {
+    if (id !== baseActorID(id) && enemies.has(baseActorID(id))) copies.add(id);
+  }
+  const enemyNPCs = [...fight.enemyNPCs, ...[...copies].sort((a, b) => a - b)];
+  return { fight: { ...fight, enemyNPCs }, events, tracks };
+}
+
+/** Icon URL for an ability icon file name from masterData. */
+export function iconUrl(icon?: string): string | undefined {
+  if (!icon) return undefined;
+  const name = icon.replace(/\.(jpg|png)$/, '');
+  return `https://assets.rpglogs.com/img/warcraft/abilities/${name}.jpg`;
+}
+
+// ---------- Preparation (gear, enchants, buffs at pull) ----------
+
+/** One equipped item as Warcraft Logs reports it at the pull. */
+export interface GearItem {
+  id: number;
+  slot: number;
+  name?: string;
+  icon?: string;
+  quality?: number;
+  itemLevel?: number;
+  permanentEnchant?: number;
+  permanentEnchantName?: string;
+  temporaryEnchant?: number;
+  temporaryEnchantName?: string;
+}
+
+/** An aura a player had when the pull started (from the combatantinfo event). */
+export interface PullAura {
+  source: number;
+  ability: number;
+  name: string;
+  icon?: string;
+  stacks?: number;
+}
+
+export interface PlayerPrep {
+  id: number;
+  name: string;
+  className: string;
+  spec?: string;
+  /** Role as Warcraft Logs assigned it for this fight. */
+  role: 'tank' | 'healer' | 'dps';
+  itemLevel?: number;
+  gear: GearItem[];
+  auras: PullAura[];
+  /** Character sheet values the game logged at the pull. Hit chance is not among them. */
+  stats?: PlayerStats;
+}
+
+export interface PlayerStats {
+  strength: number;
+  agility: number;
+  stamina: number;
+  intellect: number;
+  spirit: number;
+  armor: number;
+  critMelee: number;
+  critRanged: number;
+  critSpell: number;
+  hasteMelee: number;
+  hasteSpell: number;
+  dodge: number;
+  parry: number;
+  block: number;
+}
+
+const STAT_KEYS: (keyof PlayerStats)[] = ['strength', 'agility', 'stamina', 'intellect', 'spirit', 'armor', 'critMelee', 'critRanged', 'critSpell', 'hasteMelee', 'hasteSpell', 'dodge', 'parry', 'block'];
+
+const PREP_QUERY = /* GraphQL */ `
+  query Prep($code: String!, $fight: Int!) {
+    reportData {
+      report(code: $code) {
+        playerDetails(fightIDs: [$fight], includeCombatantInfo: true)
+        events(fightIDs: [$fight], dataType: CombatantInfo, startTime: 0, endTime: 1e13, limit: 1000) { data }
+      }
+    }
+  }
+`;
+
+interface RawPlayerDetail {
+  id: number;
+  name: string;
+  type: string;
+  specs?: { spec: string; count: number }[];
+  maxItemLevel?: number;
+  combatantInfo?: { gear?: GearItem[] };
+}
+
+const prepCache = new Map<string, Promise<PlayerPrep[]>>();
+
+/**
+ * Gear, enchants and pull-time auras per player. The gear (with enchant names)
+ * comes from playerDetails; the auras come from each player's combatantinfo
+ * event, which the game writes when the encounter starts.
+ */
+export function loadPreparation(code: string, fightID: number): Promise<PlayerPrep[]> {
+  const key = `${code}:${fightID}`;
+  if (!prepCache.has(key)) {
+    const p = gql<{
+      reportData: { report: { playerDetails: { data: { playerDetails: Record<string, RawPlayerDetail[]> } }; events: { data: ({ sourceID: number; auras?: PullAura[] } & Partial<Record<keyof PlayerStats, number>>)[] } } };
+    }>(reportHost(code), PREP_QUERY, { code, fight: fightID }).then(({ reportData }) => {
+      const { playerDetails, events } = reportData.report;
+      const auras = new Map<number, PullAura[]>();
+      const stats = new Map<number, PlayerStats>();
+      for (const c of events.data) {
+        auras.set(c.sourceID, c.auras ?? []);
+        if (c.strength !== undefined) stats.set(c.sourceID, Object.fromEntries(STAT_KEYS.map((k) => [k, c[k] ?? 0])) as unknown as PlayerStats);
+      }
+      const roles: Record<string, PlayerPrep['role']> = { tanks: 'tank', healers: 'healer', dps: 'dps' };
+      const out: PlayerPrep[] = [];
+      for (const [group, list] of Object.entries(playerDetails.data.playerDetails ?? {})) {
+        for (const p of list ?? []) {
+          out.push({
+            id: p.id,
+            name: p.name,
+            className: p.type,
+            spec: p.specs?.[0]?.spec,
+            role: roles[group] ?? 'dps',
+            itemLevel: p.maxItemLevel,
+            gear: p.combatantInfo?.gear ?? [],
+            auras: auras.get(p.id) ?? [],
+            stats: stats.get(p.id),
+          });
+        }
+      }
+      return out;
+    });
+    p.catch(() => prepCache.delete(key));
+    prepCache.set(key, p);
+  }
+  return prepCache.get(key)!;
+}

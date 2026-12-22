@@ -1,0 +1,253 @@
+{
+ "source": "https://wowfguides.com/barrow-deeps/",
+ "bosses": {
+  "chillhowl": {
+   "name": "Chillhowl",
+   "dir": "3d/chillhowl/",
+   "origin": [
+    20.9,
+    -19.5
+   ],
+   "boss": "chillhowl.json",
+   "files": [
+    "chillhowl.json"
+   ]
+  },
+  "tangleclaw": {
+   "name": "Elder Tangleclaw",
+   "dir": "3d/tangleclaw/",
+   "origin": [
+    15.0,
+    -0.2
+   ],
+   "boss": "tangleclaw.json",
+   "files": [
+    "earthtotem.json",
+    "firetotem.json",
+    "rumbler.json",
+    "tangleclaw.json",
+    "watertotem.json",
+    "windtotem.json"
+   ]
+  },
+  "amethrax": {
+   "name": "Amethrax",
+   "dir": "3d/amethrax/",
+   "origin": [
+    -10.0,
+    -34.8
+   ],
+   "boss": "amethrax.json",
+   "files": [
+    "amethrax.json",
+    "crystal.json"
+   ]
+  },
+  "khalith": {
+   "name": "Khalith the Dreadspinner",
+   "dir": "3d/khalith/",
+   "origin": [
+    2.6,
+    -13.5
+   ],
+   "boss": "arrax.json",
+   "files": [
+    "arrax.json",
+    "gallows.json",
+    "khalith.json"
+   ]
+  },
+  "well": {
+   "name": "Well of Sorrow",
+   "dir": "3d/well/",
+   "origin": [
+    11.1,
+    -0.2
+   ],
+   "boss": "well.json",
+   "files": [
+    "tear.json",
+    "well.json"
+   ]
+  },
+  "dellynar": {
+   "name": "Del'lynar Songwood",
+   "dir": "3d/dellynar/",
+   "origin": [
+    0.0,
+    0.0
+   ],
+   "boss": "dellynar.json",
+   "files": [
+    "dellynar.json"
+   ]
+  },
+  "ravus": {
+   "name": "Ravus and Darlissa",
+   "dir": "3d/ravus/",
+   "origin": [
+    0.0,
+    0.0
+   ],
+   "boss": "ravus.json",
+   "files": [
+    "darlissa.json",
+    "ravus.json"
+   ]
+  },
+  "sonya": {
+   "name": "Sonya Darkhallow",
+   "dir": "3d/sonya/",
+   "origin": [
+    0.0,
+    0.0
+   ],
+   "boss": "sonya.json",
+   "files": [
+    "effigy.json",
+    "sonya.json",
+    "spirit.json"
+   ]
+  },
+  "umbrinoth": {
+   "name": "Umbrinoth",
+   "dir": "3d/umbrinoth/",
+   "origin": [
+    0.0,
+    0.0
+   ],
+   "boss": "umbrinoth.json",
+   "files": [
+    "felguard.json",
+    "felhunter.json",
+    "felimp.json",
+    "infernal.json",
+    "umbrinoth.json"
+   ]
+  }
+ },
+ "pins": {
+  "chillhowl": [
+   -232,
+   800,
+   595.4
+  ],
+  "tangleclaw": [
+   21,
+   417,
+   639.3
+  ],
+  "amethrax": [
+   15,
+   790,
+   639.8
+  ],
+  "khalith": [
+   -285,
+   1200,
+   529.3
+  ],
+  "well": [
+   -590,
+   1004,
+   660.3
+  ],
+  "dellynar": [
+   101.3,
+   982.0,
+   523.9
+  ],
+  "ravus": [
+   115.5,
+   574.5,
+   523.8
+  ],
+  "sonya": [
+   447.5,
+   1044,
+   542.1
+  ],
+  "umbrinoth": [
+   450.0,
+   1352.0,
+   542.3
+  ]
+ },
+ "abilityArt": {
+  "chillhowl": {
+   "Rime Slam": "img/chillhowl/rime.jpg",
+   "Stalagmite Upheaval": "img/chillhowl/stalag.jpg",
+   "Snowlder Toss": "img/chillhowl/snowlder.jpg",
+   "Frigid Squall": "img/chillhowl/squall.jpg",
+   "Furious Smash": "img/chillhowl/smash.jpg",
+   "Snowdrift": "img/chillhowl/snowdrift.jpg",
+   "Bitter Cold": "img/chillhowl/bitter.jpg"
+  },
+  "tangleclaw": {
+   "Chain Lightning": "img/tangleclaw/chain.jpg",
+   "Summon Totem": "img/tangleclaw/summon.jpg",
+   "Flame Nova": "img/tangleclaw/fire.jpg",
+   "Crushing Waters": "img/tangleclaw/water.jpg",
+   "Furious Assault": "img/tangleclaw/wind.jpg",
+   "Call of the Earth": "img/tangleclaw/earth.jpg",
+   "Totemic Resurgence": "img/tangleclaw/resurgence.jpg"
+  },
+  "amethrax": {
+   "Geode Pulse": "img/amethrax/geode.jpg",
+   "Amethyst Attunement": "img/amethrax/attune.jpg",
+   "Crystal Breaker": "img/amethrax/breaker.jpg",
+   "Amethyst Expulsion": "img/amethrax/expulsion.jpg",
+   "Unstable Amethyst": "img/amethrax/unstable.jpg"
+  },
+  "khalith": {
+   "Fixate": "img/khalith/fixate.jpg",
+   "Coiled Gallows": "img/khalith/gallows.jpg",
+   "Dreadful Pierce": "img/khalith/pierce.jpg",
+   "Ruinous Blight": "img/khalith/blight.jpg"
+  },
+  "well": {
+   "Power Overwhelming": "img/well/po.jpg",
+   "Summon Tears": "img/well/tears.jpg",
+   "Fel Drenched": "img/well/fel.jpg",
+   "Merciless Flood": "img/well/flood.jpg",
+   "Hydraulic Press": "img/well/press.jpg"
+  },
+  "dellynar": {
+   "Arcane Orb": "img/dellynar/orb.jpg",
+   "Arcane Vulnerability": "img/dellynar/vuln.jpg",
+   "Runic Tempest": "img/dellynar/tempest.jpg",
+   "Inexorable Advance": "img/dellynar/advance.jpg",
+   "Time Stop": "img/dellynar/timestop.jpg",
+   "Arcane Cascade": "img/dellynar/cascade.jpg"
+  },
+  "ravus": {
+   "Love Crazed": "img/ravus/crazed.jpg",
+   "Ravish": "img/ravus/ravish.jpg",
+   "Passion Nova": "img/ravus/nova.jpg",
+   "Out With a Bang": "img/ravus/bang.jpg",
+   "Primal Attraction": "img/ravus/attraction.jpg",
+   "Heartbreak": "img/ravus/heartbreak.jpg"
+  },
+  "sonya": {
+   "Shadow Strike": "img/sonya/strike.jpg",
+   "Fan of Knives": "img/sonya/knives.jpg",
+   "Enveloping Shadows": "img/sonya/envelop.jpg",
+   "Deepening Shadows": "img/sonya/deepening.jpg",
+   "Shadow Barrage": "img/sonya/barrage.jpg",
+   "Mark of the Raven": "img/sonya/raven.jpg",
+   "Avatar of Vengeance": "img/sonya/avatar.jpg",
+   "Spirits of Vengeance": "img/sonya/spirits.jpg",
+   "Assimilate": "img/sonya/assimilate.jpg"
+  },
+  "umbrinoth": {
+   "Infernal Slash": "img/umbrinoth/slash.jpg",
+   "Rain of Chaos": "img/umbrinoth/rain.jpg",
+   "Mark of Doom": "img/umbrinoth/doom.jpg",
+   "Mark of Chaos": "img/umbrinoth/hellfire.jpg",
+   "Nether Tear": "img/umbrinoth/tear.jpg",
+   "Fel Infusion": "img/umbrinoth/infusion.jpg",
+   "Phase Explosion": "img/umbrinoth/phasex.jpg"
+  }
+ },
+ "contextTextures": "3d/map/"
+}

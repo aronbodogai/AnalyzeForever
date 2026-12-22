@@ -1,0 +1,398 @@
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { CLASS_COLORS, fmtTime } from '../analysis/overview';
+import { ReportProblem, type ReportContext } from './ReportProblem';
+import {
+  buildPreparation, COLUMNS, ELIXIR_GROUPS, GROUPS, groupMedians, ITEMS, RAID_BUFFS, SLOTS, STAT_COLUMNS,
+  type Need, type Owned, type PrepRow, type Profile,
+} from '../analysis/preparation';
+import type { FightData, Report } from '../types';
+import { ITEM_BY_NAME, ITEM_ICON } from '../analysis/itemIds';
+import { iconUrl, loadPreparation, type PlayerPrep } from '../wcl/api';
+import type { CardSource } from '../wcl/wowhead';
+import { HoverInfo } from './InfoCard';
+
+const PROFILE_LABEL: Record<Profile, string> = {
+  tank: 'tank',
+  physical: 'physical damage dealer',
+  hybrid: 'hybrid melee',
+  hunter: 'hunter',
+  caster: 'caster',
+  healer: 'healer',
+};
+
+const COLUMN_LABEL: Record<Owned['item']['column'], string> = {
+  flask: 'Flask', elixir: 'Elixir', food: 'Food and drink', extra: 'Other buff', weapon: 'Weapon', potion: 'Used in the pull',
+};
+
+export function Preparation({ report, data }: { report: Report; data: FightData }) {
+  const [players, setPlayers] = useState<PlayerPrep[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    loadPreparation(report.code, data.fight.id).then(
+      (p) => live && setPlayers(p),
+      (e) => live && setError(String((e as Error).message ?? e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [report.code, data.fight.id]);
+
+  const prep = useMemo(() => (players ? buildPreparation(report, data, players) : null), [report, data, players]);
+
+  if (error) return <div className="error">{error}</div>;
+  if (!prep) return <div className="loading">Loading gear and buffs…</div>;
+  const { rows, warnings } = prep;
+  if (!rows.length) return <div className="muted">This log has no gear or buff data for this pull.</div>;
+
+  const n = rows.length;
+  const count = (f: (r: PrepRow) => boolean) => rows.filter(f).length;
+  const missingRaid = rows.reduce((a, r) => a + [...r.raidExpected].filter((k) => !r.raid[k]).length, 0);
+  const nameOf = (id: number) => report.actors[id]?.name;
+  const where = (section: string, snapshot?: unknown): ReportContext => ({
+    reportCode: report.code, fightID: data.fight.id, fightName: data.fight.name, tab: 'Preparation', section, snapshot,
+  });
+  const names = rows.map((r) => r.name);
+
+  return (
+    <div className="prep">
+      <div className="prep-summary">
+        <Stat label="Flask" value={count((r) => r.cells.flask.owned.length > 0)} of={n} />
+        <Stat label="All role elixirs" value={count((r) => !r.cells.elixir.missing.some((m) => !m.optional))} of={n} hint="Every elixir stat group this role benefits from" />
+        <Stat label="Food buff" value={count((r) => r.cells.food.owned.some((o) => o.item.key === 'well-fed'))} of={n} />
+        <Stat label="Weapon oil / stone" value={count((r) => r.cells.weapon.owned.length > 0)} of={n} />
+        <Stat label="Potion or rune used" value={count((r) => r.cells.potion.owned.length > 0)} of={n} />
+        <Stat label="Fully enchanted" value={count((r) => r.missingEnchants.length === 0)} of={n} />
+        <div className="stat">
+          <b className={missingRaid ? 'bad' : 'ok'}>{missingRaid}</b>
+          <span>raid buffs missing</span>
+        </div>
+      </div>
+
+      <section className="card table-card">
+        <h3 className="prep-title">Consumables<ReportProblem context={where('Consumables', rows.map((r) => ({ name: r.name, cells: r.cells })))} players={names} /></h3>
+        <p className="muted small prep-note">
+          Each icon is one consumable; hover it for details. Bright: used. Faded: fell off before the end of the fight while the player was alive, or did nothing because another buff already gave that stat. Gray dashed: useful for this role but not used.
+        </p>
+        <table className="players prep-table cons-table">
+          <thead>
+            <tr>
+              <th>Player</th>
+              {COLUMNS.map((c) => (
+                <th key={c.key}>{c.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <Grouped rows={rows} cols={COLUMNS.length + 1}>
+              {(r) =>
+                COLUMNS.map((c) => (
+                  <td key={c.key} className={`col-${c.key}`}>
+                    <span className="cons">
+                      {r.cells[c.key].owned.map((o) => (
+                        <OwnedChip key={o.item.key + (o.aura?.ability ?? '')} o={o} row={r} nameOf={nameOf} />
+                      ))}
+                      {r.cells[c.key].missing.map((m) => (
+                        <MissingChip key={m.label} need={m} profile={r.profile} />
+                      ))}
+                    </span>
+                  </td>
+                ))
+              }
+            </Grouped>
+          </tbody>
+        </table>
+      </section>
+
+      <section className="card table-card">
+        <h3 className="prep-title">Raid buffs<ReportProblem context={where('Raid buffs', { warnings, raid: rows.map((r) => ({ name: r.name, raid: r.raid, expected: [...r.raidExpected] })) })} players={names} /></h3>
+        {warnings.length > 0 && (
+          <div className="prep-warnings">
+            {warnings.map((w) => (
+              <div key={w.text} className={`prep-warning ${w.level}`}>
+                {w.text}
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="muted small prep-note">A buff is marked missing for players it helps, when its class was in the raid or someone else had it.</p>
+        <table className="players prep-table">
+          <thead>
+            <tr>
+              <th>Player</th>
+              {RAID_BUFFS.map((b) => (
+                <th key={b.key} className="buff-col">
+                  {b.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <Grouped rows={rows} cols={RAID_BUFFS.length + 1}>
+              {(r) =>
+                RAID_BUFFS.map((b) => {
+                  const a = r.raid[b.key];
+                  const src = a ? nameOf(a.source) : undefined;
+                  return (
+                    <td key={b.key} className="buff-col">
+                      {a ? (
+                        <HoverInfo source={{ kind: 'spell', id: a.ability }} name={a.name} subtitle={src && `From ${src}`} icon={a.icon && <img src={iconUrl(a.icon)} alt="" />}>
+                          <img className="aura-icon" src={iconUrl(a.icon)} alt={a.name} />
+                        </HoverInfo>
+                      ) : r.raidExpected.has(b.key) ? (
+                        <span className="bad" title={`No ${b.label}`}>
+                          ✗
+                        </span>
+                      ) : (
+                        <span className="muted">·</span>
+                      )}
+                    </td>
+                  );
+                })
+              }
+            </Grouped>
+          </tbody>
+        </table>
+      </section>
+
+      <section className="card table-card">
+        <h3 className="prep-title">Enchants<ReportProblem context={where('Enchants', rows.map((r) => ({ name: r.name, missing: r.missingEnchants })))} players={names} /></h3>
+        <p className="muted small prep-note">From the gear the game logged at the pull. Red marks an item in a usually enchanted slot without an enchant. Hover for the item.</p>
+        <table className="players prep-table">
+          <thead>
+            <tr>
+              <th>Player</th>
+              {SLOTS.map((s) => (
+                <th key={s.slot}>{s.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <Grouped rows={rows} cols={SLOTS.length + 1}>
+              {(r) =>
+                SLOTS.map((s) => {
+                  const g = r.bySlot.get(s.slot);
+                  if (!g) return <td key={s.slot} className="muted">·</td>;
+                  return (
+                    <td key={s.slot} className="ench">
+                      <HoverInfo
+                        source={{ kind: 'item', id: g.id, enchant: g.permanentEnchant }}
+                        name={g.name ?? `Item ${g.id}`}
+                        subtitle={`${s.label}, worn by ${r.name}`}
+                        icon={g.icon && <img src={iconUrl(g.icon)} alt="" />}
+                        card={(!g.permanentEnchant || g.temporaryEnchantName) && (
+                          <>
+                            {!g.permanentEnchant && <div className={s.core ? 'bad' : 'muted'}>No enchant</div>}
+                            {g.temporaryEnchantName && <div>Temporary: {g.temporaryEnchantName}</div>}
+                          </>
+                        )}
+                      >
+                        {g.permanentEnchantName ? (
+                          <span className="ench-name">{g.permanentEnchantName}</span>
+                        ) : s.core ? (
+                          <span className="bad">✗ none</span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </HoverInfo>
+                    </td>
+                  );
+                })
+              }
+            </Grouped>
+          </tbody>
+        </table>
+      </section>
+
+      <StatsCard rows={rows} context={where('Stats', rows.map((r) => ({ name: r.name, stats: r.stats })))} />
+    </div>
+  );
+}
+
+function StatsCard({ rows, context }: { rows: PrepRow[]; context: ReportContext }) {
+  const medians = useMemo(() => groupMedians(rows), [rows]);
+  if (!rows.some((r) => r.stats)) return null;
+  // Columns the game logged as zero for everyone (haste in most logs) say nothing.
+  const cols = STAT_COLUMNS.filter((c) => rows.some((r) => r.stats?.[c.key]));
+  return (
+    <section className="card table-card">
+      <h3 className="prep-title">Stats<ReportProblem context={context} players={rows.map((r) => r.name)} /></h3>
+      <p className="muted small prep-note">
+        Character sheet values the game logged at the pull, buffs included. Red marks a value well below others of the same role (under 85% of the role's median). Hit chance is not in the log.
+      </p>
+      <table className="players prep-table">
+        <thead>
+          <tr>
+            <th>Player</th>
+            <th className="num">Item level</th>
+            {cols.map((c) => (
+              <th key={c.key} className="num">
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <Grouped rows={rows} cols={cols.length + 2}>
+            {(r) => (
+              <>
+                <td className="num">{r.itemLevel ?? '—'}</td>
+                {cols.map((c) => {
+                  const v = r.stats?.[c.key];
+                  const med = medians.get(r.group)?.[c.key];
+                  const low = v !== undefined && med && c.matters.includes(r.group) && v < med * 0.85;
+                  return (
+                    <td key={c.key} className={`num ${c.matters.includes(r.group) ? '' : 'muted'} ${low ? 'bad' : ''}`} title={med ? `Role median ${med}` : undefined}>
+                      {v ?? '—'}
+                    </td>
+                  );
+                })}
+              </>
+            )}
+          </Grouped>
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function OwnedChip({ o, row, nameOf }: { o: Owned; row: PrepRow; nameOf: (id: number) => string | undefined }) {
+  const faded = o.fate.kind === 'fell' || o.wasted;
+  const cls = ['cons-chip', faded ? 'faded' : '', o.offRole ? 'off-role' : '', o.item.column === 'potion' && /healing|healthstone/i.test(o.label) ? 'healing' : ''].join(' ');
+  const src = o.aura ? nameOf(o.aura.source) : undefined;
+  const groups = o.item.groups?.map((g) => ELIXIR_GROUPS[g]).join(', ');
+  const card = (
+    <>
+      {o.item.note && !o.itemID && <div>{o.item.note}</div>}
+      {o.weapon && (
+        <div>
+          On {o.weapon.slot === 16 ? 'off hand' : o.weapon.slot === 17 ? 'ranged' : 'main hand'}: {o.weapon.effect}
+        </div>
+      )}
+      {o.uses && <div>Used at {o.uses.map((u) => fmtTime(u.t)).join(', ')}</div>}
+      {o.fate.kind === 'fell' && (
+        <div className="bad">
+          Fell off {Math.round(o.fate.beforeEnd / 1000)}s before the end of the fight (at {fmtTime(o.fate.t)}).
+          {o.fate.back !== undefined && ` Reapplied at ${fmtTime(o.fate.back)}.`}
+        </div>
+      )}
+      {o.fate.kind === 'death' && <div className="muted">Removed when {row.name} died at {fmtTime(o.fate.t)}; not counted against them.</div>}
+      {o.aura && o.fate.kind === 'kept' && <div className="ok">Active for the whole fight.</div>}
+      {o.wasted && <div className="bad">Another elixir already gave this stat; only one counts.</div>}
+      {o.offRole && <div className="warn">Not a usual pick for a {PROFILE_LABEL[row.profile]}.</div>}
+    </>
+  );
+  const spell = o.aura?.ability ?? o.uses?.[0].ability;
+  const source: CardSource | undefined = o.itemID ? { kind: 'item', id: o.itemID } : spell ? { kind: 'spell', id: spell } : undefined;
+  const subtitle = [
+    COLUMN_LABEL[o.item.column],
+    groups && `elixir group: ${groups}`,
+    src && src !== row.name && `from ${src}`,
+  ].filter(Boolean).join(', ');
+  return (
+    <HoverInfo source={source} name={o.label} subtitle={subtitle} icon={o.icon && <img src={iconUrl(o.icon)} alt="" />} card={card}>
+      <span className={cls}>
+        <IconOrText icon={o.icon} label={o.label} />
+        {o.uses && o.uses.length > 1 && <span className="cons-count">{o.uses.length}</span>}
+        {o.aura?.stacks && o.aura.stacks > 1 ? <span className="cons-count">{o.aura.stacks}</span> : null}
+      </span>
+    </HoverInfo>
+  );
+}
+
+function MissingChip({ need, profile }: { need: Need; profile: Profile }) {
+  const options = need.group
+    ? ITEMS.filter((i) => i.column === 'elixir' && i.groups?.includes(need.group!)).map((i) => i.name)
+    : need.items?.map((k) => ITEMS.find((i) => i.key === k)?.name ?? k) ?? [];
+  // The card describes the first option Wowhead has an item for.
+  const example = options.find((name) => ITEM_BY_NAME[name]);
+  const icon = (example && ITEM_ICON[ITEM_BY_NAME[example]]) ?? (need.group
+    ? ITEMS.find((i) => i.column === 'elixir' && i.groups?.includes(need.group!) && i.icon)?.icon
+    : need.items?.map((k) => ITEMS.find((i) => i.key === k)?.icon).find(Boolean));
+  return (
+    <HoverInfo
+      source={example ? { kind: 'item', id: ITEM_BY_NAME[example] } : undefined}
+      name={example ?? need.label}
+      subtitle={example === need.label ? 'Not used' : example ? `${need.label}, not used` : 'Not used'}
+      card={
+        <>
+          <div>Not used this pull{need.optional ? ' (optional)' : ''}.</div>
+          {options.length > 0 && <div className="muted">Good for a {PROFILE_LABEL[profile]}: {options.join(', ')}.</div>}
+          {need.column === 'potion' && <div className="muted">No potion, rune or gem was used during the pull.</div>}
+        </>
+      }
+    >
+      <span className={`cons-chip missing ${need.optional ? 'optional' : ''}`}>
+        <IconOrText icon={icon} label={need.label} />
+      </span>
+    </HoverInfo>
+  );
+}
+
+/** The item's icon, or its name when there is no icon (or it fails to load). */
+function IconOrText({ icon, label }: { icon?: string; label: string }) {
+  const [broken, setBroken] = useState(false);
+  if (!icon || broken) return <span className="cons-text">{label}</span>;
+  return <img className="cons-icon" src={iconUrl(icon)} alt={label} onError={() => setBroken(true)} />;
+}
+
+/** Hover card with only the content passed in, for things that are not a spell or item. */
+export function Hover({ card, children }: { card: ReactNode; children: ReactNode }) {
+  return <HoverInfo card={card}>{children}</HoverInfo>;
+}
+
+function Stat({ label, value, of, hint }: { label: string; value: number; of: number; hint?: string }) {
+  return (
+    <div className="stat" title={hint}>
+      <b className={value === of ? 'ok' : value < of / 2 ? 'bad' : ''}>
+        {value}/{of}
+      </b>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+/** Rows split under Tanks, Melee, Ranged and Healers headings. */
+export function Grouped<T extends Pick<PrepRow, 'id' | 'name' | 'className' | 'spec' | 'group' | 'deaths'>>({ rows, cols, children, detail, open, onToggle }: {
+  rows: T[]; cols: number; children: (r: T) => ReactNode;
+  /** Extra row shown under an opened player. Players it returns nothing for cannot be opened. */
+  detail?: (r: T) => ReactNode; open?: number | null; onToggle?: (id: number) => void;
+}) {
+  return (
+    <>
+      {GROUPS.map((g) => {
+        const list = rows.filter((r) => r.group === g.key);
+        if (!list.length) return null;
+        return (
+          <Fragment key={g.key}>
+            <tr className="group-row">
+              <td colSpan={cols}>
+                {g.label} <span className="muted">{list.length}</span>
+              </td>
+            </tr>
+            {list.map((r) => {
+              const more = detail?.(r);
+              return (
+              <Fragment key={r.id}>
+              <tr>
+                <td className="prep-player">
+                  <span className="cls-dot" style={{ background: CLASS_COLORS[r.className] ?? '#999' }} />
+                  {more
+                    ? <button type="button" className="player-toggle" aria-expanded={open === r.id} style={{ color: CLASS_COLORS[r.className] ?? undefined }} onClick={() => onToggle?.(r.id)}>{r.name}<small>{open === r.id ? '▾' : '▸'}</small></button>
+                    : <span style={{ color: CLASS_COLORS[r.className] ?? undefined }}>{r.name}</span>}
+                  {r.spec && <span className="muted small"> {r.spec}</span>}
+                  {r.deaths.length > 0 && <span className="muted small" title={`Died at ${r.deaths.map(fmtTime).join(', ')}`}> ☠</span>}
+                </td>
+                {children(r)}
+              </tr>
+              {more && open === r.id && <tr className="rotation-row"><td colSpan={cols}>{more}</td></tr>}
+              </Fragment>
+              );
+            })}
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
