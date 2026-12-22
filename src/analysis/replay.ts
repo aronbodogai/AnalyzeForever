@@ -91,6 +91,25 @@ export interface GroundZone {
   source: 'known' | 'inferred';
 }
 
+/**
+ * Casts left out of the mechanics list per encounter, by name or spell id: auto attacks, idle buffs, form
+ * changes and per-tick repeats of a listed cast. Their hits still show, as unexplained enemy damage.
+ */
+const UNLISTED: Record<string, (string | number)[]> = {
+  // The rest of the Council stands idle in the Rootspire, buffing each other; 1250320 is one cast per Treant.
+  'Bandalar, Summit Guardian': ['Savage Guidance', 'Lunar Guidance', 1250320],
+  // Each Putrefaction mushroom casts its own burst.
+  'Ancient of Decay': ['Spore Explosion'],
+  'Sylvestris Dusksong': ['Shoot'],
+  'Kathris the Haunted': ['Birth', 'Soul Vigor'],
+  'Elder Minderel': ['Strength of the Moon', 1315286],
+  'Anara Chillwind': [1271414, 1293991],
+  'Time-Lost Battalion': ['Bear Form'],
+  'Council of Thorns': ['Lunar Guidance', 'Savage Guidance', 'Dire Cat Form', 'Dire Bear Form', 'Rejuvenation'],
+  'Nythus the Dreambound': [1331365],
+  'The Wild King': [1327341],
+};
+
 export function prepareReplay(report: Report, data: FightData): ReplayData {
   // In a known room, mechanics come from the bosses and the guide's own adds;
   // trash that wanders in (Fungal Brutes casting Curative Spores) stays out of the list.
@@ -109,6 +128,7 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
   let phase = 0;
   const chillhowl = isChillhowl(data);
   const onyxia = isOnyxia(data);
+  const unlisted = new Set(UNLISTED[data.fight.name] ?? []);
   for (const event of data.events) {
     if (raid.has(event.targetID)) {
       if (event.type === 'damage') damage.push(event);
@@ -128,6 +148,7 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
     const name = report.abilities[event.abilityID]?.name ?? 'Ability ' + event.abilityID;
     if (chillhowl && event.abilityID === 1302766) continue;
     if (onyxia && ONYXIA_UNLISTED.has(event.abilityID)) continue;
+    if (unlisted.has(event.abilityID) || unlisted.has(name)) continue;
     if (event.abilityID <= 1 || /^(melee|auto attack)$/i.test(name) || /^\[DNT\]/.test(name)) continue;
     const key = event.sourceID + ':' + event.abilityID;
     if (chillhowl && event.abilityID === SQUALL && event.type === 'removebuff') {
