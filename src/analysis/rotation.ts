@@ -74,7 +74,11 @@ export function buildRotation(report: Report, data: FightData, row: GameplayRow,
       ...[...casts].filter(([name, c]) => !known.has(name) && c.times.length > 1 && (damage.get(name) || fillsTime(name)))
         .map(([name, c]) => use(name, c.spell)).sort((a, b) => b.casts - a.casts).slice(0, 8),
     ],
-    cooldowns: reference.cooldowns.map((c) => ({ ...c, used: (c.logged ?? [c.name]).flatMap((n) => casts.get(n)?.times ?? []).sort((a, b) => a - b) })),
+    cooldowns: reference.cooldowns.map((c) => {
+      const used = (c.logged ?? [c.name]).flatMap((n) => casts.get(n)?.times ?? []);
+      if (!used.length && c.buff) used.push(...(spans.get(`self ${c.buff}`) ?? []).map((s) => s.from));
+      return { ...c, used: used.sort((a, b) => a - b) };
+    }),
     auras: reference.auras.map((a) => ({
       ...a,
       actual: row.alive > 0 ? (100 * aliveTime(aura(a))) / row.alive : 0,
