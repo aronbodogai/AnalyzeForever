@@ -579,6 +579,76 @@ const V1_60_1: Record<string, RotationReference> = {
       { name: 'Shadow', spell: 1293816, uptime: 96.5, note: 'Shadow and Flame, kept up by Conflagrate' },
     ],
   },
+  // Builds Warcraft Logs has no spec name for. `buildOf` in rotation.ts recognises them by their casts.
+  'Paladin Shockadin': {
+    ...page('paladin/shockadin'),
+    talents: '23/0/28',
+    caveat: 'Warcraft Logs has no name for Shockadins; this guide was picked because they dealt damage and cast Holy Shock.',
+    abilities: [
+      { name: 'Judgement', spell: 20271, perMinute: 7.7, damage: 14.0, hits: ['Judgement of Righteousness', 'Judgement of Command', 'Judgement of Fury'], use: 'On cooldown' },
+      { name: 'Seal of Righteousness', spell: 20293, perMinute: 2.3, damage: 20.8, use: 'In its last 2 seconds; never let it drop' },
+      { name: 'Consecration', spell: 20924, perMinute: 7.3, damage: 11.6, use: 'On cooldown, above 20% mana' },
+      { name: 'Holy Shock', spell: 20930, perMinute: 5.7, damage: 11.2, use: 'On cooldown' },
+      { name: 'Holy Strike', spell: 10333, perMinute: 6.0, damage: 9.3, use: 'On cooldown' },
+      { name: 'Hammer of Wrath', spell: 24239, perMinute: 1.7, damage: 4.1, use: 'Whenever ready below 20% health' },
+    ],
+    cooldowns: [{ name: 'Divine Favor', spell: 20216, at: ['0:00', '1:58'] }, manaPotion('2:10'), rune('1:00'), sapper('0:00')],
+    auras: [
+      { name: 'Vengeance', spell: 20050, uptime: 99.7, note: 'Drops when you stop swinging' },
+      { name: 'Consecration', spell: 20924, uptime: 97.6, note: 'Should always be on the ground' },
+    ],
+  },
+  'Priest Smite': {
+    ...page('priest/smite'),
+    talents: '19/25/7',
+    caveat: 'Warcraft Logs has no name for Smite priests; this guide was picked because they cast Smite more than any heal.',
+    abilities: [
+      { name: 'Smite', spell: 10934, perMinute: 29.8, damage: 72.8, use: 'Every gap: rank 8 while mana lasts, rank 2 when it falls behind the fight' },
+      { name: 'Shadow Word: Pain', spell: 10894, perMinute: 2.8, damage: 15.6, use: 'When it has run out; Smite hits harder with it up' },
+      { name: 'Devouring Plague', spell: 19280, perMinute: 2.3, damage: 8.8, use: 'On cooldown' },
+    ],
+    cooldowns: [{ name: 'Inner Focus', spell: 14751, at: ['0:00'] }, casterPotion('0:49', '2:50'), rune('0:29', '2:31')],
+    auras: [
+      { name: 'Shadow Word: Pain', spell: 10894, uptime: 96.2, onEnemy: true, note: 'On at least one enemy' },
+      { name: 'Devouring Plague', spell: 19280, uptime: 84.6, onEnemy: true, note: 'On at least one enemy' },
+    ],
+  },
+  'Mage Frostfire': {
+    ...page('mage/frostfire'),
+    talents: '0/29/22',
+    caveat: 'Warcraft Logs has no name for Frostfire mages; this guide was picked because Frostfire Bolt was their main bolt.',
+    abilities: [
+      { name: 'Frostfire Bolt', spell: 1237313, perMinute: 14.0, damage: 40.3, use: 'When nothing else is ready' },
+      { name: 'Pyroblast', spell: 18809, perMinute: 4.9, damage: 22.8, use: 'Only at 3 stacks of Heating Up' },
+      { name: 'Fire Blast', spell: 10199, perMinute: 7.0, damage: 13.9, use: 'On cooldown, unless Fingers of Frost has two charges' },
+      { name: 'Scorch', spell: 10207, perMinute: 4.0, damage: 4.9, use: 'To keep 5 stacks of Fire Vulnerability' },
+    ],
+    cooldowns: [
+      { name: 'Evocation', spell: 12051, at: ['1:41'] },
+      casterPotion('0:37', '2:38'),
+      { name: 'Mana gem', spell: 10058, logged: ['Replenish Mana'], at: ['0:14'] },
+      rune('2:14'),
+    ],
+    auras: [{ name: 'Fire Vulnerability', spell: 22959, uptime: 98.3, onEnemy: true, note: 'The log credits one mage when several cast Scorch' }],
+  },
+  'Warlock DS/Ruin': {
+    ...page('warlock/ds-ruin'),
+    talents: '20/11/20',
+    caveat: 'Warcraft Logs has no name for DS/Ruin warlocks; this guide was picked because Shadow Bolt was their main spell and they used no deep Affliction or Destruction spells.',
+    abilities: [
+      { name: 'Shadow Bolt', spell: 11661, perMinute: 17.5, damage: 59.4, use: 'Every gap' },
+      { name: 'Corruption', spell: 11672, perMinute: 3.0, damage: 14.0, use: 'When it has run out' },
+      { name: 'Bane of Doom', spell: 603, perMinute: 0.7, damage: 10.7, use: 'On cooldown, while a minute or more is left' },
+      { name: 'Immolate', spell: 11668, perMinute: 3.3, damage: 8.6, use: 'When it has run out' },
+      { name: 'Bane of Agony', spell: 11713, perMinute: 0.7, damage: 4.0, use: 'In the last minute, once Bane of Doom has landed' },
+      { name: 'Life Tap', spell: 11689, perMinute: 3.8, use: 'When the mana bar is nearly empty' },
+    ],
+    cooldowns: [casterPotion('0:13', '2:14'), rune('0:31', '2:32')],
+    auras: [
+      { name: 'Corruption', spell: 11672, uptime: 90.0, onEnemy: true, note: 'On at least one enemy' },
+      { name: 'Immolate', spell: 11668, uptime: 83.4, onEnemy: true, note: 'On at least one enemy' },
+    ],
+  },
 };
 
 const REFERENCES: Guides<RotationReference> = { '1.60.1': V1_60_1 };
