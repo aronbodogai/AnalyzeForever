@@ -2,7 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
-- **2026-12-24, owner:** every seasonal look needs its own small logo; a title graphic, a decoration under the top bar and a moving overlay are optional and may differ per occasion. Christmas comes first and has all four, with snow on every page. The calendar is Hungary's for everyone.
+- **2026-12-24, owner:** every seasonal look needs its own small logo and title graphic; a decoration under the top bar and a moving overlay are optional, because they do not fit every occasion. Christmas comes first and has all four, with snow on every page. The calendar is Hungary's for everyone.
 - **2026-12-24:** the content security policy in `public/_headers` lists every host the browser may use, so a new outside host has to be added there first. Inline styles stay allowed, because React and Turnstile set them.
 - **2026-12-24, owner:** Cloudflare Web Analytics stays on, without a cookie banner or a note on the page, because its script stores and reads nothing on the visitor's device (checked in the script and Cloudflare's documentation). A tool that does use cookies would need consent first.
 - **2026-12-24:** class icons are in Git, so a clean clone deploys completely. The repository already holds other game art with the same credit.

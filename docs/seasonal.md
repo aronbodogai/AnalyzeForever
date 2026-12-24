@@ -1,6 +1,6 @@
 # Seasonal looks
 
-The whole site changes its look on special days. Each look needs its own small logo. A title graphic, a decoration under the top bar and a moving overlay are optional. The dates and the plain colour strips come from the party game template (`seasonal/`).
+The whole site changes its look on special days. Each look needs its own small logo and title graphic. A decoration under the top bar and a moving overlay are optional. The dates and the plain colour strips come from the party game template (`seasonal/`).
 
 ## Christmas
 
@@ -15,7 +15,7 @@ The tree is the site's own ◭ mark: light left half, dark right half. "Stop the
 
 ![The start page at Christmas](seasonal-christmas.png)
 
-The other looks have only a colour strip under the top bar so far, and still need their logo.
+The other looks have only a colour strip under the top bar so far, and still need their logo and title graphic.
 
 ## Calendar
 
