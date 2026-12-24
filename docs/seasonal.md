@@ -1,21 +1,32 @@
 # Seasonal looks
 
-The whole site changes its look on special days. Each look needs its own small logo and title graphic. A decoration under the top bar and a moving overlay are optional. The dates and the plain colour strips come from the party game template (`seasonal/`).
+The whole site changes its look on special days. Every look has its own small logo in the top bar and its own graphic in place of the start page title. Both are the site's ◭ mark, dressed up. A decoration under the top bar and a moving overlay are optional, for occasions they fit; without a garland the colour strip shows. The dates and the strips come from the party game template (`seasonal/`).
 
-## Christmas
+![Every look: logo, decoration under the top bar and title graphic](seasonal-looks.png)
 
-| Asset | Where |
-| --- | --- |
-| Falling snow | Every page, over everything, without taking clicks. Pages with results get fewer and fainter flakes |
-| String of lights | The strip under the top bar |
-| Tree scene | The start page, in place of the title |
-| Small tree | The top bar, in place of the ◭ |
+| Look | The mark becomes | Under the top bar | Moves over the page |
+| --- | --- | --- | --- |
+| New Year | A party hat | Pennants | Fireworks |
+| Lunar New Year | A red envelope with a gold coin | Lanterns | Petals |
+| Valentine's Day | A pink mark with a heart | Strip | Hearts |
+| Ramadan | A lit window under a crescent | Strip | Nothing |
+| Eid al-Fitr | A jade mark with a gold star | Stars and crescents | Nothing |
+| St. Patrick's Day | A green mark with a hat | Strip | Clovers |
+| April Fools' Day | An upside-down jester | Pennants | Confetti |
+| Easter | A painted egg with rabbit ears | Strip | Nothing |
+| May Day | A maypole with ribbons | Pennants | Nothing |
+| Mother's Day | A bouquet | Strip | Nothing |
+| Midsummer | Leaves with a flower crown | Flowers | Petals |
+| August 20 | The Hungarian tricolour, by the Chain Bridge | Pennants | Fireworks |
+| Back to school | A set square | Strip | Nothing |
+| Oktoberfest | A festival tent | Pennants | Nothing |
+| Halloween | A carved pumpkin | Pumpkins and bats | Bats |
+| Thanksgiving | A slice of pumpkin pie | Strip | Leaves |
+| Christmas | A tree | A string of lights | Snow |
 
-The tree is the site's own ◭ mark: light left half, dark right half. "Stop the snow" in the top bar turns the snow off in that browser. With reduced motion set in the system there is no snow and the lights stay still.
+An overlay never takes a click, and pages with results get less of it, fainter. The button in the top bar stops it in that browser. With reduced motion set in the system nothing moves.
 
-![The start page at Christmas](seasonal-christmas.png)
-
-The other looks have only a colour strip under the top bar so far, and still need their logo and title graphic.
+The art is in `src/seasonal/`, one file per time of year, and is downloaded only on special days.
 
 ## Calendar
 
