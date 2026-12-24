@@ -5,8 +5,7 @@ import { FightPage, FIGHT_TABS } from './pages/FightPage';
 import { BossPage } from './pages/BossPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './seasonal/accents.css';
-import { ChristmasLights, ChristmasLogo, Snow } from './seasonal/Christmas';
-import { useSeason, useSnow } from './seasonal/useSeason';
+import { useOverlay, useSeason } from './seasonal/useSeason';
 import { reportHost } from './wcl/api';
 import { getClientId, handleRedirect, login, logout, signedInHosts } from './wcl/auth';
 
@@ -49,19 +48,19 @@ export default function App() {
   }, []);
 
   const route = parseHash(hash);
-  const season = useSeason();
-  const [snow, toggleSnow] = useSnow();
-  const christmas = season === 'christmas';
+  const { season, art } = useSeason();
+  const [moving, toggleMoving] = useOverlay();
+  const look = season && art ? art.LOOKS[season] : undefined;
 
   return (
     <div className="app">
-      {christmas && snow && <Snow calm={route.page !== 'home'} />}
+      {art && look?.overlay && moving && <art.Overlay look={look.overlay} calm={route.page !== 'home'} />}
       <header className="topbar">
         <a className="brand" href="#/">
-          {christmas ? <ChristmasLogo /> : <span className="logo">◭</span>} AnalyzeForever
+          {art && look ? <art.LogoArt look={look} /> : <span className="logo">◭</span>} AnalyzeForever
         </a>
         <div className="spacer" />
-        {christmas && <button className="ghost" onClick={toggleSnow}>{snow ? 'Stop the snow' : 'Let it snow'}</button>}
+        {look?.overlay && <button className="ghost" onClick={toggleMoving}>{moving ? 'Stop' : 'Show'} the {look.overlay.name}</button>}
         {signedIn ? (
           <button
             className="ghost"
@@ -79,11 +78,11 @@ export default function App() {
           </button>
         )}
       </header>
-      {season && <div className="season-strip" data-seasonal-theme={season}>{christmas && <ChristmasLights />}</div>}
+      {season && <div className="season-strip" data-seasonal-theme={season}>{look?.Garland && <look.Garland />}</div>}
       {authError && <div className="error banner" role="alert">{authError}</div>}
       <main>
         <ErrorBoundary key={hash}>
-          {route.page === 'home' && <Home signedIn={signedIn} season={season} />}
+          {route.page === 'home' && <Home signedIn={signedIn} title={art && look ? <art.SceneArt look={look} /> : season && art === undefined ? <span className="season-scene" /> : undefined} />}
           {route.page === 'report' && <ReportPage code={route.code} />}
           {route.page === 'boss' && <BossPage key={`${route.code}:${route.encounterID}`} code={route.code} encounterID={route.encounterID} />}
           {route.page === 'fight' && <FightPage key={`${route.code}:${route.fightID}`} code={route.code} fightID={route.fightID} tab={route.tab} />}

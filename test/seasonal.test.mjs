@@ -5,7 +5,7 @@ import { SEASON_IDS, SEASONS, seasonOn } from '../src/seasonal/calendar.ts';
 
 const at = (date, region = 'HU') => seasonOn(new Date(`${date}T12:00Z`), { ...SEASONS, region });
 
-test('every look has its colours and a line in the docs', () => {
+test('every occasion has a strip and a line in the docs', () => {
   const css = readFileSync(new URL('../src/seasonal/accents.css', import.meta.url), 'utf8');
   const docs = readFileSync(new URL('../docs/seasonal.md', import.meta.url), 'utf8');
   assert.equal(new Set(SEASON_IDS).size, 17);

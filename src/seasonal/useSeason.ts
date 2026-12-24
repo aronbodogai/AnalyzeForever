@@ -7,24 +7,30 @@ function today() {
   return SEASON_IDS.find((id) => id === wanted) ?? seasonOn(new Date());
 }
 
-/** Today's seasonal look. Checked every minute, so a page left open changes at midnight. */
+/**
+ * Today's occasion and its art. Checked every minute, so a page left open changes at midnight.
+ * The art is a separate download, so ordinary days do not pay for it. `art` is undefined while it loads and null if it fails.
+ */
 export function useSeason() {
   const [season, setSeason] = useState(today);
+  const [art, setArt] = useState<typeof import('./looks') | null>();
   useEffect(() => {
     const timer = setInterval(() => setSeason(today()), 60_000);
     return () => clearInterval(timer);
   }, []);
-  return season;
+  useEffect(() => {
+    if (season) import('./looks').then(setArt, () => setArt(null));
+  }, [season]);
+  return { season, art };
 }
 
-const STORE = 'af.snow';
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STORE = 'af.season-overlay';
 
-/** Whether snow falls: on, unless the visitor turned it off here or asks their system for less motion. */
-export function useSnow() {
-  const [snow, setSnow] = useState(() => localStorage.getItem(STORE) !== 'off' && !reduced());
-  return [snow, () => {
-    localStorage.setItem(STORE, snow ? 'off' : 'on');
-    setSnow(!snow);
+/** Whether the overlay moves: yes, unless the visitor stopped it here or asks their system for less motion. */
+export function useOverlay() {
+  const [moving, setMoving] = useState(() => localStorage.getItem(STORE) !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  return [moving, () => {
+    localStorage.setItem(STORE, moving ? 'off' : 'on');
+    setMoving(!moving);
   }] as const;
 }

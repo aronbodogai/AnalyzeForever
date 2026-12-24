@@ -1,6 +1,6 @@
-/* The strip under the top bar on every page, from the party game template. Christmas hangs a string of lights there instead. */
+/* The strip under the top bar on every page, from the party game template. Some occasions hang a garland there instead. */
 .season-strip { height: 5px; background: var(--season-strip, none); }
-.season-strip[data-seasonal-theme="christmas"] { height: 14px; }
+.season-strip:has(.season-garland) { height: 14px; background: none; }
 [data-seasonal-theme="hungary-august-20"] {
   --season-strip: linear-gradient(90deg, #dd3454 33%, #fff 33% 66%, #228652 66%);
 }
@@ -9,6 +9,9 @@
 }
 [data-seasonal-theme="halloween"] {
   --season-strip: repeating-linear-gradient(115deg, #f69a47 0 18px, #8758bf 18px 36px);
+}
+[data-seasonal-theme="christmas"] {
+  --season-strip: repeating-linear-gradient(135deg, #194e40 0 24px, #216453 24px 48px, #e6baa0 48px 52px, #a53242 52px 63px, #e6baa0 63px 67px);
 }
 [data-seasonal-theme="new-year"] {
   --season-strip: repeating-linear-gradient(120deg, #192541 0 29px, #e8c974 29px 33px, #35436a 33px 52px, #f8eab9 52px 54px);
@@ -50,14 +53,13 @@
   --season-strip: repeating-linear-gradient(115deg, #613923 0 23px, #9f5837 23px 42px, #d79a4c 42px 58px, #ead7a4 58px 62px);
 }
 
-/* Christmas */
-.snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 100; pointer-events: none; }
-.xmas-string { display: block; position: relative; pointer-events: none; }
-.xmas-logo { width: 26px; height: 33px; margin: -9px 2px -8px 0; vertical-align: middle; }
-.xmas-scene { width: min(440px, 100%); height: auto; }
-.home:has(.xmas-scene) { margin-top: 0; }
-.xmas-bulb, .xmas-lights circle { animation: twinkle 4.2s ease-in-out infinite; }
-.xmas-lights circle:nth-child(2n) { animation-delay: -1.4s; }
-.xmas-lights circle:nth-child(3n) { animation-delay: -2.8s; }
+.season-overlay { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 100; pointer-events: none; }
+.season-garland { display: block; position: relative; pointer-events: none; }
+.season-logo { width: 32px; height: 35px; margin: -9px 0 -8px; vertical-align: middle; }
+.season-scene { display: block; width: min(440px, 100%); height: auto; aspect-ratio: 420 / 216; }
+.home:has(.season-scene) { margin-top: 0; }
+.season-bulb, .season-lights circle, .season-twinkle { animation: twinkle 4.2s ease-in-out infinite; }
+.season-lights circle:nth-child(2n) { animation-delay: -1.4s; }
+.season-lights circle:nth-child(3n) { animation-delay: -2.8s; }
 @keyframes twinkle { 50% { opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .xmas-bulb, .xmas-lights circle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .season-bulb, .season-lights circle, .season-twinkle { animation: none; } }
