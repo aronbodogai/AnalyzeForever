@@ -2,7 +2,8 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
-- **2026-12-24:** the content security policy in `public/_headers` lists every host the browser may use, so a new outside host has to be added there first. It also stops the analytics script Cloudflare adds to all sites on aroncreates.com, without changing that setting for the other sites. Inline styles stay allowed, because React and Turnstile set them.
+- **2026-12-24:** the content security policy in `public/_headers` lists every host the browser may use, so a new outside host has to be added there first. Inline styles stay allowed, because React and Turnstile set them.
+- **2026-12-24, owner:** Cloudflare Web Analytics stays on, without a cookie banner or a note on the page, because its script stores and reads nothing on the visitor's device (checked in the script and Cloudflare's documentation). A tool that does use cookies would need consent first.
 - **2026-12-24:** class icons are in Git, so a clean clone deploys completely. The repository already holds other game art with the same credit.
 - **2026-12-24:** the tests keep two real pulls (Chillhowl and Anara Chillwind) with player names replaced by numbers, because the repository is public.
 - **2026-12-24:** boss room files may be up to 2 MB instead of 1 MB. The largest, Time-Lost Battalion, is 1.9 MB, and smaller files would mean plainer rooms; a loading indicator covers the wait.
