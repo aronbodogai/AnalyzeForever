@@ -80,6 +80,7 @@ Draft for review, 2026-12-22. It combines the party game template's requirements
 | NFR-UX-7 | Favicon | Transparent and legible on light and dark tabs; SVG plus 16, 32 and 48 px | Look at the icon on both tab colours | As is | Partly: files added; not yet seen on both tab colours |
 | NFR-UX-10 | Shareable views | A link reopens the same view, including the replay's time and selected mechanic | Open a copied link in another browser | New | Partly: links carry the pull and tab only |
 | NFR-UX-11 | Changed ability ticks | Overview shows when the ticked abilities differ from the defaults and has a "Reset to default" button | Tick an ability, reload, reset | New | Met: checked in the browser |
+| NFR-UX-12 | Seasonal looks | On the days in `seasonal.md` the whole site is decorated; results stay readable, decorations take no clicks, and moving ones can be stopped | Date tests; look at every page; replay speed with snow on and off | New | Christmas met; the other looks have only a colour strip |
 
 ## Formatting
 
