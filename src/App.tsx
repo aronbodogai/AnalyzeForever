@@ -4,6 +4,9 @@ import { ReportPage } from './pages/ReportPage';
 import { FightPage, FIGHT_TABS } from './pages/FightPage';
 import { BossPage } from './pages/BossPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import './seasonal/accents.css';
+import { ChristmasLights, ChristmasLogo, Snow } from './seasonal/Christmas';
+import { useSeason, useSnow } from './seasonal/useSeason';
 import { reportHost } from './wcl/api';
 import { getClientId, handleRedirect, login, logout, signedInHosts } from './wcl/auth';
 
@@ -46,14 +49,19 @@ export default function App() {
   }, []);
 
   const route = parseHash(hash);
+  const season = useSeason();
+  const [snow, toggleSnow] = useSnow();
+  const christmas = season === 'christmas';
 
   return (
     <div className="app">
+      {christmas && snow && <Snow calm={route.page !== 'home'} />}
       <header className="topbar">
         <a className="brand" href="#/">
-          <span className="logo">◭</span> AnalyzeForever
+          {christmas ? <ChristmasLogo /> : <span className="logo">◭</span>} AnalyzeForever
         </a>
         <div className="spacer" />
+        {christmas && <button className="ghost" onClick={toggleSnow}>{snow ? 'Stop the snow' : 'Let it snow'}</button>}
         {signedIn ? (
           <button
             className="ghost"
@@ -71,10 +79,11 @@ export default function App() {
           </button>
         )}
       </header>
+      {season && <div className="season-strip" data-seasonal-theme={season}>{christmas && <ChristmasLights />}</div>}
       {authError && <div className="error banner" role="alert">{authError}</div>}
       <main>
         <ErrorBoundary key={hash}>
-          {route.page === 'home' && <Home signedIn={signedIn} />}
+          {route.page === 'home' && <Home signedIn={signedIn} season={season} />}
           {route.page === 'report' && <ReportPage code={route.code} />}
           {route.page === 'boss' && <BossPage key={`${route.code}:${route.encounterID}`} code={route.code} encounterID={route.encounterID} />}
           {route.page === 'fight' && <FightPage key={`${route.code}:${route.fightID}`} code={route.code} fightID={route.fightID} tab={route.tab} />}
