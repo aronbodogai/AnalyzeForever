@@ -2,6 +2,11 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-24:** the content security policy in `public/_headers` lists every host the browser may use, so a new outside host has to be added there first. It also stops the analytics script Cloudflare adds to all sites on aroncreates.com, without changing that setting for the other sites. Inline styles stay allowed, because React and Turnstile set them.
+- **2026-12-24:** class icons are in Git, so a clean clone deploys completely. The repository already holds other game art with the same credit.
+- **2026-12-24:** the tests keep two real pulls (Chillhowl and Anara Chillwind) with player names replaced by numbers, because the repository is public.
+- **2026-12-24:** boss room files may be up to 2 MB instead of 1 MB. The largest, Time-Lost Battalion, is 1.9 MB, and smaller files would mean plainer rooms; a loading indicator covers the wait.
+- **2026-12-23, owner:** a page opened in the moments after a release can stay blank until it is reloaded. That is accepted, with no automatic recovery.
 - **2026-12-23, owner:** every rotation SixtySim has is in, also its four builds without a spec name in Warcraft Logs (Shockadin, Smite, Frostfire, DS/Ruin). Those are recognised by the player's casts, and the page says why it picked that guide.
 - **2026-12-23:** a rotation lists only buffs whose IDs were seen in real logs, since a wrong ID would show as 0% uptime. Hunter's Mark and curses are left out: one player keeps them up for the whole raid, so the others would look bad for nothing. Arms, Combat, Survival, Demonology and the four extra builds were in none of the test logs, so their spells are matched by name only.
 - **2026-12-22, owner:** reports are tickets, and the open Discord threads are the queue, so there is no second list to keep. The sender sees only a fixed line per verdict, the place in the queue and a link: Claude's own text is written from strangers' input and stays in Discord.

@@ -80,6 +80,9 @@ export default function App() {
           {route.page === 'fight' && <FightPage key={`${route.code}:${route.fightID}`} code={route.code} fightID={route.fightID} tab={route.tab} />}
         </ErrorBoundary>
       </main>
+      <footer className="site-footer">
+        AnalyzeForever v{__APP_VERSION__} · <a href="https://github.com/aronbodogai/AnalyzeForever" target="_blank" rel="noreferrer">GitHub</a>
+      </footer>
     </div>
   );
 }
