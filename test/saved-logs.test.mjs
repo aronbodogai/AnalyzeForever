@@ -10,7 +10,7 @@ const bundle = await build({
   stdin: {
     contents: `export * from './src/wcl/api'; export { buildGameplay } from './src/analysis/gameplay';
       export { buildPreparation } from './src/analysis/preparation'; export { buildOverview, defaultAvoidable } from './src/analysis/overview';
-      export { positionAt, prepareReplay } from './src/analysis/replay';`,
+      export { positionAt, prepareReplay } from './src/analysis/replay'; export { findCallouts } from './src/analysis/callouts';`,
     resolveDir: process.cwd(), loader: 'ts',
   },
   bundle: true, write: false, format: 'esm', define: { 'import.meta.env.DEV': 'false' },
@@ -69,6 +69,21 @@ test('Chillhowl: cast times and who was hit match the log', async () => {
   const hits = replay.casts.flatMap((c) => c.impacts);
   assert.ok(hits.length > 20);
   for (const hit of hits) assert.ok(logged.has(`${hit.t} ${hit.targetID} ${hit.abilityID}`));
+});
+
+test('Chillhowl: only major mistakes are called out', async () => {
+  const { m, data } = await open('mW4YDFdZvRC9jKhP-7');
+  assert.deepEqual(m.findCallouts(data, '1.60.1').map((c) => [c.t, c.did, c.players.map((p) => p.id)]), [
+    [18580, 'ate the snowball', [12]],
+    [55679, 'got caught in Furious Smash', [6]],
+    // Two ticks of the ice patch cost a third of their health; the tank's two did not.
+    [61680, 'camped in the ice patch', [5]],
+    [62640, 'camped in the ice patch', [9]],
+    [66879, 'ate the snowball', [7]],
+    [79683, "stood in someone else's Stalagmite", [5]],
+    [116153, 'ate the snowball', [1, 6]],
+  ]);
+  assert.equal(m.findCallouts({ ...data, fight: { ...data.fight, name: 'Unknown boss' } }, '1.60.1'), undefined);
 });
 
 test('Chillhowl: players stand where the log puts them', async () => {

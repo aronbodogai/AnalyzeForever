@@ -2,6 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-25:** the replay can call out major mistakes, off by default because it names players. A mistake counts only when the log proves it through a spell that hits people standing wrong, and is major when it costs a third of the player's health, shields included, or kills them. Furious Smash always counts. Bosses without checked rules show no option. Chillhowl is the first; its rules rest on one kill and Method's guide.
 - **2026-12-24, owner:** every seasonal look needs its own small logo and title graphic; a decoration under the top bar and a moving overlay are optional, because they do not fit every occasion. Christmas comes first and has all four, with snow on every page. The calendar is Hungary's for everyone.
 - **2026-12-24:** the content security policy in `public/_headers` lists every host the browser may use, so a new outside host has to be added there first. Inline styles stay allowed, because React and Turnstile set them.
 - **2026-12-24, owner:** Cloudflare Web Analytics stays on, without a cookie banner or a note on the page, because its script stores and reads nothing on the visitor's device (checked in the script and Cloudflare's documentation). A tool that does use cookies would need consent first.

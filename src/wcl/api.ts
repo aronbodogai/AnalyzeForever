@@ -321,6 +321,7 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
       feign: r.feign || undefined,
       hp:
         r.resourceActor === 2 && r.maxHitPoints ? (100 * (r.hitPoints ?? 0)) / r.maxHitPoints : undefined,
+      maxHP: r.resourceActor === 2 && r.maxHitPoints ? r.maxHitPoints : undefined,
     });
   }
   // Extra add copies join the fight's enemy list after their first copy.
