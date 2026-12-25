@@ -74,8 +74,6 @@ export interface FightEvent {
   absorbed?: number;
   /** Target HP percent after the event, when known. */
   hp?: number;
-  /** Target's full health, when known. */
-  maxHP?: number;
   /** A death that was a hunter's Feign Death. */
   feign?: boolean;
 }
@@ -107,6 +105,8 @@ export interface WorldMark {
 export interface FightData {
   fight: Fight;
   events: FightEvent[];
+  /** Buffs and debuffs reaching a second stack or more, sorted by time. */
+  stacks?: { t: number; targetID: number; abilityID: number; stack: number }[];
   /** Position samples per actor id, sorted by time. */
   tracks: Record<number, PositionSample[]>;
   /** Raid target icon changes per actor id, sorted by time. */

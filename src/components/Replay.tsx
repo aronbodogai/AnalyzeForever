@@ -277,9 +277,9 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   const roles = useRoles(report,data);
   const adds = useAddFocus(report,data);
   const version = useContext(GameVersionContext);
-  const callouts = useMemo(() => findCallouts(data,version),[data,version]);
+  const callouts = useMemo(() => findCallouts(report,data,version),[report,data,version]);
   const addsB = useAddFocus(report,secondary ? secondaryData : null);
-  const calloutsB = useMemo(() => secondaryData ? findCallouts(secondaryData,version) : undefined,[secondaryData,version]);
+  const calloutsB = useMemo(() => secondaryData ? findCallouts(report,secondaryData,version) : undefined,[report,secondaryData,version]);
   const bounds = useMemo(() => mapBounds(secondary ? [primary,secondary] : [primary]),[primary,secondary]);
   const openingBounds = useMemo(() => raidBounds(secondary ? [{replay:primary,time:0},{replay:secondary,time:0}] : [{replay:primary,time:0}]),[primary,secondary]);
   const selected = anchorIndex == null ? undefined : primary.casts[anchorIndex];
@@ -457,7 +457,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
           <label><input type="checkbox" checked={names} onChange={event=>setNames(event.target.checked)} /> Names</label>
           <label><input type="checkbox" checked={trails} onChange={event=>setTrails(event.target.checked)} /> Trails</label>
           {adds && <label title="Lines from damage dealers to the add they are on, and damage per player when it dies"><input type="checkbox" checked={showAdds} onChange={event=>setShowAdds(event.target.checked)} /> Add focus</label>}
-          {callouts && <label title="Calls out major mistakes: a hit that should have been avoided and killed the player or cost a third of their health, and every Furious Smash"><input type="checkbox" checked={showCallouts} onChange={event=>{ setShowCallouts(event.target.checked); localStorage.setItem(CALLOUTS_KEY,event.target.checked ? 'on' : 'off'); }} /> Call out mistakes</label>}
+          {callouts && <label title="Calls out failed mechanics as the replay plays, from this boss's own list of major mistakes"><input type="checkbox" checked={showCallouts} onChange={event=>{ setShowCallouts(event.target.checked); localStorage.setItem(CALLOUTS_KEY,event.target.checked ? 'on' : 'off'); }} /> Call out mistakes</label>}
           <button type="button" className="ghost" onClick={()=>moveCamera("raid")}>Fit raid</button>
           <button type="button" className="ghost" onClick={()=>moveCamera("top")}>Top down</button>
           <button type="button" className="ghost" onClick={()=>moveCamera("full")}>{room ? "Whole room" : "Full pull"}</button>

@@ -106,8 +106,4 @@ damage dealer's casts, then their damage, over the last 3 seconds.
 
 ## Mistake callouts
 
-**Call out mistakes** rolls major mistakes up the left side of the map, on bosses with rules in `src/analysis/callouts.ts` (so far Chillhowl). To add a boss:
-
-1. Find the spell id that only hits players who stood wrong. The log often gives the splash another id than the hit on the chosen target: Stalagmite Upheaval is 1302989 on its two targets and 1305105 on anyone next to them.
-2. Check on a real pull that the mechanic can be avoided, and that the players called out are the ones you would name yourself.
-3. Pin the result in `test/saved-logs.test.mjs`.
+**Call out mistakes** rolls major mistakes up the left side of the map, on bosses with conditions in `src/analysis/callouts.ts`. The list per boss, and how to add to it, is in [callouts.md](callouts.md).
