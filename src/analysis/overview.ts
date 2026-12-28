@@ -1,6 +1,8 @@
 import type { FightData, Report } from '../types';
 import { guideFor, type Guides } from './gameVersion';
 import { itemName } from './itemIds';
+import { mechanicRule } from './mechanicRules';
+import { useKind, useName } from './preparation';
 
 // ---------- Avoidable abilities ----------
 // Built-in defaults per encounter id. Visitors can tick others (components/tickedAbilities.ts).
@@ -10,18 +12,31 @@ const DEFAULT_AVOIDABLE: Guides<number[]> = {
   },
 };
 
-export function defaultAvoidable(encounterID: number, version: string): Set<number> {
-  return new Set(guideFor(DEFAULT_AVOIDABLE, String(encounterID), version)?.guide ?? []);
+/**
+ * The built-in list, plus every ability of the report that the boss guide says should hit nobody
+ * (mechanicRules.ts). `from` names the encounter as the rules key it, and the report's abilities.
+ */
+export function defaultAvoidable(encounterID: number, version: string, from?: { encounter: string; abilities: Report['abilities'] }): Set<number> {
+  const ids = new Set(guideFor(DEFAULT_AVOIDABLE, String(encounterID), version)?.guide ?? []);
+  for (const [id, ability] of Object.entries(from?.abilities ?? {})) {
+    if (mechanicRule(from!.encounter, ability.name, version)?.guide.rule === 'nobody') ids.add(Number(id));
+  }
+  return ids;
 }
 
 // ---------- Consumables ----------
 export type ConsumableKind = 'combat' | 'healing' | 'healthstone' | null;
 
-export function classifyConsumable(name: string): ConsumableKind {
+/**
+ * The Preparation tab's kinds (useKind), so both tabs count the same uses: potions and runes are
+ * combat consumables; mana gems, explosives and healthstones are not potions.
+ * `name` is the ability's name as the log gives it ("Restore Mana"), not the item's.
+ */
+export function classifyConsumable(name: string, spell?: number): ConsumableKind {
   if (/healthstone/i.test(name)) return 'healthstone';
-  if (!/potion|draught|elixir of .*healing/i.test(name)) return null;
-  if (/heal|health|rejuvenat|restor/i.test(name)) return 'healing';
-  return 'combat';
+  const kind = useKind(name, spell);
+  if (kind === 'healing') return 'healing';
+  return kind === 'potion' || kind === 'rune' ? 'combat' : null;
 }
 
 // ---------- Overview rows ----------
@@ -42,10 +57,25 @@ export interface PlayerRow {
   avoidableDamage: number;
   avoidableHits: number;
   damageTaken: number;
+  /** The first death, for sorting and the "Died" column's order. */
   deathTime: number | null;
   killingBlow: string | null;
   killingBlowID: number | null;
+  /** Every death in the pull, in order, and every time the player was brought back. */
+  deaths: Death[];
+  rezzes: number[];
+  /** False when the player was dead at the end of the pull. */
+  aliveAtEnd: boolean;
 }
+
+export interface Death {
+  t: number;
+  killingBlow: string | null;
+  killingBlowID: number | null;
+}
+
+/** A priest's Spirit of Redemption ends in a second death about 15 s after the first. */
+const REDEMPTION_MS = 16_000;
 
 export interface DamageSource {
   abilityID: number;
@@ -73,9 +103,14 @@ export function buildOverview(report: Report, data: FightData, avoidable: Set<nu
       deathTime: null,
       killingBlow: null,
       killingBlowID: null,
+      deaths: [],
+      rezzes: [],
+      aliveAtEnd: true,
     });
   }
+  const lastCast = new Map<number, number>();
   for (const e of data.events) {
+    if ((e.type === 'cast' || e.type === 'begincast') && rows.has(e.sourceID)) lastCast.set(e.sourceID, e.t);
     if (e.type === 'damage') {
       const row = rows.get(e.targetID);
       if (!row || e.missed) continue;
@@ -88,19 +123,34 @@ export function buildOverview(report: Report, data: FightData, avoidable: Set<nu
     } else if (e.type === 'cast') {
       const row = rows.get(e.sourceID);
       if (!row) continue;
-      const name = itemName(e.abilityID) ?? report.abilities[e.abilityID]?.name ?? '';
-      const use = { t: e.t, abilityID: e.abilityID, name };
-      const kind = classifyConsumable(name);
+      const logged = report.abilities[e.abilityID]?.name ?? '';
+      const kind = classifyConsumable(itemName(e.abilityID) ?? logged, e.abilityID) ?? classifyConsumable(logged, e.abilityID);
+      if (!kind) continue;
+      const use = { t: e.t, abilityID: e.abilityID, name: useName(e.abilityID, logged) };
       if (kind === 'combat') row.combatPotions.push(use);
       else if (kind === 'healing') row.healingPotions.push(use);
       else if (kind === 'healthstone') row.healthstones.push(use);
+    } else if (e.type === 'resurrect') {
+      const row = rows.get(e.targetID);
+      if (!row || row.aliveAtEnd) continue;
+      row.rezzes.push(e.t);
+      row.aliveAtEnd = true;
     } else if (e.type === 'death') {
       const row = rows.get(e.targetID);
-      if (!row || row.deathTime !== null) continue;
-      row.deathTime = e.t;
+      if (!row) continue;
+      // Dead already: a second death counts only if they were brought back (a rez, or they were
+      // casting again after Spirit of Redemption would have run out). Otherwise it is the same death.
+      const prev = row.deaths[row.deaths.length - 1];
+      if (!row.aliveAtEnd && prev && !((lastCast.get(row.id) ?? -Infinity) > prev.t + REDEMPTION_MS)) continue;
       const ab = e.killingAbilityID;
-      row.killingBlowID = ab ?? null;
-      row.killingBlow = ab !== undefined ? report.abilities[ab]?.name ?? `#${ab}` : null;
+      const death = { t: e.t, killingBlowID: ab ?? null, killingBlow: ab !== undefined ? report.abilities[ab]?.name ?? `#${ab}` : null };
+      row.deaths.push(death);
+      row.aliveAtEnd = false;
+      if (row.deathTime === null) {
+        row.deathTime = death.t;
+        row.killingBlowID = death.killingBlowID;
+        row.killingBlow = death.killingBlow;
+      }
     }
   }
   return [...rows.values()];

@@ -16,16 +16,20 @@ export const SITE_READS_REPORTS = !import.meta.env.DEV;
 export function parseReportHost(input: string, code: string): Host {
   const m = input.match(/(?:^|\/\/|\s)([a-z]+)\.warcraftlogs\.com/i);
   if (m) return m[1]!.toLowerCase();
-  const known = reportHost(code);
-  return getToken(known) ? known : signedInHosts()[0] ?? known;
+  return reportHost(code);
 }
 
 // Which host a report code lives on (remembered from the pasted link).
 export function setReportHost(code: string, host: Host) {
   localStorage.setItem(`af.host.${code}`, host);
 }
+/**
+ * The host this report was opened on before, or else one the visitor is signed in to: any sign-in can read
+ * any public report, so a signed-in visitor who follows a link uses their own allowance, not the site's.
+ */
 export function reportHost(code: string): Host {
-  return localStorage.getItem(`af.host.${code}`) || 'www';
+  const known = localStorage.getItem(`af.host.${code}`) || 'www';
+  return getToken(known) ? known : signedInHosts()[0] ?? known;
 }
 
 /** Pulls the report code out of a pasted link, or takes a bare report ID (with or without ?fight=). */
@@ -80,11 +84,20 @@ async function fetchJson(url: string, init: RequestInit = {}): Promise<{ res: Re
 const UNREADABLE = 'Warcraft Logs sent an answer this site cannot read.';
 interface Answer { data?: unknown; errors?: { message: string }[] }
 
-/** Asks the site's own server, which reads public reports without a sign-in. */
+/** The site's server allows each visitor a number of questions a minute; past that it answers 429 for a while. */
+export const BUSY_WAIT_MS = 20_000;
+const BUSY_TRIES = 3;
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** Asks the site's own server, which reads public reports without a sign-in. When it is busy, waits and asks again. */
 async function askSite(host: Host, name: QueryName, variables: Record<string, string | number>) {
   const params = new URLSearchParams({ q: name });
   for (const [key, value] of Object.entries(variables)) params.set(key, String(value));
-  const { res, body } = await fetchJson(`/api/wcl?${params}`);
+  let { res, body } = await fetchJson(`/api/wcl?${params}`);
+  for (let tries = 1; res.status === 429 && tries < BUSY_TRIES; tries++) {
+    await wait(BUSY_WAIT_MS);
+    ({ res, body } = await fetchJson(`/api/wcl?${params}`));
+  }
   if (res.ok) return body as Answer | null;
   const problem = body as { error?: string; signIn?: boolean } | null;
   if (problem?.signIn) throw new NotSignedIn(host, problem.error);

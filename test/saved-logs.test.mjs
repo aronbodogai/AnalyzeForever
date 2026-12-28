@@ -11,7 +11,7 @@ const bundle = await build({
     contents: `export * from './src/wcl/api'; export { buildGameplay } from './src/analysis/gameplay';
       export { buildPreparation, itemForAura, useKind } from './src/analysis/preparation';
       export { consumableAbilities, itemsSpent } from './src/analysis/spend'; export { buildOverview, defaultAvoidable } from './src/analysis/overview';
-      export { positionAt, prepareReplay } from './src/analysis/replay'; export { findCallouts, noteAt } from './src/analysis/callouts';
+      export { positionAt, prepareReplay } from './src/analysis/replay'; export { buildAddFocus, waveOutcome } from './src/analysis/adds'; export { findCallouts, noteAt } from './src/analysis/callouts';
       export { findCooldowns } from './src/analysis/cooldowns'; export { findOpportunities, totemsToLoad } from './src/analysis/opportunities';`,
     resolveDir: process.cwd(), loader: 'ts',
   },
@@ -278,6 +278,91 @@ test('The Wild King: Feign Death is no death, and killing blows are the logged o
   assert.equal(rows.find((r) => r.id === HUNTER).deathTime, DIED);
   assert.deepEqual(m.prepareReplay(report, data).deaths.map((e) => e.t), real.map((e) => e.timestamp - fight.startTime));
   assert.deepEqual(m.buildGameplay(report, data, players).rows.find((r) => r.id === HUNTER).deaths, [DIED]);
+});
+
+test('Time-Lost Battalion: a player rezzed mid-pull keeps both deaths and the rez', async () => {
+  const { m, report, data } = await open('dbYNPnWk1XTfCzcJ-9');
+  const row = m.buildOverview(report, data, new Set()).find((r) => r.id === 19);
+  assert.deepEqual(row.deaths.map((d) => [Math.round(d.t / 100), d.killingBlowID]), [[270, 1], [968, 1291152]]);
+  assert.deepEqual(row.rezzes.map((t) => Math.round(t / 100)), [786]);
+  assert.equal(row.deathTime, row.deaths[0].t);
+  assert.equal(row.aliveAtEnd, false);
+});
+
+test('The Wild King: Spirit of Redemption ending is the same death, not a second one', async () => {
+  const { m, report, data } = await open('ZY1vBVjgG3AhNX4z-42');
+  const priest = m.buildOverview(report, data, new Set()).find((r) => r.id === 48);
+  assert.equal(priest.deaths.length, 1);
+  assert.equal(priest.deaths[0].killingBlowID, 1269904);
+  assert.deepEqual(priest.rezzes, []);
+});
+
+test('a report opened from a link uses the visitor\'s sign-in', async () => {
+  // Like the browser's: the stored names are its own keys.
+  const storage = Object.create({
+    getItem(key) { return Object.hasOwn(this, key) ? this[key] : null; }, setItem(key, value) { this[key] = String(value); }, removeItem(key) { delete this[key]; },
+  });
+  globalThis.localStorage = storage;
+  stored = storage;
+  const m = await app();
+  assert.equal(m.reportHost('jFQ3pgLrxqA91Wdc'), 'www');
+  stored['af.wcl.token.forever'] = JSON.stringify({ accessToken: 'test', expiresAt: Date.now() + 3_600_000 });
+  assert.equal(m.reportHost('jFQ3pgLrxqA91Wdc'), 'forever');
+  stored['af.host.jFQ3pgLrxqA91Wdc'] = 'classic';
+  assert.equal(m.reportHost('jFQ3pgLrxqA91Wdc'), 'forever');
+});
+
+test('a busy answer from the site is asked again after a wait', async () => {
+  const saved = read('dbYNPnWk1XTfCzcJ-9'), m = await app(), real = serve(saved);
+  let busy = 2, asked = 0;
+  globalThis.fetch = async (url) => (asked++, busy-- > 0 ? Response.json({ error: 'Too many requests.', signIn: true }, { status: 429 }) : real(url));
+  const timer = globalThis.setTimeout;
+  globalThis.setTimeout = (run, ms, ...rest) => (ms === m.BUSY_WAIT_MS ? timer(run, 0) : timer(run, ms, ...rest));
+  try {
+    assert.equal((await m.loadReport('dbYNPnWk1XTfCzcJ')).fights.length, 1);
+    assert.equal(asked, 3);
+  } finally {
+    globalThis.setTimeout = timer;
+  }
+});
+
+test('The Wild King: each Cosmic Wrath hit belongs to the cast that just finished', async () => {
+  const { m, report, data } = await open('aR7ncD4gzVYhrktF-53');
+  const wraths = casts(m.prepareReplay(report, data), 'Cosmic Wrath');
+  assert.equal(wraths.length, 14);
+  for (const w of wraths) {
+    assert.equal(w.impacts.length, 1, `cast at ${w.start}`);
+    assert.ok(w.impacts[0].t >= w.success && w.impacts[0].t - w.success < 1000, `cast at ${w.start}`);
+  }
+});
+
+test('The Wild King: every add is listed, and a wave with survivors says how many died', async () => {
+  const { m, report, data } = await open('tZ8adrBw9DL6cmgK-51');
+  const { waves } = m.buildAddFocus(report, data, null);
+  const count = (name) => waves.filter((w) => w.name === name).reduce((sum, w) => sum + w.ids.length, 0);
+  assert.equal(count('Wild Spirit'), data.fight.enemyNPCs.filter((id) => report.actors[id]?.name === 'Wild Spirit').length);
+  const tombs = waves.find((w) => w.name === 'Silken Tomb');
+  assert.equal(m.waveOutcome(tombs), '4/5 killed');
+  assert.ok(waves.some((w) => m.waveOutcome(w) === 'not attacked'));
+});
+
+test('Hyjal bosses tick the abilities their guide says should hit nobody', async () => {
+  const { m, report, fight, data } = await open('aR7ncD4gzVYhrktF-53');
+  const ticked = m.defaultAvoidable(fight.encounterID, '1.60.1', { encounter: fight.name, abilities: report.abilities });
+  assert.deepEqual([...new Set([...ticked].map((id) => report.abilities[id].name))], ['Savage Slam']);
+  assert.ok(m.buildOverview(report, data, ticked).some((r) => r.avoidableHits > 0));
+  assert.equal(m.defaultAvoidable(fight.encounterID, '1.60.1').size, 0);
+});
+
+test('The Wild King: Preparation and Overview count the same potion and rune users', async () => {
+  const { m, report, data, players } = await open('r6Pnyjqw2C3QMkdR-53');
+  const used = (o) => o.uses?.some((u) => u.kind === 'potion' || u.kind === 'rune');
+  const prep = m.buildPreparation(report, data, players).rows.filter((r) => r.cells.potion.owned.some(used)).map((r) => r.id).sort();
+  const overview = m.buildOverview(report, data, new Set()).filter((r) => r.combatPotions.length).map((r) => r.id).sort();
+  assert.deepEqual(overview, prep);
+  assert.equal(prep.length, 16);
+  // Mana gems and a grenade alone are not a potion.
+  assert.ok(m.buildOverview(report, data, new Set()).every((r) => r.combatPotions.every((u) => !/mana (ruby|citrine)|grenade/i.test(u.name))));
 });
 
 test('analysis code reads no storage, network, page or clock', () => {
