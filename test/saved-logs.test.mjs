@@ -167,6 +167,22 @@ test('Anara Chillwind: a raid with adds, deaths and pulses', async () => {
   assert.equal(m.buildGameplay(report, data, players).rows.length, 20);
 });
 
+test('The Wild King: Feign Death is no death, and killing blows are the logged ones', async () => {
+  const { m, saved, report, fight, data, players } = await open('wZJmDGvcjp8VHPWk-55');
+  const HUNTER = 23, FEIGNED = 12845, DIED = 213626;
+  assert.ok(saved.events.some((e) => e.type === 'death' && e.feign && e.targetID === HUNTER && e.timestamp - fight.startTime === FEIGNED));
+  const real = saved.events.filter((e) => e.type === 'death' && !e.feign && fight.friendlyPlayers.includes(e.targetID));
+  const rows = m.buildOverview(report, data, new Set());
+  for (const row of rows) {
+    const death = real.find((e) => e.targetID === row.id);
+    assert.equal(row.deathTime, death ? death.timestamp - fight.startTime : null, row.name);
+    assert.equal(row.killingBlowID, death?.killingAbilityGameID ?? null, row.name);
+  }
+  assert.equal(rows.find((r) => r.id === HUNTER).deathTime, DIED);
+  assert.deepEqual(m.prepareReplay(report, data).deaths.map((e) => e.t), real.map((e) => e.timestamp - fight.startTime));
+  assert.deepEqual(m.buildGameplay(report, data, players).rows.find((r) => r.id === HUNTER).deaths, [DIED]);
+});
+
 test('analysis code reads no storage, network, page or clock', () => {
   const dir = new URL('../src/analysis/', import.meta.url);
   for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {

@@ -75,14 +75,12 @@ export function buildOverview(report: Report, data: FightData, avoidable: Set<nu
       killingBlowID: null,
     });
   }
-  const lastHit = new Map<number, number>();
   for (const e of data.events) {
     if (e.type === 'damage') {
       const row = rows.get(e.targetID);
       if (!row) continue;
       const amt = (e.amount ?? 0) + (e.absorbed ?? 0);
       row.damageTaken += amt;
-      lastHit.set(e.targetID, e.abilityID);
       if (avoidable.has(e.abilityID)) {
         row.avoidableDamage += amt;
         row.avoidableHits++;
@@ -100,9 +98,9 @@ export function buildOverview(report: Report, data: FightData, avoidable: Set<nu
       const row = rows.get(e.targetID);
       if (!row || row.deathTime !== null) continue;
       row.deathTime = e.t;
-      const ab = e.abilityID || lastHit.get(e.targetID);
-      row.killingBlowID = ab || null;
-      row.killingBlow = ab ? report.abilities[ab]?.name ?? `#${ab}` : null;
+      const ab = e.killingAbilityID;
+      row.killingBlowID = ab ?? null;
+      row.killingBlow = ab !== undefined ? report.abilities[ab]?.name ?? `#${ab}` : null;
     }
   }
   return [...rows.values()];
