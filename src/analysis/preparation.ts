@@ -370,14 +370,16 @@ export interface Owned {
   wasted?: boolean;
   weapon?: WeaponBuff;
   uses?: Use[];
-  /** Share of the fight (0-1) the buff was up; deaths do not count against it. Buffs only. */
+  /** Share of the fight (0-1) the buff was up, as Warcraft Logs counts it. Buffs only. */
   uptime?: number;
+  /** When it was up, as shares of the fight (0-1). */
+  spans?: [number, number][];
   /** When it first went up, for a buff drunk or eaten after the pull started. */
   from?: number;
 }
 
-/** Uptime at or above this reads as a full fight: a buff refreshed a second late is not worth a mark. */
-export const FULL_UPTIME = 0.95;
+/** Uptime at or above this rounds to 100% and shows as a full fight. */
+export const FULL_UPTIME = 0.995;
 
 export interface ColumnCell {
   owned: Owned[];
@@ -498,26 +500,33 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
    * How much of the fight a buff was up. Elixirs drunk after the pull started are not in
    * the pull snapshot, so their applications in the pull count too.
    */
-  const coverage = (who: number, spell: number, atPull: boolean): { uptime: number; from?: number } => {
+  const coverage = (who: number, spell: number, atPull: boolean): { uptime: number; from?: number; spans: [number, number][] } => {
     const marks = [
       ...(applies.get(who)?.get(spell) ?? []).map((t) => ({ t, on: true })),
       ...(removals.get(who)?.get(spell) ?? []).map((t) => ({ t, on: false })),
     ].sort((a, b) => a.t - b.t || Number(a.on) - Number(b.on));
-    let on = atPull, since = 0, covered = 0;
+    // Counted as Warcraft Logs counts it: a buff a death took off is down from then on.
+    let on = atPull, since = 0;
     let from: number | undefined = atPull ? undefined : -1;
+    const spans: [number, number][] = [];
     for (const m of marks) {
       const t = Math.min(Math.max(m.t, 0), fightLength);
       if (m.on && !on) {
         on = true;
         since = t;
         if (from === -1) from = t;
-      } else if (!m.on && on && !diedAt(who, m.t)) {
-        covered += t - since;
+      } else if (!m.on && on) {
+        if (t > since) spans.push([since, t]);
         on = false;
       }
     }
-    if (on) covered += fightLength - since;
-    return { uptime: fightLength > 0 ? Math.min(1, covered / fightLength) : 1, from: from === -1 ? undefined : from };
+    if (on && fightLength > since) spans.push([since, fightLength]);
+    const covered = spans.reduce((n, [a, b]) => n + b - a, 0);
+    return {
+      uptime: fightLength > 0 ? Math.min(1, covered / fightLength) : 1,
+      from: from === -1 ? undefined : from,
+      spans: fightLength > 0 ? spans.map(([a, b]) => [a / fightLength, b / fightLength]) : [],
+    };
   };
 
   const buffStates = raidBuffsAtPull(RAID_BUFFS, players, data.events, earlier, report.abilities);
@@ -544,7 +553,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         label: itemName(a.ability) ?? (generic ? a.name : item.name),
         icon: spellIcon(a.ability, a.icon) ?? item.icon,
         fate: data ? fateOf(p.id, a.ability) : { kind: 'kept' },
-        uptime: data ? coverage(p.id, a.ability, true).uptime : undefined,
+        ...(data ? (({ uptime, spans }) => ({ uptime, spans }))(coverage(p.id, a.ability, true)) : {}),
       });
     }
     // Buffs missing from the pull snapshot: drunk after the pull started, or up all along
@@ -562,7 +571,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
       // Potion buffs come with a logged use, counted under potions.
       if (!ab || !item || item.column === 'potion') continue;
       const generic = item.key === 'scroll' || item.key === 'zanza';
-      const { uptime, from } = coverage(p.id, spell, upAtPull);
+      const { uptime, from, spans } = coverage(p.id, spell, upAtPull);
       cells[item.column].owned.push({
         item,
         aura: { source: p.id, ability: spell, name: ab.name, icon: ab.icon },
@@ -571,6 +580,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         icon: spellIcon(spell, ab.icon) ?? item.icon,
         fate: fateOf(p.id, spell, upAtPull ? -Infinity : firstOn),
         uptime,
+        spans,
         from,
       });
     }
