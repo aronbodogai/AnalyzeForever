@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CLASS_COLORS } from '../analysis/overview';
 import { BOUND, extraEffort } from '../analysis/bound';
 import { consumableAbilities, itemsSpent, priceSpending, reportBook, SPEND_KINDS, type BossSpend, type PlayerSpend, type SpendLine, type Spending } from '../analysis/spend';
@@ -28,7 +28,11 @@ export function useSpending(report: Report | null): { spending?: Spending; error
   return state;
 }
 
+/** False when the report has no auction house prices: then there is no gold to show, not 0c. */
+const Priced = createContext(true);
+
 export function Gold({ copper, unpriced }: { copper: number; unpriced?: number }) {
+  if (!useContext(Priced)) return <span className="muted" title="No auction house prices for this report">no price</span>;
   return (
     <span className="gold-amount" title={unpriced ? `${unpriced} item${unpriced > 1 ? 's' : ''} without a price, not counted` : undefined}>
       {fmtGold(copper)}{unpriced ? <span className="muted"> +{unpriced}?</span> : null}
@@ -332,7 +336,7 @@ export function BossSpendTable({ spending, encounterID, code }: { spending: Spen
   // One column per pull, when there is more than one.
   const pulls = boss.pulls.length > 1 ? boss.pulls : [];
   return (
-    <>
+    <Priced.Provider value={!!spending.book}>
       <h3 className="prep-title">Consumables spent<ReportProblem players={boss.players.map((p) => p.name)} context={{
         reportCode: code, fightName: `${boss.name}, all pulls`, tab: 'All pulls', section: 'Consumables spent', snapshot: () => reported(spending, boss.players),
       }} /></h3>
@@ -380,7 +384,7 @@ export function BossSpendTable({ spending, encounterID, code }: { spending: Spen
         </tfoot>
       </table>
       <PriceNote spending={spending} />
-    </>
+    </Priced.Provider>
   );
 }
 
@@ -391,7 +395,7 @@ export function ReportSpend({ spending, code }: { spending: Spending; code: stri
   const bosses = spending.bosses.filter((b) => b.players.length);
   const names = spending.players.map((p) => p.name);
   return (
-    <>
+    <Priced.Provider value={!!spending.book}>
       <h3 className="prep-title">Consumables spent<ReportProblem players={names} context={{
         reportCode: code, tab: 'Report', section: 'Consumables spent',
         snapshot: () => ({ ...reported(spending, []), bosses: bosses.map((b) => ({ name: b.name, copper: b.copper, items: b.items.map((l) => `${l.name} x${l.count}`) })) }),
@@ -468,6 +472,6 @@ export function ReportSpend({ spending, code }: { spending: Spending; code: stri
         </tbody>
       </table>
       <PriceNote spending={spending} />
-    </>
+    </Priced.Provider>
   );
 }

@@ -146,6 +146,7 @@ table.players { width: 100%; border-collapse: collapse; font-size: 14px; }
 .players th.sorted { color: var(--gold); }
 .players td { padding: 7px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
 .players tr:hover td { background: var(--hover); }
+.players .deaths { display: inline-flex; flex-wrap: wrap; gap: 0 .6em; }
 .players tr.dead td:first-child { text-decoration: line-through; text-decoration-color: color-mix(in srgb,var(--wipe),transparent 47%); }
 .players td.num { font-variant-numeric: tabular-nums; }
 .player-logs { display: inline-block; margin-right: 8px; vertical-align: -3px; opacity: .55; }

@@ -219,9 +219,12 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
     byName.set(steps[0]!.sourceID + ':' + name, key);
     if (!byName.has(name)) byName.set(name, key);
   }
-  // A Fireball lands up to 1.6 s after the cast finishes, often when the next one is
-  // already being cast, so it can only belong to a cast that has finished.
-  const canHitFrom = (step: Mechanic) => step.abilityID === FIREBALL ? step.success ?? step.start + 3000 : step.start;
+  // A spell's own hit lands when (or just after) its cast finishes, often when the next one is
+  // already being cast (Fireball up to 1.6 s later, Cosmic Wrath 0.3 s), so it can only belong
+  // to a cast that has finished. Damage under another id (an aura that keeps pulsing, Power
+  // Overwhelming) moves on to the next cast as soon as that one starts.
+  const canHitFrom = (step: Mechanic, own: boolean) =>
+    own || step.abilityID === FIREBALL ? step.success ?? (step.abilityID === FIREBALL ? step.start + 3000 : step.start) : step.start;
   const cursors = new Map<string, number>();
   const mechanicHits: FightEvent[] = [];
   for (const event of damage) {
@@ -234,13 +237,14 @@ export function prepareReplay(report: Report, data: FightData): ReplayData {
     const steps = intervals.get(key);
     if (!steps) continue;
     let index = cursors.get(key) ?? 0;
-    while (index + 1 < steps.length && canHitFrom(steps[index + 1]!) <= event.t) index++;
+    const own = event.abilityID === steps[0]!.abilityID;
+    while (index + 1 < steps.length && canHitFrom(steps[index + 1]!, own) <= event.t) index++;
     cursors.set(key, index);
     const step = steps[index]!;
     // Delayed effects (Out With a Bang explodes about 6 s after the cast, Ruinous Blight
     // leaves pools) still belong to the latest cast of the same ability, up to 15 s.
-    const next = steps[index + 1] ? canHitFrom(steps[index + 1]!) : Infinity;
-    if (canHitFrom(step) <= event.t && event.t < next && event.t <= (step.end ?? step.success ?? step.start) + 15_000) {
+    const next = steps[index + 1] ? canHitFrom(steps[index + 1]!, own) : Infinity;
+    if (canHitFrom(step, own) <= event.t && event.t < next && event.t <= (step.end ?? step.success ?? step.start) + 15_000) {
       step.impacts.push(event);
       mechanicHits.push(event);
     }
