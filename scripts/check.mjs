@@ -6,6 +6,7 @@ const checks = {
   'Worker types': ['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'worker'],
   'Game version tests': ['--test', 'test/game-version.test.mjs'],
   'Worker tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/worker.test.mjs'],
+  'Price and gear tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/prices.test.mjs'],
   'Raid buff tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/raid-buffs.test.mjs'],
   'Pull list tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/pull-list.test.mjs'],
   'Rotation tests': ['--test', 'test/rotation.test.mjs'],

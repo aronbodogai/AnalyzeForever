@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Loading } from '../components/Loading';
+import { ReportProblem } from '../components/ReportProblem';
 import { mechanicsAcrossPulls } from '../analysis/bossSummary';
 import { CLASS_COLORS, fmtNum, fmtTime } from '../analysis/overview';
 import { getFight, getReport } from '../data';
@@ -93,7 +94,11 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
         </div>
       )}
       <section className="card table-card">
-        <table className="players boss-mechanics">
+        <h3 className="prep-title">Mechanics<ReportProblem players={[...new Set(rows.flatMap((r) => [...r.byPull.values()].flat().map((h) => report.actors[h.playerID]?.name ?? 'Unknown')))].sort()} context={{
+          reportCode: code, fightName: `${bossName}, all pulls`, tab: 'All pulls', section: 'Mechanics',
+          snapshot: () => rows.map((r) => ({ name: r.name, abilities: r.abilityIDs, damage: r.totalDamage, hits: r.totalHits, pulls: r.byPull.size })),
+        }} /></h3>
+        <table className="players boss-mechanics" style={{ minWidth: 190 + pulls.length * 150 }}>
           <thead>
             <tr>
               <th className="mech-col">Mechanic</th>
@@ -151,7 +156,6 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
           </tbody>
         </table>
       </section>
-      <h3 className="section-title">Consumables spent</h3>
       <section className="card table-card">
         {spend.spending ? <BossSpendTable spending={spend.spending} encounterID={encounterID} code={code} />
           : spend.error ? <p className="muted spend-note">Could not count consumables: {spend.error}</p>

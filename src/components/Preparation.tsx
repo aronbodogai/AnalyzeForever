@@ -13,6 +13,7 @@ import { iconUrl, loadEarlierBuffs, loadPreparation, loadSnapshots, type PlayerP
 import { readFoodTiers } from '../analysis/wellFed';
 import type { CardSource } from '../wcl/wowhead';
 import { HoverInfo } from './InfoCard';
+import { PlayerBuffsLink } from './PlayerBuffsLink';
 import { gearHit, type GearHit } from '../analysis/gearHit';
 import { statPriorityOf, type HitTarget } from '../analysis/statPriorities';
 import { versionOf } from '../analysis/gameVersion';
@@ -75,7 +76,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
   const missingRaid = rows.reduce((a, r) => a + [...r.raidExpected].filter((k) => !r.raid[k] && !r.raidUnseen.has(k)).length, 0);
   const unseenRaid = rows.reduce((a, r) => a + [...r.raidExpected].filter((k) => r.raidUnseen.has(k)).length, 0);
   const nameOf = (id: number) => report.actors[id]?.name;
-  const where = (section: string, snapshot?: unknown): ReportContext => ({
+  const where = (section: string, snapshot?: unknown): ReportContext & { fightID: number } => ({
     reportCode: report.code, fightID: data.fight.id, fightName: data.fight.name, tab: 'Preparation', section, snapshot,
   });
   const names = rows.map((r) => r.name);
@@ -110,7 +111,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
             </tr>
           </thead>
           <tbody>
-            <Grouped rows={rows} cols={COLUMNS.length + 1}>
+            <Grouped rows={rows} cols={COLUMNS.length + 1} logs={{ code: report.code, fight: data.fight.id }}>
               {(r) =>
                 COLUMNS.map((c) => (
                   <td key={c.key} className={`col-${c.key}`}>
@@ -155,7 +156,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
             </tr>
           </thead>
           <tbody>
-            <Grouped rows={rows} cols={RAID_BUFFS.length + 1}>
+            <Grouped rows={rows} cols={RAID_BUFFS.length + 1} logs={{ code: report.code, fight: data.fight.id }}>
               {(r) =>
                 RAID_BUFFS.map((b) => {
                   const a = r.raid[b.key];
@@ -199,7 +200,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
             </tr>
           </thead>
           <tbody>
-            <Grouped rows={rows} cols={SLOTS.length + 1}>
+            <Grouped rows={rows} cols={SLOTS.length + 1} logs={{ code: report.code, fight: data.fight.id }}>
               {(r) =>
                 SLOTS.map((s) => {
                   const g = r.bySlot.get(s.slot);
@@ -247,7 +248,7 @@ const wclPlayerUrl = (context: ReportContext, id: number) =>
 /** Share of a Timesaver target below which a value is marked red. */
 const TARGET_SHARE = 0.8;
 
-function StatsCard({ rows, context }: { rows: PrepRow[]; context: ReportContext }) {
+function StatsCard({ rows, context }: { rows: PrepRow[]; context: ReportContext & { fightID: number } }) {
   // The log has no hit value, so hit is read off each player's gear.
   const version = useContext(GameVersionContext);
   const [hit, setHit] = useState<Map<number, GearHit>>(new Map());
@@ -295,7 +296,7 @@ function StatsCard({ rows, context }: { rows: PrepRow[]; context: ReportContext 
                   return (
                     <tr key={r.id}>
                       <td className="prep-player">
-                        <span className="cls-dot" style={{ background: CLASS_COLORS[r.className] ?? '#999' }} />
+                        <PlayerBuffsLink code={context.reportCode} fight={context.fightID} player={r.id} name={r.name} />
                         <span style={{ color: CLASS_COLORS[r.className] ?? undefined }}>{r.name}</span>{' '}
                         <span className="muted small">{specLabel(r)}</span>
                       </td>
@@ -505,8 +506,11 @@ function Stat({ label, value, of, hint }: { label: string; value: number; of: nu
 }
 
 /** Rows split under Tanks, Melee, Ranged and Healers headings. */
-export function Grouped<T extends Pick<PrepRow, 'id' | 'name' | 'className' | 'spec' | 'group' | 'deaths'>>({ rows, cols, children, detail, open, onToggle }: {
-  rows: T[]; cols: number; children: (r: T) => ReactNode;
+export function Grouped<T extends Pick<PrepRow, 'id' | 'name' | 'className' | 'spec' | 'group' | 'deaths'>>({ rows, cols, logs, children, detail, open, onToggle }: {
+  rows: T[]; cols: number;
+  /** The pull the names link to on Warcraft Logs. */
+  logs: { code: string; fight: number };
+  children: (r: T) => ReactNode;
   /** Extra row shown under an opened player. Players it returns nothing for cannot be opened. */
   detail?: (r: T) => ReactNode; open?: number | null; onToggle?: (id: number) => void;
 }) {
@@ -528,7 +532,7 @@ export function Grouped<T extends Pick<PrepRow, 'id' | 'name' | 'className' | 's
               <Fragment key={r.id}>
               <tr>
                 <td className="prep-player">
-                  <span className="cls-dot" style={{ background: CLASS_COLORS[r.className] ?? '#999' }} />
+                  <PlayerBuffsLink code={logs.code} fight={logs.fight} player={r.id} name={r.name} />
                   {more
                     ? <button type="button" className="player-toggle" aria-expanded={open === r.id} style={{ color: CLASS_COLORS[r.className] ?? undefined }} onClick={() => onToggle?.(r.id)}>{r.name}<small>{open === r.id ? '▾' : '▸'}</small></button>
                     : <span style={{ color: CLASS_COLORS[r.className] ?? undefined }}>{r.name}</span>}
