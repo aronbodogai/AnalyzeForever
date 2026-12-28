@@ -2,6 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-28, owner:** the moving seasonal overlay belongs to the page and scrolls with it, instead of staying fixed to the screen.
 - **2026-12-25, owner:** the replay can call out major mistakes, off by default because it names players. What is major is decided per boss by hand from its guide (`docs/callouts.md`), not by damage: waking Onyxia's eggs or stacking for damage on Well of Sorrow hurts nobody at that moment. A condition ships only when the log proves the mistake and its spell was seen in a real pull; when it is unclear who failed, the line names no one. Bosses without conditions show no option.
 - **2026-12-24, owner:** every seasonal look needs its own small logo and title graphic; a decoration under the top bar and a moving overlay are optional, because they do not fit every occasion. Christmas comes first and has all four, with snow on every page. The calendar is Hungary's for everyone.
 - **2026-12-24:** the content security policy in `public/_headers` lists every host the browser may use, so a new outside host has to be added there first. Inline styles stay allowed, because React and Turnstile set them.
