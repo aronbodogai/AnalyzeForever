@@ -211,6 +211,46 @@ test('a pull with no end of pages stops loading and says where', async () => {
   assert.equal(pages, 200);
 });
 
+test('Old Gloomlurker: attacks that missed are not hits', async () => {
+  const { m, saved, report, fight, data } = await open('wZJmDGvcjp8VHPWk-20');
+  const replay = m.prepareReplay(report, data);
+  const hits = (name) => replay.damage.filter((e) => report.abilities[e.abilityID]?.name === name).length;
+  // The hits Warcraft Logs' Damage Taken table shows for this pull.
+  assert.deepEqual(['Gruesome Wail', 'Mournful Blow', 'Writhing Agony', 'Melee'].map(hits), [94, 2, 940, 70]);
+  const raid = new Set(fight.friendlyPlayers);
+  assert.equal(replay.damage.length, saved.events.filter((e) => e.type === 'damage' && raid.has(e.targetID) && (e.amount || e.absorbed)).length);
+});
+
+test('Council of Thorns: a Treant that reuses a dead one\'s number is a new Treant', async () => {
+  const { report, data } = await open('wZJmDGvcjp8VHPWk-47');
+  const treants = data.fight.enemyNPCs.filter((id) => report.actors[id]?.name === 'Treant');
+  assert.equal(new Set(treants).size, treants.length);
+  for (const id of treants) {
+    const deaths = data.events.filter((e) => e.type === 'death' && e.targetID === id);
+    assert.ok(deaths.length <= 1, `Treant ${id} died ${deaths.length} times`);
+    if (deaths.length) assert.ok(!data.tracks[id].some((p) => p.hp > 0 && p.t > deaths[0].t + 300), `Treant ${id} walks after its death`);
+  }
+});
+
+test('Stillwind and Nythus: one cast under two spell ids is listed once, and a bleed is no ground', async () => {
+  const stillwind = await open('wZJmDGvcjp8VHPWk-45');
+  const replay = stillwind.m.prepareReplay(stillwind.report, stillwind.data);
+  assert.equal(casts(replay, 'Multi-Shot').length, 4);
+  assert.ok(casts(replay, 'Multi-Shot').every((c) => c.impacts.length));
+  assert.deepEqual([...new Set(replay.zones.map((z) => z.name))], ['Freezing Trap']);
+  const nythus = await open('wZJmDGvcjp8VHPWk-50');
+  const lightning = casts(nythus.m.prepareReplay(nythus.report, nythus.data), 'Emerald Lightning');
+  assert.equal(lightning.length, 14);
+  assert.ok(lightning.every((c) => c.targetID !== null && c.success > c.start));
+});
+
+test('damage past a player\'s last health counts as taken, as on Warcraft Logs', async () => {
+  const m = await app();
+  const hit = (targetID) => ({ timestamp: 1100, type: 'damage', sourceID: 9, targetID, abilityGameID: 5, amount: 300, overkill: 700, absorbed: 50 });
+  const fight = { id: 1, startTime: 1000, endTime: 2000, friendlyPlayers: [1], enemyNPCs: [9] };
+  assert.deepEqual(m.normalize(fight, [hit(1), hit(9)]).events.map((e) => e.amount), [1000, 300]);
+});
+
 test('Hyjal Summit, later bosses: failed mechanics are called out', async () => {
   assert.deepEqual(await called('wZJmDGvcjp8VHPWk-20'), [
     [77117, 'Renewing Fog healed Old Gloomlurker', [], undefined],
