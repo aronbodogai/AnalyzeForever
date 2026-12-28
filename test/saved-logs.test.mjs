@@ -195,6 +195,43 @@ test('a pull with no end of pages stops loading and says where', async () => {
   assert.equal(pages, 200);
 });
 
+test('Hyjal Summit, later bosses: failed mechanics are called out', async () => {
+  assert.deepEqual(await called('wZJmDGvcjp8VHPWk-20'), [
+    [77117, 'Renewing Fog healed Old Gloomlurker', [], undefined],
+  ]);
+  assert.deepEqual(await called('wZJmDGvcjp8VHPWk-45'), [
+    [16004, 'stayed in Multi-Shot', [5], 'Hit 3 times'],
+    [36655, 'stayed in Multi-Shot', [23], 'Hit 4 times'],
+    [66970, 'got left tanking without armor', [5], '6 swings without armor'],
+    [93908, 'got left tanking without armor', [5], '4 swings without armor'],
+    [127761, 'stayed in Multi-Shot', [23], 'Hit 4 times'],
+  ]);
+  assert.deepEqual(await called('wZJmDGvcjp8VHPWk-47'), [
+    [37899, 'stayed in the Hurricane', [22], 'Hit 3 times'],
+    [42525, 'stayed in the Hurricane', [26], 'Hit 4 times'],
+    [52203, 'stayed in the Hurricane', [18], 'Hit 4 times'],
+    [67125, 'Nobody interrupted Tranquility', [], undefined],
+  ]);
+  assert.deepEqual(await called('wZJmDGvcjp8VHPWk-50'), [
+    [41551, 'died in the Crushing Brambles', [23], 'Died after 8 seconds'],
+    [69795, 'stood in front of Breath of Decay', [2], 'Died'],
+    [104990, 'stood in front of Breath of Decay', [2], 'Died'],
+    [143503, 'died in the Crushing Brambles', [23], 'Died after 7 seconds'],
+    [176625, 'took a third Breath of Decay', [5], '3 stacks'],
+    [195986, 'died in the Crushing Brambles', [28], 'Died after 9 seconds'],
+  ]);
+  assert.deepEqual(await called('wZJmDGvcjp8VHPWk-55'), [
+    [155891, 'let a Wild Spirit reach them', [28], 'Hit 5 others'],
+    [169981, 'took a second Dire Laceration', [3], '2 stacks'],
+    [195871, 'let a Wild Spirit reach them', [19], 'Hit 10 others'],
+    [207569, 'took a second Dire Laceration', [5], '2 stacks'],
+    [213623, 'stood near the tank for Chain Lightning', [29, 23, 4, 17, 26], '4 died'],
+    [215645, 'let a Wild Spirit reach them', [16], 'Hit 3 others'],
+    [226950, 'stood near the tank for Chain Lightning', [21], undefined],
+    [228187, 'let a Wild Spirit reach them', [21], 'Hit nobody else'],
+  ]);
+});
+
 test('failures say what is wrong and what to do', async () => {
   const load = async (respond, signedIn) => {
     if (signedIn) stored['af.wcl.token.www'] = JSON.stringify({ accessToken: 'test', expiresAt: Date.now() + 3_600_000 });
