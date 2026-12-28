@@ -309,6 +309,17 @@ test('Hyjal bosses tick the abilities their guide says should hit nobody', async
   assert.equal(m.defaultAvoidable(fight.encounterID, '1.60.1').size, 0);
 });
 
+test('The Wild King: Preparation and Overview count the same potion and rune users', async () => {
+  const { m, report, data, players } = await open('r6Pnyjqw2C3QMkdR-53');
+  const used = (o) => o.uses?.some((u) => u.kind === 'potion' || u.kind === 'rune');
+  const prep = m.buildPreparation(report, data, players).rows.filter((r) => r.cells.potion.owned.some(used)).map((r) => r.id).sort();
+  const overview = m.buildOverview(report, data, new Set()).filter((r) => r.combatPotions.length).map((r) => r.id).sort();
+  assert.deepEqual(overview, prep);
+  assert.equal(prep.length, 16);
+  // Mana gems and a grenade alone are not a potion.
+  assert.ok(m.buildOverview(report, data, new Set()).every((r) => r.combatPotions.every((u) => !/mana (ruby|citrine)|grenade/i.test(u.name))));
+});
+
 test('analysis code reads no storage, network, page or clock', () => {
   const dir = new URL('../src/analysis/', import.meta.url);
   for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {

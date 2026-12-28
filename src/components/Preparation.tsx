@@ -87,7 +87,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
         <Stat label="All role elixirs" value={count((r) => !r.cells.elixir.missing.some((m) => !m.optional))} of={n} hint="Every elixir stat group this role benefits from" />
         <Stat label="Food buff" value={count((r) => r.cells.food.owned.some((o) => o.item.key === 'well-fed'))} of={n} />
         <Stat label="Weapon oil / stone" value={count((r) => r.cells.weapon.owned.length > 0)} of={n} />
-        <Stat label="Potion or rune used" value={count((r) => r.cells.potion.owned.length > 0)} of={n} />
+        <Stat label="Potion or rune used" value={count((r) => r.cells.potion.owned.some((o) => o.uses?.some((use) => use.kind === 'potion' || use.kind === 'rune')))} of={n} hint="Mana gems, healthstones, healing potions and explosives do not count" />
         <Stat label="Fully enchanted" value={count((r) => r.missingEnchants.length === 0)} of={n} />
         <div className="stat">
           <b className={!earlier ? 'muted' : missingRaid ? 'bad' : unseenRaid ? '' : 'ok'}>{earlier ? missingRaid : '…'}</b>

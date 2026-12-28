@@ -2,6 +2,7 @@ import type { FightData, Report } from '../types';
 import { guideFor, type Guides } from './gameVersion';
 import { itemName } from './itemIds';
 import { mechanicRule } from './mechanicRules';
+import { useKind, useName } from './preparation';
 
 // ---------- Avoidable abilities ----------
 // Built-in defaults per encounter id. Visitors can tick others (components/tickedAbilities.ts).
@@ -26,11 +27,16 @@ export function defaultAvoidable(encounterID: number, version: string, from?: { 
 // ---------- Consumables ----------
 export type ConsumableKind = 'combat' | 'healing' | 'healthstone' | null;
 
-export function classifyConsumable(name: string): ConsumableKind {
+/**
+ * The Preparation tab's kinds (useKind), so both tabs count the same uses: potions and runes are
+ * combat consumables; mana gems, explosives and healthstones are not potions.
+ * `name` is the ability's name as the log gives it ("Restore Mana"), not the item's.
+ */
+export function classifyConsumable(name: string, spell?: number): ConsumableKind {
   if (/healthstone/i.test(name)) return 'healthstone';
-  if (!/potion|draught|elixir of .*healing/i.test(name)) return null;
-  if (/heal|health|rejuvenat|restor/i.test(name)) return 'healing';
-  return 'combat';
+  const kind = useKind(name, spell);
+  if (kind === 'healing') return 'healing';
+  return kind === 'potion' || kind === 'rune' ? 'combat' : null;
 }
 
 // ---------- Overview rows ----------
@@ -117,9 +123,10 @@ export function buildOverview(report: Report, data: FightData, avoidable: Set<nu
     } else if (e.type === 'cast') {
       const row = rows.get(e.sourceID);
       if (!row) continue;
-      const name = itemName(e.abilityID) ?? report.abilities[e.abilityID]?.name ?? '';
-      const use = { t: e.t, abilityID: e.abilityID, name };
-      const kind = classifyConsumable(name);
+      const logged = report.abilities[e.abilityID]?.name ?? '';
+      const kind = classifyConsumable(itemName(e.abilityID) ?? logged, e.abilityID) ?? classifyConsumable(logged, e.abilityID);
+      if (!kind) continue;
+      const use = { t: e.t, abilityID: e.abilityID, name: useName(e.abilityID, logged) };
       if (kind === 'combat') row.combatPotions.push(use);
       else if (kind === 'healing') row.healingPotions.push(use);
       else if (kind === 'healthstone') row.healthstones.push(use);

@@ -294,6 +294,9 @@ export const USE_LABEL: Record<string, string> = {
   'Mighty Rage': 'Mighty Rage Potion',
 };
 
+/** The item a use came from, for its label: "Restore Mana" is a Major Mana Potion. */
+export const useName = (spell: number, logged: string) => itemName(spell) ?? USE_ITEM[spell] ?? USE_LABEL[logged] ?? logged;
+
 export interface Use {
   t: number;
   /** Spell the item cast. */
@@ -542,7 +545,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         const kind = ab ? useKind(ab.name, e.abilityID) : null;
         if (!kind) continue;
         const list = uses.get(e.sourceID) ?? [];
-        list.push({ t: e.t, ability: e.abilityID, name: itemName(e.abilityID) ?? USE_ITEM[e.abilityID] ?? USE_LABEL[ab.name] ?? ab.name, kind, icon: ab.icon });
+        list.push({ t: e.t, ability: e.abilityID, name: useName(e.abilityID, ab.name), kind, icon: ab.icon });
         uses.set(e.sourceID, list);
       } else if (e.type === 'damage' && DAMAGE_ONLY[e.abilityID]) {
         push(fire, e.sourceID, e.abilityID, e.t);
