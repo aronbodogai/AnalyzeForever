@@ -16,6 +16,7 @@ import { abilityArt } from '../replay/rooms';
 import { ITEM_BY_SPELL } from '../analysis/itemIds';
 import { versionOf } from '../analysis/gameVersion';
 import { HoverInfo, InfoCard } from './InfoCard';
+import { PlayerBuffsLink } from './PlayerBuffsLink';
 import { ReportProblem, type ReportContext } from './ReportProblem';
 import { getTicked, sameAbilities, saveTicked } from './tickedAbilities';
 import { useHoverCard } from './useHoverCard';
@@ -157,7 +158,7 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
             {sorted.map((r) => (
               <tr key={r.id} className={r.aliveAtEnd ? '' : 'dead'}>
                 <td>
-                  <span className="cls-dot" style={{ background: CLASS_COLORS[r.className] ?? '#999' }} />
+                  <PlayerBuffsLink code={report.code} fight={data.fight.id} player={r.id} name={r.name} />
                   <span style={{ color: CLASS_COLORS[r.className] ?? undefined }}>{r.name}</span>
                 </td>
                 <td>
