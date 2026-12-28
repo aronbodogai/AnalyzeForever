@@ -67,7 +67,7 @@ export function PriceNote({ spending }: { spending: Spending }) {
   return (
     <p className="muted small spend-note">
       {spending.house ? <>Prices from the {spending.house.label} auction house, as near as the price history goes to each pull. </> : <>No auction house for this report's region. </>}
-      An item counts once, on the first boss it was up for: a flask kept over three bosses is one flask. Healthstones and mana gems are free; Well Fed food is named by its bonus: the log gives the stat, not the food, so when several top-level foods give it the cheapest one prices it.{' '}
+      An item counts once, on the first boss it was up for: a flask kept over three bosses is one flask. Healthstones and mana gems are free. Food is priced only where the pull snapshots show its tier in the player's stats; elsewhere the log gives the stat but not the food, so it has no price. When several foods give the same tier, the cheapest one prices it.{' '}
       <a href={PRICE_CREDIT.href} target="_blank" rel="noreferrer">{PRICE_CREDIT.text}</a>
     </p>
   );

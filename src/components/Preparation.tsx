@@ -9,7 +9,8 @@ import {
 import type { FightData, Report } from '../types';
 import { ITEM_BY_NAME, ITEM_ICON } from '../analysis/itemIds';
 import type { BuffProof, EarlierBuff } from '../analysis/raidBuffs';
-import { iconUrl, loadEarlierBuffs, loadPreparation, type PlayerPrep } from '../wcl/api';
+import { iconUrl, loadEarlierBuffs, loadPreparation, loadSnapshots, type PlayerPrep } from '../wcl/api';
+import { readFoodTiers } from '../analysis/wellFed';
 import type { CardSource } from '../wcl/wowhead';
 import { HoverInfo } from './InfoCard';
 import { gearHit, type GearHit } from '../analysis/gearHit';
@@ -40,6 +41,7 @@ const COLUMN_LABEL: Record<Owned['item']['column'], string> = {
 export function Preparation({ report, data }: { report: Report; data: FightData }) {
   const [players, setPlayers] = useState<PlayerPrep[] | null>(null);
   const [earlier, setEarlier] = useState<EarlierBuff[] | null>(null);
+  const [foodTiers, setFoodTiers] = useState<Map<string, number>>(new Map());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,6 +49,10 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
     setEarlier(null);
     // Without the earlier fights the pull itself still tells most of it.
     loadEarlierBuffs(report.code, data.fight).catch(() => []).then((b) => live && setEarlier(b));
+    // Food tiers come from comparing the report's snapshots; without them food just has no tier.
+    setFoodTiers(new Map());
+    loadSnapshots(report.code, Math.max(0, ...report.fights.map((f) => f.endTime)))
+      .then((s) => live && setFoodTiers(readFoodTiers(s)), () => undefined);
     loadPreparation(report.code, data.fight.id).then(
       (p) => live && setPlayers(p),
       (e) => live && setError(String((e as Error).message ?? e)),
@@ -56,7 +62,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
     };
   }, [report.code, data.fight]);
 
-  const prep = useMemo(() => (players ? buildPreparation(report, data, players, earlier ?? []) : null), [report, data, players, earlier]);
+  const prep = useMemo(() => (players ? buildPreparation(report, data, players, earlier ?? [], foodTiers) : null), [report, data, players, earlier, foodTiers]);
 
   if (error) return <div className="error">{error}</div>;
   if (!prep) return <Loading>Loading gear and buffs…</Loading>;

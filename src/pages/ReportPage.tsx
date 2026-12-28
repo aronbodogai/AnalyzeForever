@@ -6,6 +6,7 @@ import { getReport, type Async } from '../data';
 import type { Fight, Report } from '../types';
 import { NotSignedIn } from '../wcl/api';
 import { LoadError } from '../components/LoadError';
+import { ReportNav } from '../components/ReportNav';
 import { RefreshPulls } from '../components/RefreshPulls';
 import { bossPortrait } from '../replay/rooms';
 import { ReportSpend, useSpending } from '../components/Spend';
@@ -43,13 +44,14 @@ export function ReportPage({ code }: { code: string }) {
     if (bosses.length === 1) setOpen(bosses[0]!.encounterID);
   }, [bosses]);
 
-  if (state.status === 'loading') return <Loading>Loading report…</Loading>;
-  if (state.status === 'error') return <LoadError message={state.error} signInTo={needLogin} />;
+  if (state.status === 'loading') return <><ReportNav code={code} /><Loading>Loading report…</Loading></>;
+  if (state.status === 'error') return <><ReportNav code={code} /><LoadError message={state.error} signInTo={needLogin} /></>;
   const report = state.value;
 
   return (
     <div className="report-page">
-      <div className="page-head with-refresh">
+      <div className="page-head">
+        <ReportNav code={code} />
         <div>
           <h2>{report.title}</h2>
           <div className="muted">

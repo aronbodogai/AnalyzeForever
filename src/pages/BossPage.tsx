@@ -5,7 +5,7 @@ import { CLASS_COLORS, fmtNum, fmtTime } from '../analysis/overview';
 import { getFight, getReport } from '../data';
 import type { Fight, FightData, Report } from '../types';
 import { iconUrl, NotSignedIn } from '../wcl/api';
-import { BackToFights } from '../components/BackToFights';
+import { ReportNav } from '../components/ReportNav';
 import { RefreshPulls } from '../components/RefreshPulls';
 import { LoadError } from '../components/LoadError';
 import { HoverInfo } from '../components/InfoCard';
@@ -66,8 +66,8 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
   const spend = useSpending(report);
   const rows = useMemo(() => (report ? mechanicsAcrossPulls(report, loaded) : []), [report, loaded]);
 
-  if (error) return <><BackToFights code={code} /><LoadError message={error} signInTo={needLogin} /></>;
-  if (!report) return <><BackToFights code={code} /><Loading>{progress}</Loading></>;
+  if (error) return <><ReportNav code={code} boss={encounterID} /><LoadError message={error} signInTo={needLogin} /></>;
+  if (!report) return <><ReportNav code={code} boss={encounterID} /><Loading>{progress}</Loading></>;
   const pulls = report.fights.filter((f) => f.encounterID === encounterID);
   const bossName = pulls[0]?.name ?? 'Boss';
   const reasons = [...new Set(failed.values())];
@@ -75,8 +75,8 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
 
   return (
     <div className="boss-page">
-      <div className="page-head with-back">
-        <BackToFights code={code} />
+      <div className="page-head">
+        <ReportNav code={code} boss={encounterID} />
         <div>
           <h2>{bossName} · all pulls</h2>
           <div className="muted">
