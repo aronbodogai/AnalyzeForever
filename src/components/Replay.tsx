@@ -10,7 +10,7 @@ import type { Bounds, CameraCommand, CameraSync } from '../replay/scene';
 import { followBounds } from '../replay/follow';
 import { abilityArt, guideURL, roomFor, type RoomInfo } from '../replay/wowf';
 import type { Fight, FightData, Report } from '../types';
-import { buildAddFocus, focusAt, type AddFocus, type Roles } from '../analysis/adds';
+import { buildAddFocus, focusAt, waveOutcome, type AddFocus, type Roles } from '../analysis/adds';
 import { iconUrl, loadPreparation } from '../wcl/api';
 import { WaveDamage, waveName, waveSpan } from './AddPanel';
 import { ReplayStage } from './ReplayStage';
@@ -575,7 +575,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
                 aria-current={wave.start <= t && (wave.end ?? Infinity) > t ? 'step' : undefined}
                 aria-describedby={addCard.card?.value===index ? 'add-card' : undefined} {...addCard.triggerProps(index)}>
                 <span className="event-time">{fmtTime(wave.end ?? wave.start)}</span>
-                <span className="event-name">{waveName(wave)}<span className="muted small"> · {wave.end == null ? 'not killed' : `${Math.round((wave.end-wave.start)/1000)} s`}</span>
+                <span className="event-name">{waveName(wave)}<span className="muted small"> · {waveOutcome(wave)}</span>
                   <span className="mechanic-hits">{wave.players.filter(player=>player.total>0).slice(0,3).map(player => (
                     <span key={player.id} className="mechanic-hit"><PlayerName id={player.id} report={report} /> {shortNum(player.total)}</span>
                   ))}</span></span>

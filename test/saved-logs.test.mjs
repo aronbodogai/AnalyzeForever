@@ -11,7 +11,7 @@ const bundle = await build({
     contents: `export * from './src/wcl/api'; export { buildGameplay } from './src/analysis/gameplay';
       export { buildPreparation, itemForAura, useKind } from './src/analysis/preparation';
       export { consumableAbilities, itemsSpent } from './src/analysis/spend'; export { buildOverview, defaultAvoidable } from './src/analysis/overview';
-      export { positionAt, prepareReplay } from './src/analysis/replay'; export { findCallouts, noteAt } from './src/analysis/callouts';`,
+      export { positionAt, prepareReplay } from './src/analysis/replay'; export { buildAddFocus, waveOutcome } from './src/analysis/adds'; export { findCallouts, noteAt } from './src/analysis/callouts';`,
     resolveDir: process.cwd(), loader: 'ts',
   },
   bundle: true, write: false, format: 'esm', define: { 'import.meta.env.DEV': 'false' },
@@ -289,6 +289,16 @@ test('The Wild King: each Cosmic Wrath hit belongs to the cast that just finishe
     assert.equal(w.impacts.length, 1, `cast at ${w.start}`);
     assert.ok(w.impacts[0].t >= w.success && w.impacts[0].t - w.success < 1000, `cast at ${w.start}`);
   }
+});
+
+test('The Wild King: every add is listed, and a wave with survivors says how many died', async () => {
+  const { m, report, data } = await open('tZ8adrBw9DL6cmgK-51');
+  const { waves } = m.buildAddFocus(report, data, null);
+  const count = (name) => waves.filter((w) => w.name === name).reduce((sum, w) => sum + w.ids.length, 0);
+  assert.equal(count('Wild Spirit'), data.fight.enemyNPCs.filter((id) => report.actors[id]?.name === 'Wild Spirit').length);
+  const tombs = waves.find((w) => w.name === 'Silken Tomb');
+  assert.equal(m.waveOutcome(tombs), '4/5 killed');
+  assert.ok(waves.some((w) => m.waveOutcome(w) === 'not attacked'));
 });
 
 test('analysis code reads no storage, network, page or clock', () => {
