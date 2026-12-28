@@ -74,8 +74,11 @@ export interface FightEvent {
   abilityID: number;
   /** Coordinates measured for this event's target, when present. */
   position?: Pick<PositionSample, 'x' | 'y'>;
+  /** For damage to a player this includes overkill, as Warcraft Logs' Damage Taken does. */
   amount?: number;
   absorbed?: number;
+  /** Damage that did nothing: missed, dodged, parried, resisted or immune. */
+  missed?: boolean;
   /** Target HP percent after the event, when known. */
   hp?: number;
   /** The ability that dealt a death, when the log names one. */
