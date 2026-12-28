@@ -46,13 +46,16 @@ export function bossRules(room: Room, version: string) {
   });
 }
 
+/** What Overview ticks by itself: its built-in list, and every ability the boss guide says should hit nobody. */
 function OverviewDefaults({ room, route }: { room: Room; route: ReferenceRoute }) {
-  if (room.key !== 'chillhowl') return null;
-  const abilities = [...new Set([...defaultAvoidable(room.encounterID, route.version)].map((id) => CHILLHOWL_TICKS[id]).filter(Boolean))];
+  const builtIn = [...defaultAvoidable(room.encounterID, route.version)].map((id) => CHILLHOWL_TICKS[id]);
+  const guide = mechanicRulesFor(room.name, route.version)?.guide ?? {};
+  const avoidable = Object.keys(guide).filter((name) => guide[name]!.rule === 'nobody').map(abilityName);
+  const abilities = [...new Set([...builtIn, ...avoidable].filter(Boolean))];
   if (!abilities.length) return null;
   const rule = { id: 'overview-defaults', title: 'Overview damage selection',
-    text: 'Overview initially selects ' + abilities.join(', ') + '. Readers can change this selection for the encounter.',
-    sources: [projectSource('src/analysis/overview.ts')] };
+    text: 'Overview starts with ' + abilities.join(', ') + ' ticked, because nobody should be hit by them. Readers can change this per boss.',
+    sources: [projectSource('src/analysis/overview.ts'), projectSource('src/analysis/mechanicRules.ts', 'Boss guide rules')] };
   return <div className="ref-panel ref-extra"><RuleRow entry={{ route, title: room.name }} rule={rule} /></div>;
 }
 
