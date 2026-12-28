@@ -252,6 +252,35 @@ test('The Wild King: Spirit of Redemption ending is the same death, not a second
   assert.deepEqual(priest.rezzes, []);
 });
 
+test('a report opened from a link uses the visitor\'s sign-in', async () => {
+  // Like the browser's: the stored names are its own keys.
+  const storage = Object.create({
+    getItem(key) { return Object.hasOwn(this, key) ? this[key] : null; }, setItem(key, value) { this[key] = String(value); }, removeItem(key) { delete this[key]; },
+  });
+  globalThis.localStorage = storage;
+  stored = storage;
+  const m = await app();
+  assert.equal(m.reportHost('jFQ3pgLrxqA91Wdc'), 'www');
+  stored['af.wcl.token.forever'] = JSON.stringify({ accessToken: 'test', expiresAt: Date.now() + 3_600_000 });
+  assert.equal(m.reportHost('jFQ3pgLrxqA91Wdc'), 'forever');
+  stored['af.host.jFQ3pgLrxqA91Wdc'] = 'classic';
+  assert.equal(m.reportHost('jFQ3pgLrxqA91Wdc'), 'forever');
+});
+
+test('a busy answer from the site is asked again after a wait', async () => {
+  const saved = read('dbYNPnWk1XTfCzcJ-9'), m = await app(), real = serve(saved);
+  let busy = 2, asked = 0;
+  globalThis.fetch = async (url) => (asked++, busy-- > 0 ? Response.json({ error: 'Too many requests.', signIn: true }, { status: 429 }) : real(url));
+  const timer = globalThis.setTimeout;
+  globalThis.setTimeout = (run, ms, ...rest) => (ms === m.BUSY_WAIT_MS ? timer(run, 0) : timer(run, ms, ...rest));
+  try {
+    assert.equal((await m.loadReport('dbYNPnWk1XTfCzcJ')).fights.length, 1);
+    assert.equal(asked, 3);
+  } finally {
+    globalThis.setTimeout = timer;
+  }
+});
+
 test('analysis code reads no storage, network, page or clock', () => {
   const dir = new URL('../src/analysis/', import.meta.url);
   for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {
