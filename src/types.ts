@@ -59,6 +59,8 @@ export type EventType =
   | 'removedebuff'
   | 'death'
   | 'resurrect'
+  /** Something died at once by its own spell, as an add that blows itself up. */
+  | 'instakill'
   | 'position';
 
 export interface FightEvent {

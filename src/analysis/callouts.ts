@@ -150,6 +150,42 @@ const amongOthers = (debuff: number, blast: number, limit: number, type: 'damage
     return caught.size >= limit ? [{ t: a.to, players: [a.id], notes: [{ t: a.to, text: `Hit ${others(caught.size)}` }] }] : [];
   });
 
+/** A debuff that takes the tank's armor, so the other tank has to take the boss at once. */
+const leftWithout = (spell: number) => (log: Log): Found[] => log.auras(spell).flatMap((a) => {
+  const swings = log.swingsAt(a.id, a.from + 2000, a.to);
+  return swings.length >= 3 ? [{ t: swings[2]!.t, players: [a.id], notes: swings.slice(2).map((s, i) => ({ t: s.t, text: `${i + 3} swings without armor` })) }] : [];
+});
+
+/** A tank debuff that should have made the tanks swap: the same tank got it this many times in a row. */
+const missedSwap = (spell: number, limit: number) => (log: Log): Found[] => stacked(spell, limit)(log).filter((f) => log.isTank(f.players[0]!, f.t));
+
+/** Set off a trap: someone other than a tank got its debuff. */
+const sprung = (debuff: number) => (log: Log): Found[] =>
+  log.events(debuff, 'applydebuff').filter((e) => log.players.has(e.targetID) && !log.isTank(e.targetID, e.t))
+    .map((e) => ({ t: e.t, players: [e.targetID], notes: died(log, e) }));
+
+/** The boss got this buff or heal at all: nobody is named, because the whole raid let it happen. */
+const bossGot = (spell: number, type: FightEvent['type']) => (log: Log): Found[] =>
+  runs(log.events(spell, type).filter((e) => !log.players.has(e.targetID)), 10_000).map((run) => ({ t: run[0]!.t, players: [] }));
+
+/** A Wild Spirit blows itself up when it reaches the player it chases, hurting everyone near: who let one reach them, and who else it hit. */
+const SPIRIT_FIXATE = 1327369, DETONATE = 1269508;
+const caughtBySpirit = (log: Log): Found[] => {
+  const chases = log.auras(SPIRIT_FIXATE).filter((a) => a.ended && log.players.has(a.id));
+  const hurt = log.events(DETONATE, 'damage').filter((e) => log.players.has(e.targetID));
+  return log.events(DETONATE, 'instakill').flatMap((blast) => {
+    const chased = chases.filter((a) => Math.abs(a.to - blast.t) <= TOGETHER).map((a) => a.id);
+    const near = new Set(hurt.filter((e) => !chased.includes(e.targetID) && Math.abs(e.t - blast.t) <= TOGETHER).map((e) => e.targetID)).size;
+    if (!chased.length) return [];
+    return [{ t: blast.t, players: chased, notes: [{ t: blast.t, text: near ? `Hit ${others(near)}` : 'Hit nobody else' }] }];
+  });
+};
+
+/** Got hit by something everyone can step away from; this many at once is the raid standing together, and names nobody. */
+const hitOrRaid = (spell: number) => (log: Log): Found[] => runs(log.hits(spell), TOGETHER).flatMap((all) => all.length >= TURNED
+  ? [{ t: all[0]!.t, players: [], notes: [{ t: all[0]!.t, text: `Hit ${all.length}` }] }]
+  : all.map((h) => ({ t: h.t, players: [h.targetID], notes: died(log, h) })));
+
 // ---------- Mechanics that need their own check ----------
 
 /** Onyxia's tail threw someone into the whelp eggs: a long flight that ends where whelps then hatch. */
@@ -203,14 +239,11 @@ const steppedInTrap = (log: Log): Found[] => runs(log.events(1305350, 'applydebu
     return { t: sprung[0]!.t, players: caught ? [id] : [], notes: [{ t: sprung[0]!.t, text: `Rooted ${others(caught)}` }] };
   }).filter((f) => f.players.length));
 
-/** Shadow Strike takes 95% of the tank's armor, so the other tank has to take her at once. */
-const notTaunted = (log: Log): Found[] => log.auras(1292387).flatMap((a) => {
-  const swings = log.swingsAt(a.id, a.from + 2000, a.to);
-  return swings.length >= 3 ? [{ t: swings[2]!.t, players: [a.id], notes: swings.slice(2).map((s, i) => ({ t: s.t, text: `${i + 3} swings without armor` })) }] : [];
-});
+/** Shadow Strike takes 95% of the tank's armor. */
+const notTaunted = leftWithout(1292387);
 
 /** Amethrax's tanks swap after each Crystal Breaker: a second one with the wound still on is a missed swap. */
-const notSwapped = (log: Log): Found[] => stacked(1303673, 2)(log).filter((f) => log.isTank(f.players[0]!, f.t));
+const notSwapped = missedSwap(1303673, 2);
 
 /** Killed by a debuff someone should have dispelled: it was on them for this long. */
 const neverDispelled = (spell: number, ms: number) => (log: Log): Found[] =>
@@ -306,6 +339,34 @@ const CALLOUTS: Guides<Condition[]> = {
     ],
     'Elder Minderel': [
       { did: 'stayed in the Lucent Beam', advice: 'Move out of the beam', find: stayed(1300821, 3, 3500) },
+    ],
+    'Old Gloomlurker': [
+      { did: 'Renewing Fog healed Old Gloomlurker', advice: 'Drag him away from the Horror', find: bossGot(1289927, 'applybuff') },
+    ],
+    'Tracker Stillwind': [
+      { did: 'stayed in Multi-Shot', advice: 'Move out of the cone', find: stayed(1289053, 3, 1500) },
+      { did: 'set off a Freezing Arrow trap', advice: 'Walk around the traps; only the off-tank takes one, for the wind', find: sprung(1294353) },
+      { did: 'got left tanking without armor', advice: 'The other tank taunts after every Pierce Armor', find: leftWithout(1288908) },
+    ],
+    'Council of Thorns': [
+      { did: 'Nobody interrupted Tranquility', advice: 'Interrupt every cast of it', find: castThrough(1280634) },
+      { did: 'never got dispelled', advice: 'Dispel Mass Insect Swarm at once', find: kept(1289133, 20_900) },
+      { did: 'stayed in the Hurricane', advice: 'Get out of the Hurricane', find: stayed(1289130, 3, 2500) },
+    ],
+    'Nythus the Dreambound': [
+      { did: 'died in the Crushing Brambles', advice: 'Break your own roots, and help the others', find: neverDispelled(1271000, 0) },
+      { did: 'stood in front of Breath of Decay', advice: FRONT, find: inFront(1315237) },
+      { did: 'took a third Breath of Decay', advice: 'Tanks swap every 1 to 2 stacks', find: missedSwap(1315237, 3) },
+    ],
+    'The Wild King': [
+      { did: 'let a Wild Spirit reach them', advice: 'Kite it through the boss; everyone kills the spirits first', find: caughtBySpirit },
+      { did: 'stood near the tank for Chain Lightning', advice: 'Stay spread and far from the tank', find: inFront(1269904) },
+      { did: 'Chain Lightning jumped through the raid', advice: 'Stay spread and far from the tank', find: facedRaid(1269904) },
+      { did: 'got stunned by Savage Slam', advice: 'Move away from where he charges', find: hitOrRaid(1269877) },
+      { did: 'stood in Assimilation', advice: 'Keep out of the green pools', find: stayed(1269532, 2, 2500) },
+      { did: 'never got dispelled', advice: 'Dispel Dreadful Screech at once', find: kept(1269585, 9900) },
+      { did: 'died to Malignancy', advice: 'Cleanse Malignancy at once', find: neverDispelled(1269624, 6000) },
+      { did: 'took a second Dire Laceration', advice: 'Tanks swap on every Dire Laceration', find: missedSwap(1269603, 2) },
     ],
   },
 };

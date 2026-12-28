@@ -221,7 +221,7 @@ export const instanceID = (id: number, instance?: number) =>
   instance && instance > 1 && id >= 0 ? INSTANCE_BASE + id * 1000 + instance : id;
 export const baseActorID = (id: number) => id >= INSTANCE_BASE ? Math.floor((id - INSTANCE_BASE) / 1000) : id;
 
-const KEEP = new Set(['damage', 'heal', 'cast', 'begincast', 'applybuff', 'removebuff', 'applydebuff', 'removedebuff', 'death', 'resurrect']);
+const KEEP = new Set(['damage', 'heal', 'cast', 'begincast', 'applybuff', 'removebuff', 'applydebuff', 'removedebuff', 'death', 'resurrect', 'instakill']);
 
 /** A pull stops loading after this many pages, so a broken answer cannot load forever. */
 const MAX_PAGES = 200;

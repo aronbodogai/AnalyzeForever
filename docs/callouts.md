@@ -28,6 +28,11 @@ Players hit within a second of each other share a line. When it is not clear who
 | **Kathris** | Shriek not interrupted; Tortured Mind running its full 12 seconds | Two wipes and a kill |
 | **Anara Chillwind** | Hit by Starfall; Lunar Fire dispelled on 2+ others; killed by a Lunar Mark nobody dispelled; 3+ hits in the Umbral Collapse | Wipe and kill |
 | **Elder Minderel** | 3+ hits in the Lucent Beam | Five pulls |
+| **Old Gloomlurker** | Renewing Fog healing him because he was left next to the Horror (names nobody) | Kill |
+| **Tracker Stillwind** | 3+ hits in a Multi-Shot cone; a non-tank setting off a Freezing Arrow trap; 3+ swings on a tank under Pierce Armor | Wipe and kill |
+| **Council of Thorns** | Tranquility not interrupted; Mass Insect Swarm left on for its full 21 seconds; 3+ hits in the Hurricane | Two wipes and a kill |
+| **Nythus** | Killed while held by Crushing Brambles; Breath of Decay on a non-tank; a tank taking a third stack | Kill |
+| **The Wild King** | A Wild Spirit reaching its target (names who it chased, notes who else it hit); Chain Lightning on non-tanks, 8+ at once names nobody; Savage Slam stun, 8+ at once names nobody; 2+ hits in Assimilation; Dreadful Screech never dispelled; killed by Malignancy after 6+ seconds; a tank taking a second Dire Laceration | Seven wipes |
 
 "3+ hits" also counts fewer when the hit kills.
 
@@ -36,9 +41,11 @@ Players hit within a second of each other share a line. When it is not clear who
 These are named in the guides, but no pull we have shows the spell, so its id and behaviour are unknown.
 
 - **Umbrinoth:** Mark of Doom running out or dispelled next to others, standing in the Mark of Chaos fire, Phase Explosion, Fel Infusion. Our only pull is 31 seconds with four players.
-- **Old Gloomlurker:** Horrors left alive. Neither of our pulls failed anything clearly.
+- **Old Gloomlurker:** Horrors left alive too long: the guide gives no time.
+- **Tracker Stillwind:** Multi-Shot on a player with Serrated Barb, and players pushed out by Howling Wind. No pull shows either.
+- **Council of Thorns:** Tiger's Fury not removed with Tranquilizing Shot. Every one in our pulls was shot off.
+- **The Wild King:** Silken Tomb. No pull shows it.
 - **Khalith:** killing her before Arrax. **Ravus and Darlissa:** dying while charmed. **Well of Sorrow:** Violent Swell.
-- **Tracker Stillwind, Council of Thorns, Nythus, The Wild King:** no logs at all.
 
 The Ancient of Decay's Mycosis dropped in a bad place is left out, because the log cannot show which place was right.
 
