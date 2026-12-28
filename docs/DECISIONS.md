@@ -2,6 +2,8 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-28, owner:** callouts come in three kinds: mistakes, opportunities (a fear without a Tremor Totem, a debuff left on for more than 1.5 seconds) and cooldowns of 3 minutes or more, shown on the packs. The first two are off by default because they name players. Debuffs that should wait are not called out, and a shaman is named only when it is certain no Tremor Totem of theirs stood (`docs/callouts.md`).
+- **2026-12-28, owner:** the snow button is a picture of an ice princess, crossed out while it snows. She is drawn for this site, because the film's art belongs to Disney and the site is public.
 - **2026-12-28, owner:** the replay plays at 2× unless the visitor picks another speed. It was 4× before.
 - **2026-12-28, owner:** full screen shows the mechanics list on the right, and a button next to the full screen button hides it to give the map the whole width. The options above the map stay on the page.
 - **2026-12-28, owner:** the moving seasonal overlay belongs to the page and scrolls with it, instead of staying fixed to the screen.

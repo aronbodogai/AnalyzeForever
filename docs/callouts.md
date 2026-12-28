@@ -1,10 +1,18 @@
-# Mistake callouts
+# Callouts
 
-What the replay's **Call out mistakes** option counts as a major mistake, per boss. The conditions are in `src/analysis/callouts.ts` and come from Method's boss guides (Warcraft Tavern's for Onyxia). Damage plays no part in the choice.
+The replay can call out three things, each with its own box above the map:
+
+- **Mistakes:** failed mechanics. Off by default, because it names players.
+- **Opportunities:** a fear or a debuff someone could have ended and nobody did. Off by default, for the same reason.
+- **Cooldowns:** major cooldowns, shown on the packs. On by default.
+
+## Mistakes
+
+What counts as a major mistake, per boss. The conditions are in `src/analysis/callouts.ts` and come from Method's boss guides (Warcraft Tavern's for Onyxia). Damage plays no part in the choice.
 
 Players hit within a second of each other share a line. When it is not clear who failed, the line names nobody.
 
-## Conditions
+### Conditions
 
 | Boss | Called out | Checked on |
 | --- | --- | --- |
@@ -36,7 +44,7 @@ Players hit within a second of each other share a line. When it is not clear who
 
 "3+ hits" also counts fewer when the hit kills.
 
-## Waiting for a log
+### Waiting for a log
 
 These are named in the guides, but no pull we have shows the spell, so its id and behaviour are unknown.
 
@@ -49,9 +57,38 @@ These are named in the guides, but no pull we have shows the spell, so its id an
 
 The Ancient of Decay's Mycosis dropped in a bad place is left out, because the log cannot show which place was right.
 
-## Adding one
+### Adding one
 
 1. Find what the log records when the mechanic fails. A splash often has another id than the hit on the chosen target: Stalagmite Upheaval is 1302989 on its two targets and 1305105 on anyone next to them.
 2. Add it to the boss's list with one of the existing kinds of condition, such as `hit`, `stayed`, `inFront`, `kept` or `stacked`.
 3. Check it on a pull where it happened and one where it did not, and that the players named are the ones you would name yourself.
 4. Pin the result in `test/saved-logs.test.mjs`.
+
+## Opportunities
+
+The spells per boss are in `src/analysis/opportunities.ts`, with what kind of debuff each is.
+
+| Boss | Fear | Debuffs to take off |
+| --- | --- | --- |
+| **Onyxia** | Bellowing Roar |  |
+| **Khalith the Dreadspinner** |  | Ruinous Blight (poison) |
+| **Amethrax** |  | Frost Nova (magic) |
+| **Bandalar, Summit Guardian** |  | Entangling Roots (magic) |
+| **Time-Lost Battalion** |  | Fel Kindling (magic), Curse of the Mountain (curse), Slow Poison (poison) |
+| **Sylvestris Dusksong** |  | Ruination (curse) |
+| **Kathris the Haunted** | Aura of Fear | Tortured Mind (curse) |
+| **Elder Minderel** |  | Enfeeble (curse), Bloom (poison), Wither (disease) |
+| **Council of Thorns** |  | Moonfire (magic), Mass Insect Swarm (poison) |
+| **The Wild King** | Dreadful Screech | Dreadful Screech (magic), Malignancy (poison) |
+
+**Tremor Totem.** It ends fears only for its shaman's group, and the log does not say who is in which group. When a fear hits 8 or more players, every living shaman without the totem is named. When it hits fewer, shamans are named only if no Tremor Totem stood anywhere. A totem lasts five minutes, so the page also looks up the ones put down before the pull. Until that answer is there, a shaman who may have one is not named.
+
+**Dispels.** A debuff still on after 1.5 seconds, without a dispel cast on that player, lists everyone who could have taken it off: the right class, alive, within 30 yards, not a tank, not stunned or feared, and not dispelling someone else in that time. No dispel in this game has a cooldown, so there is none to check. The log does not show who was out of line of sight, and mana is not checked.
+
+**Left out on purpose**, because dispelling them at once is wrong or does not matter: Lunar Mark, Umbral Mark, Lunar Fire, Umbral Fire, Arcane Bloom, Mark of Doom, Mark of Chaos and Mycosis have to wait or be dropped in the right place; Faerie Fire is trivial; Lucent Beam comes from standing in it.
+
+## Cooldowns
+
+The list is in `src/analysis/cooldowns.ts`, by spell name: cooldowns of 3 minutes or more that add damage or healing, or save someone. The spell's icon rises off the pack of whoever used it. While the effect lasts, the pack of whoever has it glows and wears the icon as a badge, so Innervate shows on the player who got it. A pack shows the last three at most.
+
+**Left out**, although their cooldown is 3 minutes or more: Inner Focus, Amplify Curse, Dash, Sprint, Vanish, Will to Survive, Stoneform, Fear Ward and Fel Domination, which are minor or only movement, and Soulstone, which no pull we have shows clearly.
