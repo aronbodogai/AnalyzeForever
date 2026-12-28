@@ -9,6 +9,7 @@
 .ref-icon-empty { display: grid; place-items: center; color: var(--secondary); }
 .ref-nav .ref-icon, .ref-spell .ref-icon { width: 25px; height: 25px; }
 .ref-heading, .ref-controls, .ref-detail-head, .ref-panel-head, .ref-rule-head { display: flex; align-items: center; gap: 14px; }
+.ref-detail-head, .ref-rule-head { flex-wrap: wrap; }
 .ref-heading { justify-content: space-between; margin: 0 0 22px; }
 .ref-heading h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); font-weight: 650; letter-spacing: -.025em; }
 .ref-heading p, .ref-detail-head p { margin: 5px 0 0; color: var(--secondary); }
@@ -56,6 +57,7 @@
 .ref-entry-list { max-height: 73vh; overflow-y: auto; padding: 3px; margin: -3px; scrollbar-gutter: stable; scrollbar-width: thin; }
 .ref-detail-head { padding: 14px 16px; }
 .ref-detail-head h2 { font-size: 21px; margin: 0; }
+.ref-detail-head > :is(div, h2) { flex: 1 1 130px; }
 .ref-detail-head .report-btn { margin-left: auto; }
 .ref-report-hint, .ref-panel-note { margin: 0; padding: 10px 14px; color: var(--secondary); font-size: 13px; }
 .ref-report-hint { border-block: 1px solid var(--line); background: var(--panel-2); }
@@ -68,7 +70,7 @@
 .ref-rule p + p { margin-top: 5px; }
 .ref-rule p.ref-carried { color: var(--gold); font-size: 12px; }
 .ref-rule-actions, .ref-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.ref-rule-actions { justify-content: flex-end; }
+.ref-rule-actions { justify-content: flex-end; margin-left: auto; }
 .ref-sources a { font-size: 12px; }
 .ref-frame .report-btn { border-radius: 4px; color: var(--secondary); }
 .ref-frame .report-btn-prominent { display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 11px; color: var(--text); border-color: var(--control-line); font-weight: 600; }
@@ -106,8 +108,8 @@
 }
 @media (max-width: 540px) {
   .ref-tiles { grid-template-columns: 1fr; }
-  .ref-heading, .ref-detail-head, .ref-rule-head { flex-wrap: wrap; }
+  .ref-heading { flex-wrap: wrap; }
   .ref-hero .ref-version { margin-left: 0; }
-  .ref-rule-actions { justify-content: flex-start; }
+  .ref-rule-actions { justify-content: flex-start; margin-left: 0; }
 }
 
