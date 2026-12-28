@@ -156,6 +156,10 @@ export interface PlayerSpend {
   className: string;
   lines: SpendLine[];
   copper: number;
+  /** Gold per pull: fight id -> copper. */
+  byPull: Record<number, number>;
+  /** Items used per pull: fight id -> lines. */
+  linesByPull: Record<number, SpendLine[]>;
   /** Items without a price, not in the total. */
   unpriced: number;
 }
@@ -167,6 +171,8 @@ export interface BossSpend {
   players: PlayerSpend[];
   items: SpendLine[];
   copper: number;
+  /** Raid gold per pull: fight id -> copper. */
+  byPull: Record<number, number>;
 }
 
 export interface Spending {
@@ -199,6 +205,8 @@ function perPlayer(report: Report, list: { s: Spent; copper?: number }[]): Playe
       className: report.actors[id]!.subType,
       lines: lines(xs),
       copper: xs.reduce((n, x) => n + (x.copper ?? 0), 0),
+      byPull: goldByPull(xs),
+      linesByPull: Object.fromEntries([...new Set(xs.map((x) => x.s.fight))].map((f) => [f, lines(xs.filter((x) => x.s.fight === f))])),
       // Well Fed never has a price (the log does not say which food), so it is not flagged on everyone.
       unpriced: xs.filter((x) => x.copper === undefined && x.s.name !== 'Well Fed food').length,
     }))
@@ -231,7 +239,7 @@ export async function priceSpending(report: Report, items: Spent[], snapshots: S
   const bosses = new Map<number, BossSpend & { list: typeof priced }>();
   for (const f of report.fights) {
     if (!f.encounterID) continue;
-    const b = bosses.get(f.encounterID) ?? { encounterID: f.encounterID, name: f.name, pulls: [], players: [], items: [], copper: 0, list: [] };
+    const b = bosses.get(f.encounterID) ?? { encounterID: f.encounterID, name: f.name, pulls: [], players: [], items: [], copper: 0, byPull: {}, list: [] };
     b.pulls.push(f);
     bosses.set(f.encounterID, b);
   }
@@ -246,10 +254,17 @@ export async function priceSpending(report: Report, items: Spent[], snapshots: S
       players: perPlayer(report, list),
       items: lines(list),
       copper: list.reduce((n, x) => n + (x.copper ?? 0), 0),
+      byPull: goldByPull(list),
     })),
     players: perPlayer(report, priced),
     copper: priced.reduce((n, x) => n + (x.copper ?? 0), 0),
   };
+}
+
+function goldByPull(list: { s: Spent; copper?: number }[]): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const x of list) out[x.s.fight] = (out[x.s.fight] ?? 0) + (x.copper ?? 0);
+  return out;
 }
 
 function mostCommon(xs: number[]): number | undefined {
