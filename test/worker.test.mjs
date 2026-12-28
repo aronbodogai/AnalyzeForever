@@ -156,9 +156,12 @@ test('only the app\'s own questions are passed on', async () => {
 });
 
 test('whole-report consumable questions pass their start and checked filter on', async () => {
-  const filter = 'ability.id IN (17627,1250948) AND type IN ("applybuff","refreshbuff","removebuff","cast")';
-  assert.equal((await ask(`q=consumed&code=${code('e')}&start=12&filter=${encodeURIComponent(filter)}`)).status, 200);
-  assert.deepEqual(calls.at(-1).question.variables, { code: code('e'), start: 12, filter });
+  // With damage, and without it as pages opened before 0.6.9 ask.
+  for (const types of ['"cast","damage"', '"cast"']) {
+    const filter = `ability.id IN (17627,1250948) AND type IN ("applybuff","refreshbuff","removebuff",${types})`;
+    assert.equal((await ask(`q=consumed&code=${code('e')}&start=12&filter=${encodeURIComponent(filter)}`)).status, 200);
+    assert.deepEqual(calls.at(-1).question.variables, { code: code('e'), start: 12, filter });
+  }
   assert.equal((await ask(`q=snapshots&code=${code('e')}&start=0`)).status, 200);
   assert.deepEqual(calls.at(-1).question.variables, { code: code('e'), start: 0 });
 });
