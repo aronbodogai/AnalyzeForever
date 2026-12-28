@@ -563,6 +563,12 @@ export interface Snapshot {
   faction?: number;
   auras?: PullAura[];
   gear?: GearItem[];
+  /** Character sheet values at the pull, buffs included. */
+  strength?: number;
+  agility?: number;
+  stamina?: number;
+  intellect?: number;
+  spirit?: number;
 }
 
 /** A consumable buff going on or off, or an item used, anywhere in the report. */
@@ -589,6 +595,20 @@ async function allPages<T>(code: string, name: 'snapshots' | 'consumed', variabl
   return out;
 }
 
+const snapshotCache = new Map<string, Promise<Snapshot[]>>();
+
+/** Every pull snapshot in the report, trash included. */
+export function loadSnapshots(code: string, until: number): Promise<Snapshot[]> {
+  // The end of the last pull is in the key, so a live log that grew is read again.
+  const key = `${code}:${until}`;
+  if (!snapshotCache.has(key)) {
+    const p = allPages<Snapshot>(code, 'snapshots', {});
+    p.catch(() => snapshotCache.delete(key));
+    snapshotCache.set(key, p);
+  }
+  return snapshotCache.get(key)!;
+}
+
 const consumedCache = new Map<string, Promise<{ snapshots: Snapshot[]; events: ConsumedEvent[] }>>();
 
 /**
@@ -597,11 +617,10 @@ const consumedCache = new Map<string, Promise<{ snapshots: Snapshot[]; events: C
  */
 export function loadConsumed(code: string, abilities: number[], until: number) {
   const filter = consumedFilter([...new Set(abilities)].sort((a, b) => a - b));
-  // The end of the last pull is in the key, so a live log that grew is read again.
   const key = `${code}:${until}:${filter}`;
   if (!consumedCache.has(key)) {
     const p = Promise.all([
-      allPages<Snapshot>(code, 'snapshots', {}),
+      loadSnapshots(code, until),
       abilities.length ? allPages<ConsumedEvent>(code, 'consumed', { filter }) : Promise.resolve([]),
     ]).then(([snapshots, events]) => ({ snapshots, events }));
     p.catch(() => consumedCache.delete(key));
