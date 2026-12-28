@@ -3,6 +3,7 @@ import type { GearItem, PlayerPrep, PlayerStats, PullAura } from '../wcl/api';
 import { raidBuffsAtPull, type BuffProof, type EarlierBuff } from './raidBuffs';
 import { guideFor, versionOf, type Guides } from './gameVersion';
 import { ITEM_BY_NAME, ITEM_BY_SPELL, ITEM_ICON, itemName } from './itemIds';
+import { WELL_FED, wellFedName, wellFedNote } from './wellFed';
 
 // Everything here is inferred from names and spell IDs, because Warcraft Logs'
 // API does not say which auras are consumables (its site keeps that table to
@@ -379,6 +380,14 @@ export interface Owned {
 }
 
 /** Uptime at or above this rounds to 100% and shows as a full fight. */
+/** A Well Fed buff named by its food, with the bonus and the foods in its note. */
+function wellFed(item: Item, spell: number): Partial<Owned> {
+  const w = item.key === 'well-fed' ? WELL_FED[spell] : undefined;
+  if (!w) return {};
+  const one = w.foods.length === 1 ? w.foods[0]! : undefined;
+  return { item: { ...item, note: wellFedNote(w) }, label: wellFedName(w), itemID: one?.id, icon: (one ?? w.foods[0]!).icon };
+}
+
 export const FULL_UPTIME = 0.995;
 
 export interface ColumnCell {
@@ -552,6 +561,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         // The spell names the exact item; the catalog entry can cover several ranks.
         label: itemName(a.ability) ?? (generic ? a.name : item.name),
         icon: spellIcon(a.ability, a.icon) ?? item.icon,
+        ...wellFed(item, a.ability),
         fate: data ? fateOf(p.id, a.ability) : { kind: 'kept' },
         ...(data ? (({ uptime, spans }) => ({ uptime, spans }))(coverage(p.id, a.ability, true)) : {}),
       });
@@ -578,6 +588,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         itemID: ITEM_BY_SPELL[spell],
         label: itemName(spell) ?? (generic ? ab.name : item.name),
         icon: spellIcon(spell, ab.icon) ?? item.icon,
+        ...wellFed(item, spell),
         fate: fateOf(p.id, spell, upAtPull ? -Infinity : firstOn),
         uptime,
         spans,

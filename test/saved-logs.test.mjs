@@ -148,7 +148,7 @@ test('Chillhowl: overview, preparation and gameplay', async () => {
 
   const { rows } = m.buildPreparation(report, data, players);
   const owned = (id) => Object.values(rows.find((r) => r.id === id).cells).flatMap((cell) => cell.owned.map((o) => o.label));
-  assert.deepEqual(owned(1), ['Flask of the Titans', 'Well Fed food', 'Scroll of Strength III', 'Dense Sharpening Stone', 'Rage Potion']);
+  assert.deepEqual(owned(1), ['Flask of the Titans', 'Strength food', 'Scroll of Strength III', 'Dense Sharpening Stone', 'Rage Potion']);
 
   const gameplay = m.buildGameplay(report, data, players).rows;
   const priest = gameplay.find((r) => r.id === 12);
