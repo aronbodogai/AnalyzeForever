@@ -2,6 +2,8 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-28, owner:** the replay plays at 2× unless the visitor picks another speed. It was 4× before.
+- **2026-12-28, owner:** full screen shows the mechanics list on the right, and a button next to the full screen button hides it to give the map the whole width. The options above the map stay on the page.
 - **2026-12-28, owner:** the moving seasonal overlay belongs to the page and scrolls with it, instead of staying fixed to the screen.
 - **2026-12-25, owner:** the replay can call out major mistakes, off by default because it names players. What is major is decided per boss by hand from its guide (`docs/callouts.md`), not by damage: waking Onyxia's eggs or stacking for damage on Well of Sorrow hurts nobody at that moment. A condition ships only when the log proves the mistake and its spell was seen in a real pull; when it is unclear who failed, the line names no one. Bosses without conditions show no option.
 - **2026-12-24, owner:** every seasonal look needs its own small logo and title graphic; a decoration under the top bar and a moving overlay are optional, because they do not fit every occasion. Christmas comes first and has all four, with snow on every page. The calendar is Hungary's for everyone.
@@ -21,7 +23,6 @@ Trade-offs in this project, newest first. One line each, with the date and who d
 - **2026-12-22:** auto attacks (Sylvestris's Shoot), idle buffs (the Council's Guidance casts during Bandalar) and per-add repeats (each Putrefaction mushroom's Spore Explosion) are left out of the Hyjal mechanics lists, so the list shows the boss's own abilities. Their damage still counts.
 - **2026-12-22, owner:** the raid buff warnings stay, but must reflect the true state. Forever's `combatantinfo` leaves out buffs cast by other players, so `src/analysis/raidBuffs.ts` reads the buff events: a buff that ends in the pull was on at the start, a buff that does not end at a first real death was not on, and casts from up to three earlier fights count while they last.
 - **2026-12-22:** one Prayer, Gift of the Wild or Arcane Brilliance reaches the whole raid in Forever, and a Greater Blessing one class (measured in log VkaXQAWMBGjPL6Y4), so proof on one player counts for the others unless the log says otherwise. Someone out of range of the cast can be shown as buffed. What the log does not show at all gets a yellow "not seen" warning instead of a red "missing".
-- **2026-12-22, owner:** the replay plays at 4× unless the visitor picks another speed.
 - **2026-12-22, owner:** the top bar no longer repeats the pull's tabs. A back button before the boss name leads to fight selection.
 - **2026-12-22, owner:** guides are kept per game version, and each pull is held against the guides of its own patch (`docs/game-versions.md`). Only guide data is versioned, not the code or the site: old logs still get new features and fixes, and a patch lists only what it changed. The patch comes from the pull's date, because Warcraft Logs does not record it.
 - **2026-12-22, owner:** the Discord bot answers every message, also when it is no report. Staying silent looked the same as a broken bot.

@@ -1,5 +1,5 @@
 import { findCallouts } from '../analysis/callouts';
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { CLASS_COLORS, damageSources, fmtNum, fmtTime } from '../analysis/overview';
 import {
   canReplay, distance, estimatedFootprint, fightDuration, mapBounds, matchingCast,
@@ -40,6 +40,21 @@ function MechanicIcon({ id, report, fight }: { id: number; report: Report; fight
     ? <img className="mechanic-icon" src={src} alt="" onError={() => setFailed(value => value + 1)} />
     : <span className="mechanic-dot" style={{ background:mechanicColor(id) }} aria-hidden="true" />;
 }
+
+/** Four corners, pointing out to enter full screen and in to leave it. */
+function FullScreenIcon({ on }: { on: boolean }) {
+  return <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d={on ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'} />
+  </svg>;
+}
+
+/** A panel on the right, filled while it is open. */
+function SidePanelIcon({ open }: { open: boolean }) {
+  return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM10 3v10" />{open && <path d="M10 3h4v10h-4z" fill="currentColor" />}</svg>;
+}
+
+/** After a mouse click, Space should play and pause again instead of pressing the clicked button. */
+const releaseFocus = (event: MouseEvent<HTMLElement>) => { if (event.detail) event.currentTarget.blur(); };
 
 /** The whole room, widened to take in everywhere the raid went. */
 function roomView(room: RoomInfo, raid: Bounds): Bounds {
@@ -224,6 +239,23 @@ function useComparison(report: Report, fight: Fight | undefined): Async<FightDat
   return {status:'loading'} as const;
 }
 
+/** Full screen for one element. The state comes from the browser, which also leaves by itself (Esc, F11, switching apps). */
+function useFullScreen<T extends HTMLElement>() {
+  const element = useRef<T>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const read = () => setOn(document.fullscreenElement != null && document.fullscreenElement === element.current);
+    document.addEventListener('fullscreenchange', read);
+    return () => document.removeEventListener('fullscreenchange', read);
+  }, []);
+  const toggle = () => {
+    // A refused request changes nothing, and the button keeps showing the real state.
+    const change = document.fullscreenElement ? document.exitFullscreen() : element.current?.requestFullscreen();
+    change?.catch(() => {});
+  };
+  return { element, on, toggle };
+}
+
 /** Adds and who is on them. Waits for the players' roles, which decide who counts. */
 function useAddFocus(report: Report, data: FightData | null): AddFocus | undefined {
   const [loaded, setLoaded] = useState<{ data: FightData; roles: Roles | null } | null>(null);
@@ -256,7 +288,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   const duration = fightDuration(data);
   const [t,setT] = useState(0);
   const [playing,setPlaying] = useState(false);
-  const [speed,setSpeed] = useState(4);
+  const [speed,setSpeed] = useState(2);
   const [compareID,setCompareID] = useState<number | null>(null);
   const [anchorIndex,setAnchorIndex] = useState<number | null>(null);
   const [manualIndex,setManualIndex] = useState<number | null>(null);
@@ -300,6 +332,9 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
   const activeB = secondary && timeB != null ? secondary.casts[lastStep(secondary.casts,timeB)] : undefined;
   const currentButton = useRef<HTMLButtonElement>(null);
   const [damageOpen,setDamageOpen] = useState(false);
+  const fullScreen = useFullScreen<HTMLDivElement>();
+  // Only full screen can hide the side panel; on the page it always shows.
+  const [sideOpen,setSideOpen] = useState(true);
 
   function seek(time: number) { setT(Math.min(duration,Math.max(0,time))); }
   function jump(index: number) {
@@ -380,7 +415,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
     const item = button.getBoundingClientRect();
     const viewport = list.getBoundingClientRect();
     if (item.top < viewport.top || item.bottom > viewport.bottom) list.scrollTop += item.top - viewport.top - 8;
-  },[currentIndex,playing,card]);
+  },[currentIndex,playing,card,sideOpen,fullScreen.on]);
 
   if (!ready) return (
     <div className="card">
@@ -472,7 +507,7 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
         {matchAvailable && <span className="muted sync-offset">{elapsed} from cast</span>}
         {selected && !matchAvailable && <span className="muted">Choose a sync point to align this mechanic.</span>}
       </div>}
-      <div className="replay-layout">
+      <div className={'replay-layout' + (sideOpen ? '' : ' side-closed')} ref={fullScreen.element}>
         <div className={'replay-maps' + (showB ? ' comparing' : '')}>
           <ReplayStage replay={primary} report={report} chillhowl={chillhowl} sync={camera} pull={primaryPull}
             frame={{time:t,bounds,focus,follow,mechanic:active,names,trails,links}} step={active} command={command}
@@ -503,8 +538,14 @@ export function Replay({ report, data }: { report: Report; data: FightData }) {
           <select aria-label="Playback speed" value={speed} onChange={event=>setSpeed(Number(event.target.value))}>
             {speeds.map(value => <option key={value} value={value}>{value}×</option>)}
           </select>
+          {fullScreen.on && <button type="button" className="ghost transport-icon" aria-label="Mechanics list" aria-expanded={sideOpen} aria-controls="replay-sidebar"
+            title={sideOpen ? 'Hide mechanics list' : 'Show mechanics list'}
+            onClick={event=>{ releaseFocus(event); setSideOpen(open=>!open); }}><SidePanelIcon open={sideOpen} /></button>}
+          {document.fullscreenEnabled && <button type="button" className="ghost transport-icon" aria-label={fullScreen.on ? 'Exit full screen' : 'Full screen'}
+            title={fullScreen.on ? 'Exit full screen' : 'Full screen'}
+            onClick={event=>{ releaseFocus(event); fullScreen.toggle(); }}><FullScreenIcon on={fullScreen.on} /></button>}
         </div>
-        <aside className="replay-sidebar">
+        <aside className="replay-sidebar" id="replay-sidebar">
           <div className="mechanic-list-head"><h3>Mechanics</h3><span className="muted small">{primary.casts.length} casts</span></div>
           <div className="mechanic-list">
             {/* Name the caster when more than one enemy casts (Ravus and Darlissa, adds). */}

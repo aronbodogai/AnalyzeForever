@@ -81,7 +81,8 @@ export function InfoCard({ id = 'info-card', source, name, subtitle, icon, ancho
       {children && <section>{children}</section>}
       {info && source && <footer>{kind === 'item' ? 'Item' : 'Spell'} text from <a href={wowheadUrl(source)} target="_blank" rel="noreferrer">Wowhead ↗</a></footer>}
     </div>,
-    document.body,
+    // Full screen draws only what is inside its element.
+    document.fullscreenElement ?? document.body,
   );
 }
 

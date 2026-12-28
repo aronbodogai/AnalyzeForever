@@ -6,6 +6,7 @@ opens up when a cast, its hits or new ground cover more room (`src/replay/follow
 its current angle. Rotating, moving or zooming by hand turns it off, and then nothing moves the camera but the buttons:
 Fit raid frames the current positions and Whole room shows the room plus everywhere the raid went. With the system's
 reduced motion setting the camera re-frames at once, and only when the raid leaves the view.
+The replay starts at 2×. The button next to the speed opens the map, playback controls and mechanics list in full screen; the same button or Esc leaves it. The panel button beside it hides or shows the list.
 Cast cues illustrate the mechanic without changing player tracks. Coral impact rings and First impact jumps use recorded damage timestamps.
 Each cast in the Mechanics list shows the players it hit and how much damage each took. Hovering one opens
 a card with the spell's text and that cast's hits.
