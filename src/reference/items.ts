@@ -30,7 +30,7 @@ function damageItem(name: string, spell: number, group: string, extra: Rule[]): 
       id: 'evidence', title: 'What the log can show',
       text: chili
         ? 'Eating it without a fire proc leaves no evidence in the log. Preparation shows “not seen.” A saved Chillhowl pull confirms the damage signal.'
-        : 'A report lists the ability name without events for it. The inference is checked with constructed events.',
+        : 'No saved pull shows the potion being drunk, so this detection has only been checked with made-up events.',
       sources: chili ? [recognition, test] : [recognition, DECISIONS],
     }, ...extra],
   };
