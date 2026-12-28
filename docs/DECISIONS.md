@@ -2,6 +2,9 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-28, owner:** Analysis Reference (`#/reference`) publishes the choices behind recommendations, warnings and totals, and the data that comes from named providers, such as SixtySim's rotations. It reads them from the definitions the analyzer uses, so the two cannot drift apart. Only the sentences that say when a callout appears are written by hand, next to each condition in `src/analysis/callouts.ts`. Plain ID lookups stay in the code.
+- **2026-12-28, owner:** every rule there has the Report a problem flag. It sends the rule, its sources, the game version and a link instead of a log.
+- **2026-12-28, owner:** the item cards there link with the Wowhead and Umbral Market icons (`public/reference-icons`) instead of their names. The icons belong to those sites and are used only to link to them.
 - **2026-12-28, owner:** the replay plays at 2× unless the visitor picks another speed. It was 4× before.
 - **2026-12-28, owner:** full screen shows the mechanics list on the right, and a button next to the full screen button hides it to give the map the whole width. The options above the map stay on the page.
 - **2026-12-28, owner:** the moving seasonal overlay belongs to the page and scrolls with it, instead of staying fixed to the screen.

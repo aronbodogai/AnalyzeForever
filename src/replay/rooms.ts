@@ -78,7 +78,7 @@ export interface RoomInfo {
 
 const HYJAL = 'https://wowfguides.com/hyjal-summit/';
 
-const ROOMS: RoomInfo[] = [
+export const ROOMS: readonly RoomInfo[] = [
   { key:'chillhowl', name:'Chillhowl', encounterID:3491, pin:[-232,800,595.4], radius:58, tint:0xbfc8cf, contextShade:1.3,
     models:[{match:/^Chillhowl$/,file:'chillhowl.json',scale:1.9,height:9.2}],
     art:{'Rime Slam':'rime.jpg','Stalagmite Upheaval':'stalag.jpg','Snowlder Toss':'snowlder.jpg','Frigid Squall':'squall.jpg',

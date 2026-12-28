@@ -19,7 +19,8 @@ export interface Callout {
 }
 
 type Found = Pick<Callout, 't' | 'players'> & { notes?: Callout['notes'] };
-interface Condition { did: string; advice: string; find: (log: Log) => Found[] }
+/** `ability` and `when` are what Analysis Reference shows; `ability` uses the name in mechanicRules.ts. */
+interface Condition { ability: string; when: string; did: string; advice: string; find: (log: Log) => Found[] }
 
 /** Time one player had a buff or debuff. */
 interface Aura { id: number; from: number; to: number; ended: boolean; stacks: { t: number; stack: number }[] }
@@ -259,117 +260,122 @@ const FRONT = 'Only the tank stands in front';
 const CALLOUTS: Guides<Condition[]> = {
   '1.60.1': {
     Onyxia: [
-      { did: 'got tail-swept into the whelp eggs', advice: 'Stand at her side, never behind her', find: intoEggs },
-      { did: 'stood in Deep Breath', advice: 'Get far out of her flight path', find: hit(1297588) },
-      { did: 'Onyxia breathed on the raid', advice: 'Keep a tank on her, facing away', find: facedRaid(18435, 19983) },
-      { did: 'got breathed on', advice: `${FRONT}; everyone else at her sides`, find: inFront(18435) },
-      { did: 'got cleaved', advice: `${FRONT}; everyone else at her sides`, find: inFront(19983) },
-      { did: 'stayed on the lava cracks', advice: 'Stay off the cracks in phase 3', find: stayed(1297431, 3, 2500) },
+      { ability: 'Tail Sweep', when: 'A player is thrown at least 25 yards and lands near newly hatched whelps outside the flight phase.', did: 'got tail-swept into the whelp eggs', advice: 'Stand at her side, never behind her', find: intoEggs },
+      { ability: 'Breath', when: 'A player is hit by Deep Breath.', did: 'stood in Deep Breath', advice: 'Get far out of her flight path', find: hit(1297588) },
+      { ability: 'Flame Breath', when: 'Eight or more non-tank hits from Flame Breath or Cleave land together. The callout names the raid.', did: 'Onyxia breathed on the raid', advice: 'Keep a tank on her, facing away', find: facedRaid(18435, 19983) },
+      { ability: 'Flame Breath', when: 'A non-tank is hit by Flame Breath in a group below the raid-wide threshold.', did: 'got breathed on', advice: `${FRONT}; everyone else at her sides`, find: inFront(18435) },
+      { ability: 'Cleave', when: 'A non-tank is hit by Cleave in a group below the raid-wide threshold.', did: 'got cleaved', advice: `${FRONT}; everyone else at her sides`, find: inFront(19983) },
+      { ability: 'Lava Eruption', when: 'A player takes three consecutive lava ticks or dies during the sequence.', did: 'stayed on the lava cracks', advice: 'Stay off the cracks in phase 3', find: stayed(1297431, 3, 2500) },
     ],
 
     // ---------- The Barrow Deeps ----------
     Chillhowl: [
-      { did: 'got caught in Furious Smash', advice: 'Be 20+ yards out when Frigid Squall ends', find: hit(1304936) },
-      { did: 'ate the snowball', advice: 'Move 5+ yards before it lands', find: hit(1302846) },
+      { ability: 'Furious Smash', when: 'A player is hit by Furious Smash.', did: 'got caught in Furious Smash', advice: 'Be 20+ yards out when Frigid Squall ends', find: hit(1304936) },
+      { ability: 'Snowlder Toss', when: 'A player takes the logged snowball impact, including the cast target if they stay in range.', did: 'ate the snowball', advice: 'Move 5+ yards before it lands', find: hit(1302846) },
       // 1302989 hits the two chosen players, 1305105 whoever stands within 5 yards of them.
-      { did: 'clumped up for Stalagmite Upheaval', advice: 'Stay 5+ yards apart', find: hit(1305105) },
-      { did: 'camped in the ice patch', advice: 'Get out of the Snowdrift', find: stayed(1305338, 3, 2500) },
+      { ability: 'Stalagmite Upheaval', when: 'A player near one of the chosen targets takes the splash hit.', did: 'clumped up for Stalagmite Upheaval', advice: 'Stay 5+ yards apart', find: hit(1305105) },
+      { ability: 'Snowdrift', when: 'A player takes three consecutive ice ticks or dies during the sequence.', did: 'camped in the ice patch', advice: 'Get out of the Snowdrift', find: stayed(1305338, 3, 2500) },
     ],
     'Elder Tangleclaw': [
-      { did: 'got left in the water bubble', advice: 'Break Crushing Waters first', find: kept(1301177, 10_000) },
-      { did: 'Fire Totem left up', advice: 'Kill it before the boss', find: stacked(1298921, 5, false) },
+      { ability: 'Crushing Waters', when: 'A player is left in the water bubble for at least 10 seconds.', did: 'got left in the water bubble', advice: 'Break Crushing Waters first', find: kept(1301177, 10_000) },
+      { ability: 'Fire Totem', when: 'The Fire Totem reaches five stacks.', did: 'Fire Totem left up', advice: 'Kill it before the boss', find: stacked(1298921, 5, false) },
     ],
     'Khalith the Dreadspinner': [
-      { did: 'got caught by Khalith', advice: 'Kite her, and run when Fixate changes', find: (log) => log.events(1308194, 'cast').filter((e) => log.players.has(e.targetID)).map((e) => ({ t: e.t, players: [e.targetID] })) },
+      { ability: 'Coiled Gallows', when: "Khalith's Coiled Gallows cast catches a player.", did: 'got caught by Khalith', advice: 'Kite her, and run when Fixate changes', find: (log) => log.events(1308194, 'cast').filter((e) => log.players.has(e.targetID)).map((e) => ({ t: e.t, players: [e.targetID] })) },
     ],
     'Well of Sorrow': [
-      { did: 'kept parsing instead of cleansing', advice: 'Clear Power Overwhelming in a green puddle', find: stacked(1293537, 41) },
+      { ability: 'Power Overwhelming', when: 'A player reaches 41 stacks.', did: 'kept parsing instead of cleansing', advice: 'Clear Power Overwhelming in a green puddle', find: stacked(1293537, 41) },
     ],
     Amethrax: [
-      { did: 'stood in front of Crystal Breaker', advice: FRONT, find: inFront(1322304) },
-      { did: 'took Crystal Breaker twice in a row', advice: 'Swap tanks after each one', find: notSwapped },
-      { did: 'camped next to the Unstable Amethyst', advice: 'Move away from the crystal', find: stayed(1306262, 5, 1500) },
+      { ability: 'Crystal Breaker', when: 'A non-tank is hit by the frontal in a group below the raid-wide threshold.', did: 'stood in front of Crystal Breaker', advice: FRONT, find: inFront(1322304) },
+      { ability: 'Crystal Breaker', when: 'The same tank reaches two stacks of the wound.', did: 'took Crystal Breaker twice in a row', advice: 'Swap tanks after each one', find: notSwapped },
+      { ability: 'Unstable Amethyst', when: 'A player takes five consecutive ticks or dies during the sequence.', did: 'camped next to the Unstable Amethyst', advice: 'Move away from the crystal', find: stayed(1306262, 5, 1500) },
     ],
     "Del'lynar Songwood": [
-      { did: 'Arcane Orb not soaked', advice: 'Three players stand in its way', find: orbUnsoaked },
-      { did: 'soaked two orbs in a row', advice: 'Leave every second orb to the other group', find: orbTwice },
-      { did: 'got run over by Inexorable Advance', advice: 'Run to the far side of the room', find: hit(1297898) },
-      { did: 'stood in the Arcane Image\'s cascade', advice: 'Walk away from the images', find: stayed(1295641, 3, 2500) },
+      { ability: 'Arcane Orb', when: 'The orb reaches its target after fewer than three other players soak it.', did: 'Arcane Orb not soaked', advice: 'Three players stand in its way', find: orbUnsoaked },
+      { ability: 'Arcane Orb', when: 'A player soaks again while still weakened by a previous orb.', did: 'soaked two orbs in a row', advice: 'Leave every second orb to the other group', find: orbTwice },
+      { ability: 'Inexorable Advance', when: 'A player is hit by Inexorable Advance.', did: 'got run over by Inexorable Advance', advice: 'Run to the far side of the room', find: hit(1297898) },
+      { ability: 'Arcane Cascade', when: 'A player takes three consecutive ticks or dies during the sequence.', did: 'stood in the Arcane Image\'s cascade', advice: 'Walk away from the images', find: stayed(1295641, 3, 2500) },
     ],
     'Ravus and Darlissa': [
-      { did: 'camped in the Wicked Discharge', advice: 'Drop it at the edge and walk out', find: stayed(1292412, 3, 1500) },
+      { ability: 'Wicked Discharge', when: 'A player takes three consecutive ticks or dies during the sequence.', did: 'camped in the Wicked Discharge', advice: 'Drop it at the edge and walk out', find: stayed(1292412, 3, 1500) },
     ],
     'Sonya Darkhallow': [
-      { did: 'stepped in a Trap of Night', advice: 'Go around the glowing runes', find: steppedInTrap },
-      { did: 'got caught in Shadow Barrage', advice: 'Move on as soon as Sonya blinks', find: hit(1305053) },
-      { did: 'stayed in the Raven beam', advice: 'Get out of the beam', find: stayed(1310753, 3, 1500) },
-      { did: 'got left tanking without armor', advice: 'The other tank taunts right after Shadow Strike', find: notTaunted },
-      { did: 'camped in a Shadow Pool', advice: 'Get out of the pool', find: stayed(1305343, 3, 1500) },
+      { ability: 'Trap of Night', when: 'A player triggers the trap and it roots someone else.', did: 'stepped in a Trap of Night', advice: 'Go around the glowing runes', find: steppedInTrap },
+      { ability: 'Shadow Barrage', when: 'A player is hit by Shadow Barrage.', did: 'got caught in Shadow Barrage', advice: 'Move on as soon as Sonya blinks', find: hit(1305053) },
+      { ability: 'Mark of the Raven', when: 'A player takes three consecutive beam ticks or dies during the sequence.', did: 'stayed in the Raven beam', advice: 'Get out of the beam', find: stayed(1310753, 3, 1500) },
+      { ability: 'Shadow Strike', when: 'The boss lands three swings on the affected tank, counting swings two seconds after the debuff or later.', did: 'got left tanking without armor', advice: 'The other tank taunts right after Shadow Strike', find: notTaunted },
+      { ability: 'Shadow Pool', when: 'A player takes three consecutive pool ticks or dies during the sequence.', did: 'camped in a Shadow Pool', advice: 'Get out of the pool', find: stayed(1305343, 3, 1500) },
     ],
 
     // ---------- Hyjal Summit ----------
     'Bandalar, Summit Guardian': [
-      { did: 'took Heaven\'s Wrath into the group', advice: 'Run 10+ yards away from others', find: wrathInGroup },
-      { did: 'stood in front of Wild Slash', advice: FRONT, find: inFront(1250494) },
+      { ability: "Heaven's Wrath", when: 'A marked player is credited with hitting at least two nearby unmarked players.', did: 'took Heaven\'s Wrath into the group', advice: 'Run 10+ yards away from others', find: wrathInGroup },
+      { ability: 'Wild Slash', when: 'A non-tank is hit by Wild Slash in a group below the raid-wide threshold.', did: 'stood in front of Wild Slash', advice: FRONT, find: inFront(1250494) },
     ],
     'Ancient of Decay': [
-      { did: 'stood on an exploding mushroom', advice: 'Keep moving with the raid', find: hit(1315458) },
-      { did: 'stood in Rotting Breath', advice: FRONT, find: inFront(1258572) },
+      { ability: 'Spore Explosion', when: "A player is hit by a mushroom's explosion.", did: 'stood on an exploding mushroom', advice: 'Keep moving with the raid', find: hit(1315458) },
+      { ability: 'Rotting Breath', when: 'A non-tank is hit by the frontal in a group below the raid-wide threshold.', did: 'stood in Rotting Breath', advice: FRONT, find: inFront(1258572) },
     ],
     'Time-Lost Battalion': [
-      { did: 'got hit by the boulder', advice: 'Move out of the line Basaltus faces', find: hit(1291088) },
-      { did: 'blew up Arcane Bloom in the group', advice: 'Walk out before it is dispelled', find: amongOthers(1313330, 1291383, 3, 'applydebuff') },
+      { ability: 'Boulder Toss', when: 'A player is hit by the boulder.', did: 'got hit by the boulder', advice: 'Move out of the line Basaltus faces', find: hit(1291088) },
+      { ability: 'Arcane Bloom', when: 'The dispel applies the bloom effect to at least three other players.', did: 'blew up Arcane Bloom in the group', advice: 'Walk out before it is dispelled', find: amongOthers(1313330, 1291383, 3, 'applydebuff') },
     ],
     'Sylvestris Dusksong': [
-      { did: 'never got decursed', advice: 'Ruination kills after 10 seconds', find: kept(1272973, 9900) },
-      { did: 'stayed in Rain of Arrows', advice: 'Move out of the arrows', find: stayed(1272606, 3, 1500) },
+      { ability: 'Ruination', when: 'The curse lasts long enough to reach its roughly 10-second limit.', did: 'never got decursed', advice: 'Ruination kills after 10 seconds', find: kept(1272973, 9900) },
+      { ability: 'Rain of Arrows', when: 'A player takes three consecutive ticks or dies during the sequence.', did: 'stayed in Rain of Arrows', advice: 'Move out of the arrows', find: stayed(1272606, 3, 1500) },
     ],
     'Gharalis the Abyssal': [
-      { did: 'did not wash off Reeking Miasma', advice: 'Go into the water', find: kept(1298627, 12_000) },
+      { ability: 'Reeking Miasma', when: 'A player keeps Reeking Miasma for at least 12 seconds.', did: 'did not wash off Reeking Miasma', advice: 'Go into the water', find: kept(1298627, 12_000) },
     ],
     'Kathris the Haunted': [
-      { did: 'Nobody interrupted Shriek', advice: 'It silences the raid for 6 seconds', find: castThrough(1269546) },
-      { did: 'never got decursed', advice: 'Tortured Mind takes control after 12 seconds', find: kept(1289435, 11_900) },
+      { ability: 'Shriek', when: 'The boss completes a Shriek cast.', did: 'Nobody interrupted Shriek', advice: 'It silences the raid for 6 seconds', find: castThrough(1269546) },
+      { ability: 'Tortured Mind', when: 'The curse lasts long enough to reach its roughly 12-second limit.', did: 'never got decursed', advice: 'Tortured Mind takes control after 12 seconds', find: kept(1289435, 11_900) },
     ],
     'Anara Chillwind': [
-      { did: 'stood still in Starfall', advice: 'Move on with the raid after the cast', find: hit(1294728) },
-      { did: 'had Lunar Fire go off in the group', advice: 'Run to the far side before the dispel', find: amongOthers(1270650, 1270830, 2) },
-      { did: 'never got dispelled', advice: 'Dispel Lunar Mark once they are clear of the raid', find: neverDispelled(1271351, 6000) },
-      { did: 'stayed in the Umbral Collapse', advice: 'Get away from the void', find: stayed(1294914, 3, 2500) },
+      { ability: 'Starfall', when: 'A player is hit by Starfall.', did: 'stood still in Starfall', advice: 'Move on with the raid after the cast', find: hit(1294728) },
+      { ability: 'Lunar Fire', when: 'The dispel hits at least two other players.', did: 'had Lunar Fire go off in the group', advice: 'Run to the far side before the dispel', find: amongOthers(1270650, 1270830, 2) },
+      { ability: 'Lunar Mark', when: 'A player dies to Lunar Mark after carrying it for at least six seconds.', did: 'never got dispelled', advice: 'Dispel Lunar Mark once they are clear of the raid', find: neverDispelled(1271351, 6000) },
+      { ability: 'Umbral Collapse', when: 'A player takes three consecutive ticks or dies during the sequence.', did: 'stayed in the Umbral Collapse', advice: 'Get away from the void', find: stayed(1294914, 3, 2500) },
     ],
     'Elder Minderel': [
-      { did: 'stayed in the Lucent Beam', advice: 'Move out of the beam', find: stayed(1300821, 3, 3500) },
+      { ability: 'Lucent Beam', when: 'A player takes three consecutive ticks or dies during the sequence.', did: 'stayed in the Lucent Beam', advice: 'Move out of the beam', find: stayed(1300821, 3, 3500) },
     ],
     'Old Gloomlurker': [
-      { did: 'Renewing Fog healed Old Gloomlurker', advice: 'Drag him away from the Horror', find: bossGot(1289927, 'applybuff') },
+      { ability: 'Renewing Fog', when: 'The log shows a Renewing Fog application to an enemy. The callout names the raid.', did: 'Renewing Fog healed Old Gloomlurker', advice: 'Drag him away from the Horror', find: bossGot(1289927, 'applybuff') },
     ],
     'Tracker Stillwind': [
-      { did: 'stayed in Multi-Shot', advice: 'Move out of the cone', find: stayed(1289053, 3, 1500) },
-      { did: 'set off a Freezing Arrow trap', advice: 'Walk around the traps; only the off-tank takes one, for the wind', find: sprung(1294353) },
-      { did: 'got left tanking without armor', advice: 'The other tank taunts after every Pierce Armor', find: leftWithout(1288908) },
+      { ability: 'Multi-Shot', when: 'A player takes three consecutive hits or dies during the sequence.', did: 'stayed in Multi-Shot', advice: 'Move out of the cone', find: stayed(1289053, 3, 1500) },
+      { ability: 'Freezing Arrow', when: 'A non-tank gains the trap debuff.', did: 'set off a Freezing Arrow trap', advice: 'Walk around the traps; only the off-tank takes one, for the wind', find: sprung(1294353) },
+      { ability: 'Pierce Armor', when: 'The boss lands three swings on the affected tank, counting swings two seconds after the debuff or later.', did: 'got left tanking without armor', advice: 'The other tank taunts after every Pierce Armor', find: leftWithout(1288908) },
     ],
     'Council of Thorns': [
-      { did: 'Nobody interrupted Tranquility', advice: 'Interrupt every cast of it', find: castThrough(1280634) },
-      { did: 'never got dispelled', advice: 'Dispel Mass Insect Swarm at once', find: kept(1289133, 20_900) },
-      { did: 'stayed in the Hurricane', advice: 'Get out of the Hurricane', find: stayed(1289130, 3, 2500) },
+      { ability: 'Tranquility', when: 'The boss completes a Tranquility cast.', did: 'Nobody interrupted Tranquility', advice: 'Interrupt every cast of it', find: castThrough(1280634) },
+      { ability: 'Mass Insect Swarm', when: 'The debuff lasts long enough to reach its roughly 21-second limit.', did: 'never got dispelled', advice: 'Dispel Mass Insect Swarm at once', find: kept(1289133, 20_900) },
+      { ability: 'Hurricane', when: 'A player takes three consecutive ticks or dies during the sequence.', did: 'stayed in the Hurricane', advice: 'Get out of the Hurricane', find: stayed(1289130, 3, 2500) },
     ],
     'Nythus the Dreambound': [
-      { did: 'died in the Crushing Brambles', advice: 'Break your own roots, and help the others', find: neverDispelled(1271000, 0) },
-      { did: 'stood in front of Breath of Decay', advice: FRONT, find: inFront(1315237) },
-      { did: 'took a third Breath of Decay', advice: 'Tanks swap every 1 to 2 stacks', find: missedSwap(1315237, 3) },
+      { ability: 'Crushing Brambles', when: 'A player dies to Crushing Brambles while the debuff is on them.', did: 'died in the Crushing Brambles', advice: 'Break your own roots, and help the others', find: neverDispelled(1271000, 0) },
+      { ability: 'Breath of Decay', when: 'A non-tank is hit by the frontal in a group below the raid-wide threshold.', did: 'stood in front of Breath of Decay', advice: FRONT, find: inFront(1315237) },
+      { ability: 'Breath of Decay', when: 'A tank reaches a third stack.', did: 'took a third Breath of Decay', advice: 'Tanks swap every 1 to 2 stacks', find: missedSwap(1315237, 3) },
     ],
     'The Wild King': [
-      { did: 'let a Wild Spirit reach them', advice: 'Kite it through the boss; everyone kills the spirits first', find: caughtBySpirit },
-      { did: 'stood near the tank for Chain Lightning', advice: 'Stay spread and far from the tank', find: inFront(1269904) },
-      { did: 'Chain Lightning jumped through the raid', advice: 'Stay spread and far from the tank', find: facedRaid(1269904) },
-      { did: 'got stunned by Savage Slam', advice: 'Move away from where he charges', find: hitOrRaid(1269877) },
-      { did: 'stood in Assimilation', advice: 'Keep out of the green pools', find: stayed(1269532, 2, 2500) },
-      { did: 'never got dispelled', advice: 'Dispel Dreadful Screech at once', find: kept(1269585, 9900) },
-      { did: 'died to Malignancy', advice: 'Cleanse Malignancy at once', find: neverDispelled(1269624, 6000) },
-      { did: 'took a second Dire Laceration', advice: 'Tanks swap on every Dire Laceration', find: missedSwap(1269603, 2) },
+      { ability: 'Convoke the Spirits', when: "A Wild Spirit detonates as its target's fixate ends. The replay names the chased player and counts nearby players hit.", did: 'let a Wild Spirit reach them', advice: 'Kite it through the boss; everyone kills the spirits first', find: caughtBySpirit },
+      { ability: 'Chain Lightning', when: 'A non-tank takes a hit in a group below the raid-wide threshold.', did: 'stood near the tank for Chain Lightning', advice: 'Stay spread and far from the tank', find: inFront(1269904) },
+      { ability: 'Chain Lightning', when: 'Eight or more non-tank hits land together. The callout names the raid.', did: 'Chain Lightning jumped through the raid', advice: 'Stay spread and far from the tank', find: facedRaid(1269904) },
+      { ability: 'Savage Slam', when: 'A player is stunned. Eight or more hits together produce a raid-wide callout.', did: 'got stunned by Savage Slam', advice: 'Move away from where he charges', find: hitOrRaid(1269877) },
+      { ability: 'Assimilation', when: 'A player takes two consecutive pool ticks or dies during the sequence.', did: 'stood in Assimilation', advice: 'Keep out of the green pools', find: stayed(1269532, 2, 2500) },
+      { ability: 'Dreadful Screech', when: 'The debuff lasts long enough to reach its roughly 10-second limit.', did: 'never got dispelled', advice: 'Dispel Dreadful Screech at once', find: kept(1269585, 9900) },
+      { ability: 'Malignancy', when: 'A player dies to Malignancy after carrying it for at least six seconds.', did: 'died to Malignancy', advice: 'Cleanse Malignancy at once', find: neverDispelled(1269624, 6000) },
+      { ability: 'Dire Laceration', when: 'A tank reaches a second stack.', did: 'took a second Dire Laceration', advice: 'Tanks swap on every Dire Laceration', find: missedSwap(1269603, 2) },
     ],
   },
 };
+
+export function calloutRulesFor(encounter: string, version: string) {
+  const found = guideFor(CALLOUTS, encounter, version);
+  return found && { version: found.version, guide: found.guide.map(({ ability, when, did, advice }) => ({ ability, when, did, advice })) };
+}
 
 /** The pull's major mistakes in order, or undefined when this boss has no conditions. */
 export function findCallouts(report: Report, data: FightData, version: string): Callout[] | undefined {

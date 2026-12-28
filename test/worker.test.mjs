@@ -78,6 +78,27 @@ test('a good report reaches Discord once', async () => {
   assert.ok(file);
 });
 
+test('a reference rule can be reported with its source and patch and without a log', async () => {
+  const url = ORIGIN + '/#/reference/shared/pricing?version=1.60.1&rule=day';
+  const context = {
+    url, tab: 'Analysis Reference', section: 'Which day counts',
+    reference: { entry: 'Choosing a price for a raid', rule: 'Which day counts', version: '1.60.1', sources: 'AnalyzeForever decisions' },
+  };
+  const answer = await send({ report: report({ context, snapshot: { rule: 'Use the day the raid started.' } }), token: 'ok' });
+  assert.equal(answer.status, 200);
+  assert.equal(calls.length, 2);
+  const { message, file } = calls[1];
+  const [embed] = message.embeds;
+  assert.equal(embed.url, url);
+  const fields = Object.fromEntries(embed.fields.map(({ name, value }) => [name, value]));
+  assert.equal(fields.Entry, 'Choosing a price for a raid');
+  assert.equal(fields.Rule, 'Which day counts');
+  assert.equal(fields['Game version'], '1.60.1');
+  assert.equal(fields.Sources, 'AnalyzeForever decisions');
+  assert.equal(fields.Log, undefined);
+  assert.ok(file);
+});
+
 test('formatting is escaped and links to other sites are dropped', async () => {
   await send({ report: report({ description: '[x](https://evil.example)', context: { url: 'https://evil.example/' } }), token: 'ok' });
   const [embed] = calls[1].message.embeds;
