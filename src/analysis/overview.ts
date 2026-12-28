@@ -42,10 +42,25 @@ export interface PlayerRow {
   avoidableDamage: number;
   avoidableHits: number;
   damageTaken: number;
+  /** The first death, for sorting and the "Died" column's order. */
   deathTime: number | null;
   killingBlow: string | null;
   killingBlowID: number | null;
+  /** Every death in the pull, in order, and every time the player was brought back. */
+  deaths: Death[];
+  rezzes: number[];
+  /** False when the player was dead at the end of the pull. */
+  aliveAtEnd: boolean;
 }
+
+export interface Death {
+  t: number;
+  killingBlow: string | null;
+  killingBlowID: number | null;
+}
+
+/** A priest's Spirit of Redemption ends in a second death about 15 s after the first. */
+const REDEMPTION_MS = 16_000;
 
 export interface DamageSource {
   abilityID: number;
@@ -73,9 +88,14 @@ export function buildOverview(report: Report, data: FightData, avoidable: Set<nu
       deathTime: null,
       killingBlow: null,
       killingBlowID: null,
+      deaths: [],
+      rezzes: [],
+      aliveAtEnd: true,
     });
   }
+  const lastCast = new Map<number, number>();
   for (const e of data.events) {
+    if ((e.type === 'cast' || e.type === 'begincast') && rows.has(e.sourceID)) lastCast.set(e.sourceID, e.t);
     if (e.type === 'damage') {
       const row = rows.get(e.targetID);
       if (!row || e.missed) continue;
@@ -94,13 +114,27 @@ export function buildOverview(report: Report, data: FightData, avoidable: Set<nu
       if (kind === 'combat') row.combatPotions.push(use);
       else if (kind === 'healing') row.healingPotions.push(use);
       else if (kind === 'healthstone') row.healthstones.push(use);
+    } else if (e.type === 'resurrect') {
+      const row = rows.get(e.targetID);
+      if (!row || row.aliveAtEnd) continue;
+      row.rezzes.push(e.t);
+      row.aliveAtEnd = true;
     } else if (e.type === 'death') {
       const row = rows.get(e.targetID);
-      if (!row || row.deathTime !== null) continue;
-      row.deathTime = e.t;
+      if (!row) continue;
+      // Dead already: a second death counts only if they were brought back (a rez, or they were
+      // casting again after Spirit of Redemption would have run out). Otherwise it is the same death.
+      const prev = row.deaths[row.deaths.length - 1];
+      if (!row.aliveAtEnd && prev && !((lastCast.get(row.id) ?? -Infinity) > prev.t + REDEMPTION_MS)) continue;
       const ab = e.killingAbilityID;
-      row.killingBlowID = ab ?? null;
-      row.killingBlow = ab !== undefined ? report.abilities[ab]?.name ?? `#${ab}` : null;
+      const death = { t: e.t, killingBlowID: ab ?? null, killingBlow: ab !== undefined ? report.abilities[ab]?.name ?? `#${ab}` : null };
+      row.deaths.push(death);
+      row.aliveAtEnd = false;
+      if (row.deathTime === null) {
+        row.deathTime = death.t;
+        row.killingBlowID = death.killingBlowID;
+        row.killingBlow = death.killingBlow;
+      }
     }
   }
   return [...rows.values()];

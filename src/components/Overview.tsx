@@ -47,18 +47,26 @@ function Uses({ uses, player, children }: { uses: ConsumableUse[]; player: strin
   });
 }
 
-interface CardSpell { abilityID: number; name: string; death?: PlayerRow }
+/** Deaths and rezzes in the order they happened. */
+function lifeEvents(r: PlayerRow) {
+  return [
+    ...r.deaths.map((d) => ({ kind: 'death' as const, ...d })),
+    ...r.rezzes.map((t) => ({ kind: 'rez' as const, t, killingBlow: null, killingBlowID: null })),
+  ].sort((a, b) => a.t - b.t);
+}
+
+interface CardSpell { abilityID: number; name: string; death?: PlayerRow; deathAt?: number }
 
 /** What a spell did to the raid over the whole pull, for the hover card. */
-function DamageSummary({ report, players, death }: { report: Report; players: ReturnType<typeof abilityDamage>['players']; death?: PlayerRow }) {
+function DamageSummary({ report, players, death, deathAt }: { report: Report; players: ReturnType<typeof abilityDamage>['players']; death?: PlayerRow; deathAt?: number }) {
   const limit = 6;
   const hits = players.reduce((sum, p) => sum + p.hits, 0);
   const total = players.reduce((sum, p) => sum + p.total, 0);
   return (
     <>
-      {death && death.deathTime !== null && (
+      {death && (deathAt ?? death.deathTime) !== null && (
         <div className="info-card-cast">
-          <span>Killed <span style={{ color: CLASS_COLORS[death.className] }}>{death.name}</span> at {fmtTime(death.deathTime)}</span>
+          <span>Killed <span style={{ color: CLASS_COLORS[death.className] }}>{death.name}</span> at {fmtTime(deathAt ?? death.deathTime!)}</span>
         </div>
       )}
       <div className="info-card-cast">
@@ -145,7 +153,7 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
           </thead>
           <tbody>
             {sorted.map((r) => (
-              <tr key={r.id} className={r.deathTime !== null ? 'dead' : ''}>
+              <tr key={r.id} className={r.aliveAtEnd ? '' : 'dead'}>
                 <td>
                   <span className="cls-dot" style={{ background: CLASS_COLORS[r.className] ?? '#999' }} />
                   <span style={{ color: CLASS_COLORS[r.className] ?? undefined }}>{r.name}</span>
@@ -178,12 +186,18 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
                 <td className="num">{r.avoidableHits || <span className="muted">0</span>}</td>
                 <td className="num">{fmtNum(r.damageTaken)}</td>
                 <td>
-                  {r.deathTime !== null ? (
-                    <span className="bad">
-                      ☠ {fmtTime(r.deathTime)}
-                      {r.killingBlow && r.killingBlowID !== null && (
-                        <span className="muted" tabIndex={0} {...triggerProps({ abilityID: r.killingBlowID, name: r.killingBlow, death: r })}> · {r.killingBlow}</span>
-                      )}
+                  {r.deaths.length ? (
+                    <span className="deaths">
+                      {lifeEvents(r).map((x) => x.kind === 'rez' ? (
+                        <span key={`r${x.t}`} className="ok" title="Brought back during the pull">↺ {fmtTime(x.t)}</span>
+                      ) : (
+                        <span key={`d${x.t}`} className="bad">
+                          ☠ {fmtTime(x.t)}
+                          {x.killingBlow && x.killingBlowID !== null && (
+                            <span className="muted" tabIndex={0} {...triggerProps({ abilityID: x.killingBlowID, name: x.killingBlow, death: r, deathAt: x.t })}> · {x.killingBlow}</span>
+                          )}
+                        </span>
+                      ))}
                     </span>
                   ) : (
                     <span className="muted">—</span>
@@ -226,7 +240,7 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
           subtitle={spellDamage.casters.slice(0, 2).join(', ') + (spellDamage.casters.length > 2 ? ` and ${spellDamage.casters.length - 2} more` : '')}
           icon={<img className="mechanic-icon" src={spellIcon(spell.abilityID, spell.name)} alt="" />}
         >
-          <DamageSummary report={report} players={spellDamage.players} death={spell.death} />
+          <DamageSummary report={report} players={spellDamage.players} death={spell.death} deathAt={spell.deathAt} />
         </InfoCard>
       )}
     </div>

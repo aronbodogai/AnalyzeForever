@@ -235,6 +235,23 @@ test('The Wild King: Feign Death is no death, and killing blows are the logged o
   assert.deepEqual(m.buildGameplay(report, data, players).rows.find((r) => r.id === HUNTER).deaths, [DIED]);
 });
 
+test('Time-Lost Battalion: a player rezzed mid-pull keeps both deaths and the rez', async () => {
+  const { m, report, data } = await open('dbYNPnWk1XTfCzcJ-9');
+  const row = m.buildOverview(report, data, new Set()).find((r) => r.id === 19);
+  assert.deepEqual(row.deaths.map((d) => [Math.round(d.t / 100), d.killingBlowID]), [[270, 1], [968, 1291152]]);
+  assert.deepEqual(row.rezzes.map((t) => Math.round(t / 100)), [786]);
+  assert.equal(row.deathTime, row.deaths[0].t);
+  assert.equal(row.aliveAtEnd, false);
+});
+
+test('The Wild King: Spirit of Redemption ending is the same death, not a second one', async () => {
+  const { m, report, data } = await open('ZY1vBVjgG3AhNX4z-42');
+  const priest = m.buildOverview(report, data, new Set()).find((r) => r.id === 48);
+  assert.equal(priest.deaths.length, 1);
+  assert.equal(priest.deaths[0].killingBlowID, 1269904);
+  assert.deepEqual(priest.rezzes, []);
+});
+
 test('analysis code reads no storage, network, page or clock', () => {
   const dir = new URL('../src/analysis/', import.meta.url);
   for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {
