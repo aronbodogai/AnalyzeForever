@@ -204,6 +204,8 @@ interface RawEvent {
   targetInstance?: number;
   /** Set on a death that was only Feign Death. */
   feign?: boolean;
+  /** What a death was dealt by. Missing when the log does not say, as for a priest whose Spirit of Redemption ends. */
+  killingAbilityGameID?: number;
   /** Raid target icon (1 star to 8 skull) on the source and on the target, when they have one. */
   sourceMarker?: number;
   targetMarker?: number;
@@ -315,6 +317,8 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
       stacks.push({ t, targetID: instanceID(r.targetID ?? -1, r.targetInstance), abilityID: r.abilityGameID ?? 0, stack: r.stack });
     }
     if (!KEEP.has(r.type)) continue;
+    // A hunter's Feign Death is logged as a death, but nobody died.
+    if (r.type === 'death' && r.feign) continue;
     events.push({
       t,
       type: r.type as FightEvent['type'],
@@ -324,7 +328,7 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
       position: r.resourceActor === 2 && r.x !== undefined && r.y !== undefined ? { x: r.x, y: r.y } : undefined,
       amount: r.amount,
       absorbed: r.absorbed,
-      feign: r.feign || undefined,
+      killingAbilityID: r.killingAbilityGameID,
       hp:
         r.resourceActor === 2 && r.maxHitPoints ? (100 * (r.hitPoints ?? 0)) / r.maxHitPoints : undefined,
     });

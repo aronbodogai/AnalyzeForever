@@ -49,7 +49,7 @@ class Log {
       if (list) list.push(e);
       else this.byAbility.set(e.abilityID, [e]);
     }
-    this.deaths = data.events.filter((e) => e.type === 'death' && !e.feign && this.players.has(e.targetID));
+    this.deaths = data.events.filter((e) => e.type === 'death' && this.players.has(e.targetID));
     this.swings = this.hits(1).filter((e) => report.actors[e.sourceID]?.subType === 'Boss');
     this.tanks = new Set([...this.players].filter((id) => this.swings.filter((e) => e.targetID === id).length > TANK_SHARE * this.swings.length));
   }

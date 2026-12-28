@@ -78,8 +78,8 @@ export interface FightEvent {
   absorbed?: number;
   /** Target HP percent after the event, when known. */
   hp?: number;
-  /** A death that was a hunter's Feign Death. */
-  feign?: boolean;
+  /** The ability that dealt a death, when the log names one. */
+  killingAbilityID?: number;
 }
 
 export interface PositionSample {
