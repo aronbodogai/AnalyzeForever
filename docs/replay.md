@@ -70,7 +70,7 @@ pictures, from [WoWF Guides](https://wowfguides.com/), used with the author's pe
 
 Class icons in `public/replay-assets/classes/` come from the installed WoW Forever 1.60.1.71542 client
 (file data IDs 625998–626008, 1260827, 4574311). They belong to Blizzard
-Entertainment, Inc. When one is missing, its puck keeps its class color and initials.
+Entertainment, Inc. The icon fills the puck, with the initials on it. When one is missing, its puck keeps its class color and initials.
 
 ## Hover cards
 
@@ -113,6 +113,6 @@ damage dealer's casts, then their damage, over the last 3 seconds.
 * Ticked abilities and potions: potions are matched by ability name; ticked abilities default to a
   per-boss list in `src/analysis/overview.ts` and can be ticked in the UI.
 
-## Mistake callouts
+## Callouts
 
-**Call out mistakes** rolls major mistakes up the left side of the map, on bosses with conditions in `src/analysis/callouts.ts`. The list per boss, and how to add to it, is in [callouts.md](callouts.md).
+**Mistakes** and **Opportunities** roll up the left side of the map, on bosses that have some listed. **Cooldowns** shows major cooldowns on the packs: the icon rises off when used, then the pack glows and wears it as a badge while the effect lasts. What each one counts per boss, and how to add to it, is in [callouts.md](callouts.md).

@@ -11,7 +11,8 @@ const bundle = await build({
     contents: `export * from './src/wcl/api'; export { buildGameplay } from './src/analysis/gameplay';
       export { buildPreparation, itemForAura, useKind } from './src/analysis/preparation';
       export { consumableAbilities, itemsSpent } from './src/analysis/spend'; export { buildOverview, defaultAvoidable } from './src/analysis/overview';
-      export { positionAt, prepareReplay } from './src/analysis/replay'; export { findCallouts, noteAt } from './src/analysis/callouts';`,
+      export { positionAt, prepareReplay } from './src/analysis/replay'; export { findCallouts, noteAt } from './src/analysis/callouts';
+      export { findCooldowns } from './src/analysis/cooldowns'; export { findOpportunities, totemsToLoad } from './src/analysis/opportunities';`,
     resolveDir: process.cwd(), loader: 'ts',
   },
   bundle: true, write: false, format: 'esm', define: { 'import.meta.env.DEV': 'false' },
@@ -114,6 +115,50 @@ test('Sonya Darkhallow: only traps that root others, and who stepped in them', a
     [161568, 'stayed in the Raven beam', [1, 9], undefined],
     [185102, 'stepped in a Trap of Night', [5], 'Rooted 7 others'],
   ]);
+});
+
+/** What nobody answered in a saved pull. `before` is the totems cast earlier in the raid. */
+const missed = async (name, before) => {
+  const { m, report, data } = await open(name);
+  return m.findOpportunities(report, data, '1.60.1', before)?.map((c) => [c.t, c.did, c.players, m.noteAt(c, Infinity)]);
+};
+
+test('Chillhowl: major cooldowns, who used them and how long they lasted', async () => {
+  const { m, report, data } = await open('mW4YDFdZvRC9jKhP-7');
+  const { uses, effects } = m.findCooldowns(report, data);
+  const name = (c) => report.abilities[c.abilityID].name;
+  assert.deepEqual(uses.map((u) => [u.t, u.player, name(u)]), [
+    [380, 7, 'Arcane Power'], [829, 7, 'Presence of Mind'], [9319, 3, "Elune's Light"], [9732, 4, 'Rage of the Farseer'], [12350, 10, 'Power Infusion'],
+    [34688, 1, "Elune's Light"], [73963, 5, 'Death Wish'], [73963, 5, "Elune's Light"], [84756, 5, 'Recklessness'], [107735, 3, 'Innervate'],
+  ]);
+  // Death Wish is logged as a buff and a debuff, and still shows once.
+  assert.deepEqual(effects.filter((e) => e.player === 5).map((e) => [e.from, e.to, name(e)]), [
+    [73963, 103961, 'Death Wish'], [73963, 88975, "Elune's Light"], [84756, 99762, 'Recklessness'],
+  ]);
+  assert.equal(m.findOpportunities(report, data, '1.60.1'), undefined, 'nothing on Chillhowl can be dispelled');
+});
+
+test('The Wild King: fears without a Tremor Totem, and debuffs nobody took off', async () => {
+  const lines = await missed('wZJmDGvcjp8VHPWk-55');
+  assert.equal(lines.length, 13);
+  assert.deepEqual(lines.slice(0, 3), [
+    [38864, 'had no Tremor Totem down', [28, 18], 'Dreadful Screech feared 5 for up to 5.7 s'],
+    [40364, 'could have dispelled Dreadful Screech', [15, 10, 25, 20], 'On 3 players for up to 5.7 s'],
+    [71293, 'could have dispelled Malignancy', [15, 29, 28, 26, 18], 'On Player 17 for 2.9 s'],
+  ]);
+  // A Tremor Totem from before the pull counts for five minutes, unless another earth totem replaced it.
+  const { m, report, data } = await open('wZJmDGvcjp8VHPWk-55');
+  report.abilities[8143] = { gameID: 8143, name: 'Tremor Totem' };
+  report.abilities[10442] = { gameID: 10442, name: 'Strength of Earth Totem' };
+  assert.deepEqual(m.totemsToLoad(report, data, '1.60.1'), [8143, 10442]);
+  const fears = (before) => m.findOpportunities(report, data, '1.60.1', before).filter((c) => c.did.includes('Tremor')).map((c) => c.t);
+  const tremor = { t: -200_000, sourceID: 28, abilityID: 8143 };
+  assert.deepEqual(fears([tremor]), [120181, 151741]);
+  assert.deepEqual(fears([tremor, { t: -100_000, sourceID: 28, abilityID: 10442 }]), [38864, 120181, 151741]);
+});
+
+test('Onyxia: a wipe before the first fear has nothing to call out', async () => {
+  assert.deepEqual(await missed('QzjFtckKv2x3nCPf-4'), []);
 });
 
 test('Chillhowl: players stand where the log puts them', async () => {
