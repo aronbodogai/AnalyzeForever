@@ -2,6 +2,9 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-28, owner:** Analysis Reference (`#/reference`) publishes the choices behind recommendations, warnings and totals, and the data that comes from named providers, such as SixtySim's rotations. It reads them from the definitions the analyzer uses, so the two cannot drift apart. Only the sentences that say when a callout appears are written by hand, next to each condition in `src/analysis/callouts.ts`. Plain ID lookups stay in the code.
+- **2026-12-28, owner:** every rule there has the Report a problem flag. It sends the rule, its sources, the game version and a link instead of a log.
+- **2026-12-28, owner:** the item cards there link with the Wowhead and Umbral Market icons (`public/reference-icons`) instead of their names. The icons belong to those sites and are used only to link to them.
 - **2026-12-28, owner:** callouts come in three kinds: mistakes, opportunities (a fear without a Tremor Totem, a debuff left on for more than 1.5 seconds) and cooldowns of 3 minutes or more, shown on the packs. The first two are off by default because they name players. Debuffs that should wait are not called out, and a shaman is named only when it is certain no Tremor Totem of theirs stood (`docs/callouts.md`).
 - **2026-12-28, owner:** the snow button is a picture of an ice princess, crossed out while it snows. She is drawn for this site, because the film's art belongs to Disney and the site is public.
 - **2026-12-28, owner:** the replay plays at 2× unless the visitor picks another speed. It was 4× before.

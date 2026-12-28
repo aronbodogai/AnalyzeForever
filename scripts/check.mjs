@@ -11,6 +11,7 @@ const checks = {
   'Pull list tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/pull-list.test.mjs'],
   'Rotation tests': ['--test', 'test/rotation.test.mjs'],
   'Saved log tests': ['--test', 'test/saved-logs.test.mjs'],
+  'Reference tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/reference.test.mjs'],
   'Seasonal tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/seasonal.test.mjs'],
   'Raid marker tests': ['--test', '--disable-warning=ExperimentalWarning', 'test/raid-markers.test.mjs'],
   'Build and size': ['scripts/bundle-size.mjs'],

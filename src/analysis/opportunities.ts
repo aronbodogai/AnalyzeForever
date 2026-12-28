@@ -8,7 +8,7 @@ import { Log, SAME_LINE, TURNED, runs, type Callout } from './callouts';
 import { guideFor, type Guides } from './gameVersion';
 
 type School = 'Magic' | 'Curse' | 'Poison' | 'Disease';
-interface Opportunities {
+export interface Opportunities {
   /** Fears that Tremor Totem ends. */
   fears?: number[];
   /** Debuffs to take off at once, and what kind each is. */
@@ -31,8 +31,10 @@ const OPPORTUNITIES: Guides<Opportunities> = {
   },
 };
 
+export const opportunitiesFor = (encounter: string, version: string) => guideFor(OPPORTUNITIES, encounter, version);
+
 /** Who can take each kind off a friend, by class. */
-const CLASSES: Record<School, string[]> = {
+export const CLASSES: Record<School, string[]> = {
   Magic: ['Priest', 'Paladin'],
   Curse: ['Druid', 'Mage'],
   Poison: ['Druid', 'Paladin', 'Shaman'],
@@ -43,9 +45,9 @@ const DISPEL = /^(Dispel Magic|Cleanse|Purify|Remove Curse|Remove Lesser Curse|(
 /** Keeps working on its target after the cast. */
 const ABOLISH = /^Abolish /;
 /** Their range in yards. */
-const REACH = 30;
+export const REACH = 30;
 /** A debuff still on after this long was missed. */
-const REACTION = 1500;
+export const REACTION = 1500;
 
 /** Stuns, fears and other control seen in these fights: whoever is in one cannot help. */
 const HELD = [22686, 1294620, 1269585, 1269877, 1287735, 1289941, 1334278, 1271000, 1294353, 1301177, 1269546, 19753];

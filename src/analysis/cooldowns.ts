@@ -32,6 +32,8 @@ const COOLDOWNS: Record<string, 'buff' | 'caster' | 'none' | number> = {
   "Elune's Light": 'buff', Berserking: 'buff',
 };
 
+export const MAJOR_COOLDOWNS = Object.keys(COOLDOWNS);
+
 export function findCooldowns(report: Report, data: FightData): Cooldowns {
   const players = new Set(data.fight.friendlyPlayers), end = data.fight.endTime - data.fight.startTime;
   const names = new Map<number, string>();

@@ -11,6 +11,8 @@ import { foodName, foodNote, foodTierKey, tierOf, WELL_FED } from './wellFed';
 // (patch 1.60.1): https://www.wowhead.com/forever/guide/consumables-elixirs-stacking-overview-guide
 
 // ---------- Role groups ----------
+export type PrepIdentity = Pick<PlayerPrep, 'className' | 'spec' | 'role'>;
+
 export type Group = 'tank' | 'melee' | 'ranged' | 'healer';
 export const GROUPS: { key: Group; label: string }[] = [
   { key: 'tank', label: 'Tanks' },
@@ -22,7 +24,7 @@ export const GROUPS: { key: Group; label: string }[] = [
 const MELEE_CLASSES = new Set(['Warrior', 'Rogue', 'DeathKnight', 'DemonHunter', 'Monk']);
 const MELEE_SPECS = new Set(['Retribution', 'Enhancement', 'Feral', 'Guardian', 'Survival']);
 
-export function groupOf(p: PlayerPrep): Group {
+export function groupOf(p: PrepIdentity): Group {
   if (p.role === 'tank') return 'tank';
   if (p.role === 'healer') return 'healer';
   if (MELEE_CLASSES.has(p.className) || (p.spec && MELEE_SPECS.has(p.spec))) return 'melee';
@@ -32,7 +34,7 @@ export function groupOf(p: PlayerPrep): Group {
 /** What a player wants from consumables: finer than the role group. */
 export type Profile = 'tank' | 'physical' | 'hybrid' | 'hunter' | 'caster' | 'healer';
 
-export function profileOf(p: PlayerPrep): Profile {
+export function profileOf(p: PrepIdentity): Profile {
   if (p.role === 'tank') return 'tank';
   if (p.role === 'healer') return 'healer';
   if (p.className === 'Hunter') return 'hunter';
@@ -335,7 +337,7 @@ const weapon = (items: string[]): Need => ({ column: 'weapon', label: items[0]!,
 const potion: Need = { column: 'potion', label: 'Combat potion', optional: true };
 
 /** What each profile should bring, from Wowhead's consumables guide. */
-const NEEDS: Guides<(p: PlayerPrep) => Need[]> = {
+const NEEDS: Guides<(p: PrepIdentity) => Need[]> = {
   '1.60.1': {
     tank: (p) => {
       const pal = p.className === 'Paladin';
@@ -402,6 +404,16 @@ const NEEDS: Guides<(p: PlayerPrep) => Need[]> = {
     ],
   },
 };
+
+export function preparationNeedsFor(player: PrepIdentity, version: string, profile = profileOf(player)) {
+  const guide = guideFor(NEEDS, profile, version);
+  return guide && { version: guide.version, guide: guide.guide(player) };
+}
+
+export function needAlternatives(need: Need): string[] {
+  if (need.group) return ITEMS.filter((item) => item.groups?.includes(need.group!)).map((item) => item.name);
+  return need.items?.map((key) => ITEM.get(key)?.name ?? key) ?? [];
+}
 
 // ---------- Buff timeline in the pull ----------
 export type Fate =
@@ -619,8 +631,8 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
 
   const rows: PrepRow[] = players.map((p) => {
     const profile = profileOf(p);
-    const role = guideFor(NEEDS, profile, version);
-    const needs = role?.guide(p) ?? [];
+    const role = preparationNeedsFor(p, version, profile);
+    const needs = role?.guide ?? [];
     const cells = Object.fromEntries(COLUMNS.map((c) => [c.key, { owned: [], missing: [] } as ColumnCell])) as Record<Column, ColumnCell>;
 
     // Buffs at the pull.
