@@ -105,11 +105,12 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .bar span { display: block; height: 100%; background: var(--wipe); }
 
 /* Fight page */
-.back-link { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--secondary); border: 1px solid var(--line); border-radius: 4px; }
-.back-link:hover { color: var(--text); border-color: var(--gold); background: var(--hover); }
-.back-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.page-head.with-back { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
-.page-head.with-refresh { display: flex; align-items: center; gap: 14px; }
+/* Held at the top of the row, so a title that wraps does not move the buttons. */
+.report-nav { flex: none; align-self: flex-start; display: flex; gap: 8px; margin-top: 6px; }
+.nav-button { width: 40px; height: 40px; display: grid; place-items: center; color: var(--secondary); border: 1px solid var(--line); border-radius: 4px; }
+.nav-button:hover { color: var(--text); border-color: var(--gold); background: var(--hover); text-decoration: none; }
+.nav-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.page-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .refresh-pulls { flex: none; display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .refresh-pulls button { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; color: var(--secondary); background: none; border: 1px solid var(--line); border-radius: 4px; }
 .refresh-pulls button:hover:enabled { color: var(--text); border-color: var(--gold); background: var(--hover); }
@@ -118,8 +119,8 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .refresh-pulls > div { min-width: 128px; max-width: 220px; line-height: 1.35; }
 @keyframes refresh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .refresh-pulls .spin { animation: none; } }
-.fight-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
-.fight-title { flex: 1; }
+.fight-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 12px; }
+.fight-title { flex: 1; min-width: 280px; }
 .fight-head h2 { margin: 0; display: flex; align-items: center; gap: 12px; }
 .badge { font-size: 13px; padding: 2px 8px; border-radius: 3px; color: #000; }
 .badge.kill { background: var(--kill); }
