@@ -3,7 +3,7 @@ import type { GearItem, PlayerPrep, PlayerStats, PullAura } from '../wcl/api';
 import { raidBuffsAtPull, type BuffProof, type EarlierBuff } from './raidBuffs';
 import { guideFor, versionOf, type Guides } from './gameVersion';
 import { ITEM_BY_NAME, ITEM_BY_SPELL, ITEM_ICON, itemName } from './itemIds';
-import { WELL_FED, wellFedName, wellFedNote } from './wellFed';
+import { foodName, foodNote, foodTierKey, tierOf, WELL_FED } from './wellFed';
 
 // Everything here is inferred from names and spell IDs, because Warcraft Logs'
 // API does not say which auras are consumables (its site keeps that table to
@@ -380,12 +380,14 @@ export interface Owned {
 }
 
 /** Uptime at or above this rounds to 100% and shows as a full fight. */
-/** A Well Fed buff named by its food, with the bonus and the foods in its note. */
-function wellFed(item: Item, spell: number): Partial<Owned> {
+/** A Well Fed buff named by its food where the tier is known, with the bonus and the foods in its note. */
+function wellFed(item: Item, spell: number, bonus: number | undefined): Partial<Owned> {
   const w = item.key === 'well-fed' ? WELL_FED[spell] : undefined;
   if (!w) return {};
-  const one = w.foods.length === 1 ? w.foods[0]! : undefined;
-  return { item: { ...item, note: wellFedNote(w) }, label: wellFedName(w), itemID: one?.id, icon: (one ?? w.foods[0]!).icon };
+  const tier = tierOf(w, bonus);
+  const one = tier?.foods.length === 1 ? tier.foods[0]! : undefined;
+  // The item card would show one food as fact, so it is used only when the tier has one food.
+  return { item: { ...item, note: foodNote(w, tier) }, label: foodName(w, tier), itemID: one?.id, icon: (tier ?? w.tiers[w.tiers.length - 1]!).foods[0]!.icon };
 }
 
 export const FULL_UPTIME = 0.995;
@@ -464,7 +466,8 @@ export const spellIcon = (spell: number, logged?: string) => ITEM_ICON[ITEM_BY_S
 
 const DEATH_WINDOW = 20000;
 
-export function buildPreparation(report: Report, data: FightData, players: PlayerPrep[], earlier: EarlierBuff[] = []): Preparation {
+/** foodTiers: Well Fed tiers read from the report's snapshots (readFoodTiers), where known. */
+export function buildPreparation(report: Report, data: FightData, players: PlayerPrep[], earlier: EarlierBuff[] = [], foodTiers: Map<string, number> = new Map()): Preparation {
   const fightLength = data ? data.fight.endTime - data.fight.startTime : 0;
   const uses = new Map<number, Use[]>();
   const deaths = new Map<number, number[]>();
@@ -561,7 +564,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         // The spell names the exact item; the catalog entry can cover several ranks.
         label: itemName(a.ability) ?? (generic ? a.name : item.name),
         icon: spellIcon(a.ability, a.icon) ?? item.icon,
-        ...wellFed(item, a.ability),
+        ...wellFed(item, a.ability, foodTiers.get(foodTierKey({ sourceID: p.id, fight: data.fight.id }))),
         fate: data ? fateOf(p.id, a.ability) : { kind: 'kept' },
         ...(data ? (({ uptime, spans }) => ({ uptime, spans }))(coverage(p.id, a.ability, true)) : {}),
       });
@@ -588,7 +591,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         itemID: ITEM_BY_SPELL[spell],
         label: itemName(spell) ?? (generic ? ab.name : item.name),
         icon: spellIcon(spell, ab.icon) ?? item.icon,
-        ...wellFed(item, spell),
+        ...wellFed(item, spell, foodTiers.get(foodTierKey({ sourceID: p.id, fight: data.fight.id }))),
         fate: fateOf(p.id, spell, upAtPull ? -Infinity : firstOn),
         uptime,
         spans,

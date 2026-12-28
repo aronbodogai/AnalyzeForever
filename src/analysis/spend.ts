@@ -2,7 +2,7 @@ import type { Fight, Report } from '../types';
 import type { ConsumedEvent, Snapshot } from '../wcl/api';
 import { findItem, houseFor, priceAt, type House } from '../wcl/prices';
 import { ITEM_BY_NAME, ITEM_BY_SPELL, ITEM_ICON, itemName } from './itemIds';
-import { WELL_FED, wellFedName } from './wellFed';
+import { foodName, foodTierKey, readFoodTiers, tierOf, WELL_FED } from './wellFed';
 import { isConjured, itemForAura, spellIcon, USE_ITEM, USE_LABEL, useKind, weaponBuff, type Item } from './preparation';
 
 // What each player spent on consumables per boss. One item counts once: a flask drunk
@@ -41,6 +41,8 @@ export interface Spent {
   icon?: string;
   /** Items that could have given it (Well Fed): the cheapest prices it. */
   foods?: number[];
+  /** Well Fed whose tier the log does not show: no price. */
+  tierUnknown?: boolean;
 }
 
 /** The first pull a span of report time overlaps. */
@@ -59,7 +61,8 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
   const out: Spent[] = [];
 
   // ---- Buffs: each time one goes on (or is drunk again while up) is one item.
-  type Mark = { t: number; kind: 'on' | 'off' | 'seen' };
+  type Mark = { t: number; kind: 'on' | 'off' | 'seen'; fight?: number };
+  const tiers = readFoodTiers(snapshots);
   const marks = new Map<string, Mark[]>();
   const add = (who: number, spell: number, m: Mark) => {
     const k = `${who}:${spell}`;
@@ -73,7 +76,7 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
   // Some snapshot buffs (Well Fed) are not among the report's abilities: their names come from the snapshot.
   const snapshotNames = new Map<number, { name: string; icon?: string }>();
   for (const s of snapshots) for (const a of s.auras ?? []) {
-    add(s.sourceID, a.ability, { t: s.timestamp, kind: 'seen' });
+    add(s.sourceID, a.ability, { t: s.timestamp, kind: 'seen', fight: s.fight });
     snapshotNames.set(a.ability, { name: a.name, icon: a.icon });
   }
 
@@ -87,19 +90,26 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
     const name = item.key === 'well-fed' ? 'Well Fed food' : /elixir|flask|rum\b|stout|grog|juju|firewater/i.test(ab.name) ? ab.name.replace(/ \(Rank \d+\)$/, '') : item.name;
     list.sort((a, b) => a.t - b.t);
     /** at: a time known to be in the buff's span, when its start is a guess. */
-    let open: { start: number; end: number; at?: number } | null = null;
+    let open: { start: number; end: number; at?: number; seen?: number[] } | null = null;
     let lastEnd = -Infinity;
     const close = (end: number) => {
       if (!open) return;
       open.end = Math.min(end, open.start + lasts);
       lastEnd = open.end;
       const pull = (open.at !== undefined ? pullFor(pulls, open.at, open.at) : undefined) ?? pullFor(pulls, open.start, open.end);
-      if (!pull) return;
       const fed = item.key === 'well-fed' ? WELL_FED[spell] : undefined;
-      if (fed) {
-        const one = fed.foods.length === 1 ? fed.foods[0]! : undefined;
-        const label = wellFedName(fed);
-        out.push({ player: who, fight: pull.id, key: label, name: label, itemID: one?.id, icon: (one ?? fed.foods[0]!).icon, foods: fed.foods.map((x) => x.id) });
+      if (!pull) {
+        // Not during a pull: nothing to count.
+      } else if (fed) {
+        // The tier, where a snapshot of this meal shows it in the stats.
+        const bonus = (open.seen ?? []).map((f) => tiers.get(foodTierKey({ sourceID: who, fight: f }))).find((b) => b !== undefined);
+        const tier = tierOf(fed, bonus);
+        const label = foodName(fed, tier);
+        const one = tier?.foods.length === 1 ? tier.foods[0]! : undefined;
+        const icon = (tier ?? fed.tiers[fed.tiers.length - 1]!).foods[0]!.icon;
+        out.push(tier
+          ? { player: who, fight: pull.id, key: label, name: label, itemID: one?.id, icon, foods: tier.foods.map((x) => x.id) }
+          : { player: who, fight: pull.id, key: label, name: label, icon, tierUnknown: true });
       } else out.push(spent(who, pull.id, spell, name, ab.icon));
       open = null;
     };
@@ -115,6 +125,7 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
       } else if (!open) {
         open = { start: m.t, end: Infinity };
       }
+      if (open && m.kind === 'seen' && m.fight !== undefined) (open.seen ??= []).push(m.fight);
     }
     close(Infinity);
   }
@@ -216,8 +227,8 @@ function perPlayer(report: Report, list: { s: Spent; copper?: number }[]): Playe
       copper: xs.reduce((n, x) => n + (x.copper ?? 0), 0),
       byPull: goldByPull(xs),
       linesByPull: Object.fromEntries([...new Set(xs.map((x) => x.s.fight))].map((f) => [f, lines(xs.filter((x) => x.s.fight === f))])),
-      // A Well Fed buff the food list does not know has no price, so it is not flagged on everyone.
-      unpriced: xs.filter((x) => x.copper === undefined && x.s.name !== 'Well Fed food').length,
+      // Food whose tier the log does not show has no price by design, so it is not flagged.
+      unpriced: xs.filter((x) => x.copper === undefined && !x.s.tierUnknown && x.s.name !== 'Well Fed food').length,
     }))
     .sort((a, b) => b.copper - a.copper || a.name.localeCompare(b.name));
 }
@@ -237,7 +248,7 @@ export async function priceSpending(report: Report, items: Spent[], snapshots: S
     const fight = fights.get(s.fight);
     if (!house || !fight) return undefined;
     if (s.foods && s.foods.length > 1) {
-      // Several foods give this buff: the cheapest one at the time.
+      // Several foods give this tier of the buff: the cheapest one at the time.
       const each = await Promise.all(s.foods.map(async (id) => ({ id, copper: await priceOne(id, fight) })));
       const best = each.filter((x) => x.copper !== undefined).sort((a, b) => a.copper! - b.copper!)[0];
       if (best) s.itemID = best.id;
@@ -246,7 +257,7 @@ export async function priceSpending(report: Report, items: Spent[], snapshots: S
     return s.itemID ? priceOne(s.itemID, fight) : undefined;
   };
   // Items the catalog has no ID for: the price API's own search knows them by exact name.
-  const unknown = [...new Set(items.filter((s) => !s.itemID && s.name !== 'Well Fed food').map((s) => s.name))];
+  const unknown = [...new Set(items.filter((s) => !s.itemID && !s.tierUnknown && s.name !== 'Well Fed food').map((s) => s.name))];
   const found = new Map(await Promise.all(unknown.map(async (n) => [n, await findItem(n)] as const)));
   for (const s of items) if (!s.itemID && found.get(s.name)) {
     s.itemID = found.get(s.name)!;
