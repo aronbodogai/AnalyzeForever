@@ -29,6 +29,7 @@ test('every boss ability has a rule and a game icon', () => {
   for (const { room, abilities } of bosses) for (const { name, rules } of abilities) {
     assert.ok(rules.length, `${room.name}: ${name} has no rule`);
     assert.ok(ABILITY_ICONS[name] ?? app.abilityArt(room, name), `${room.name}: ${name} has no icon`);
+    assert.doesNotMatch(name, /^Spell \d+$/, `${room.name}: name this spell in Bosses.tsx`);
   }
 });
 

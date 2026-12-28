@@ -14,7 +14,7 @@ export interface Callout {
   /** Follows the players' names, or stands alone. */
   did: string;
   advice: string;
-  /** Extra facts from the log per player; the last one reached counts, so a stack count grows with the replay. */
+  /** Extra facts from the log, per player or without an id for the whole line; the last one reached counts, so a stack count grows with the replay. */
   notes: { t: number; id?: number; text: string }[];
 }
 
@@ -28,7 +28,7 @@ interface Aura { id: number; from: number; to: number; ended: boolean; stacks: {
 /** Hits this close together are one event, */
 const TOGETHER = 300;
 /** and players who make the same mistake this close together share a line. */
-const SAME_LINE = 1000;
+export const SAME_LINE = 1000;
 /** A death this soon after a hit counts as caused by it. */
 const FATAL = 1000;
 /** Someone who takes this share of the boss's swings is a tank, */
@@ -37,7 +37,7 @@ const TANK_SHARE = 0.2;
 const TANK_NOW = 10_000;
 
 /** The pull's events, arranged for the conditions. */
-class Log {
+export class Log {
   readonly players: Set<number>;
   private byAbility = new Map<number, FightEvent[]>();
   private deaths: FightEvent[];
@@ -60,6 +60,11 @@ class Log {
   }
   swingsAt(id: number, from: number, to: number) { return this.swings.filter((e) => e.targetID === id && e.t >= from && e.t <= to); }
   isTank(id: number, t: number) { return this.tanks.has(id) || this.swingsAt(id, t - TANK_NOW, t + TANK_NOW / 2).length > 0; }
+  diedBetween(id: number, from: number, to: number) { return this.deaths.some((e) => e.targetID === id && e.t >= from && e.t <= to); }
+  alive(id: number, t: number) {
+    const died = this.deaths.filter((e) => e.targetID === id && e.t <= t).at(-1);
+    return !died || this.data.events.some((e) => e.type === 'resurrect' && e.targetID === id && e.t >= died.t && e.t <= t);
+  }
   diedAt(id: number, t: number) { return this.deaths.some((e) => e.targetID === id && e.t >= t - TOGETHER && e.t <= t + FATAL); }
   /** Died now, and this was the last thing that hit them. */
   killedBy(id: number, t: number, ability: number) {
@@ -90,7 +95,7 @@ class Log {
 }
 
 /** Events split where nothing happened for longer than `gap`. */
-function runs<T extends { t: number }>(events: T[], gap: number): T[][] {
+export function runs<T extends { t: number }>(events: T[], gap: number): T[][] {
   const all: T[][] = [];
   for (const e of events) {
     const last = all.at(-1);
@@ -110,7 +115,7 @@ const hit = (...spells: number[]) => (log: Log): Found[] =>
   each(log, log.hits(...spells), 3000).map((run) => ({ t: run[0]!.t, players: [run[0]!.targetID], notes: run.flatMap((h) => died(log, h)) }));
 
 /** This many hit at once is a boss that turned to the raid, not players who stood in the wrong place. */
-const TURNED = 8;
+export const TURNED = 8;
 const frontal = (log: Log, spells: number[]) => runs(log.hits(...spells).filter((h) => !log.isTank(h.targetID, h.t)), TOGETHER);
 /** Took a hit that only the tank should take. */
 const inFront = (...spells: number[]) => (log: Log): Found[] =>
@@ -399,6 +404,8 @@ export function findCallouts(report: Report, data: FightData, version: string): 
 export function noteAt(callout: Callout, time: number): string | undefined {
   const now = callout.notes.filter((n) => n.t <= time);
   if (callout.players.length < 2) return now.at(-1)?.text;
+  const shared = now.filter((n) => n.id === undefined).at(-1);
+  if (shared) return shared.text;
   const dead = new Set(now.filter((n) => n.text === 'Died').map((n) => n.id)).size;
   if (dead) return `${dead} died`;
   const latest = callout.players.map((id) => now.filter((n) => n.id === id).at(-1)?.text);

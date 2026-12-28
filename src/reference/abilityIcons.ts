@@ -24,6 +24,12 @@ export const ABILITY_ICONS: Record<string, string> = {
   'Chain Lightning': 'spell_nature_chainlightning', Assimilation: 'spell_fire_moltenbloodgreen',
   'Dreadful Screech': 'spell_nzinsanity_fearofdeath', Malignancy: 'ability_creature_poison_06',
   'Dire Laceration': 'ability_ironmaidens_corruptedblood',
+  // Named only by an opportunity callout
+  'Bellowing Roar': 'spell_shadow_charm', 'Ruinous Blight': 'inv_ability_poison_orb', 'Frost Nova': 'spell_frost_frostnova',
+  'Entangling Roots': 'spell_nature_stranglevines', 'Fel Kindling': 'spell_fire_felimmolation',
+  'Curse of the Mountain': 'spell_nature_stranglevines', 'Slow Poison': 'spell_nature_slowpoison',
+  'Aura of Fear': 'spell_shadow_possession', Enfeeble: 'spell_shadow_felmending', Bloom: 'spell_nature_nullifypoison',
+  Wither: 'spell_druid_swarm',
   // Neither source has these two, so they borrow the icon of a similar spell.
   'Fire Totem': 'spell_fire_searingtotem', 'Biting Chill': 'spell_frost_frostshock',
 };

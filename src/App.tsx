@@ -66,7 +66,14 @@ export default function App() {
         </a>
         <a className="reference-nav" href="#/reference" aria-current={route.page === 'reference' ? 'page' : undefined}>Analysis Reference</a>
         <div className="spacer" />
-        {look?.overlay && <button className="ghost" onClick={toggleMoving}>{moving ? 'Stop' : 'Show'} the {look.overlay.name}</button>}
+        {look?.overlay && (look.overlayButton ? (
+          <button className="ghost season-button" onClick={toggleMoving} aria-label={look.overlayButton[moving ? 'stop' : 'start']} title={look.overlayButton[moving ? 'stop' : 'start']}>
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <look.overlayButton.Icon />
+              {moving && <path className="season-cross" d="M10 10 L54 54 M54 10 L10 54" />}
+            </svg>
+          </button>
+        ) : <button className="ghost" onClick={toggleMoving}>{moving ? 'Stop' : 'Show'} the {look.overlay.name}</button>)}
         {signedIn ? (
           <button
             className="ghost"

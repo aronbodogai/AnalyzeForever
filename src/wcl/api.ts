@@ -662,6 +662,21 @@ export function loadSnapshots(code: string, until: number): Promise<Snapshot[]> 
   return snapshotCache.get(key)!;
 }
 
+const castCache = new Map<string, Promise<ConsumedEvent[]>>();
+
+/** Every cast of these abilities in the report, trash included: a totem put down before a pull is not in the pull's events. */
+export function loadCasts(code: string, abilities: number[], until: number): Promise<ConsumedEvent[]> {
+  const filter = consumedFilter([...new Set(abilities)].sort((a, b) => a - b));
+  const key = `${code}:${until}:${filter}`;
+  if (!castCache.has(key)) {
+    const p = (abilities.length ? allPages<ConsumedEvent>(code, 'consumed', { filter }) : Promise.resolve([]))
+      .then((events) => events.filter((e) => e.type === 'cast'));
+    p.catch(() => castCache.delete(key));
+    castCache.set(key, p);
+  }
+  return castCache.get(key)!;
+}
+
 const consumedCache = new Map<string, Promise<{ snapshots: Snapshot[]; events: ConsumedEvent[] }>>();
 
 /**

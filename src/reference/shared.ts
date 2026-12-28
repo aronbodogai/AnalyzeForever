@@ -1,3 +1,4 @@
+import { MAJOR_COOLDOWNS } from '../analysis/cooldowns';
 import { LONG_GAP } from '../analysis/gameplay';
 import { FULL_UPTIME, RAID_BUFFS, SLOTS } from '../analysis/preparation';
 import { DECISIONS, MARKET, WCL, projectSource, type ReferenceEntry, type Rule, type Source } from './model';
@@ -7,6 +8,7 @@ const buffs = projectSource('src/analysis/raidBuffs.ts');
 const prep = projectSource('src/analysis/preparation.ts');
 const gameplay = projectSource('src/analysis/gameplay.ts');
 const replay = projectSource('docs/replay.md', 'AnalyzeForever replay notes');
+const callouts = projectSource('docs/callouts.md', 'AnalyzeForever callout notes');
 const prices = projectSource('src/wcl/prices.ts');
 const version = projectSource('docs/game-versions.md', 'AnalyzeForever version policy');
 const rule = (id: string, title: string, text: string, ...sources: Source[]): Rule => ({ id, title, text, sources });
@@ -50,6 +52,14 @@ export const SHARED_REFERENCE: readonly ReferenceEntry[] = [
       rule('ground-effects', 'Inferred ground effects', 'Repeated damage in one place can imply a ground effect when a cast does not place a known hazard. Bleeds, poisons and shots are excluded.', replay),
       rule('room-placement', 'How encounter rooms are placed', 'Start from WoWF Guides room data. Fit most Hyjal rooms to the zone and game terrain, and fit Onyxia’s room to logged flight positions.', { name: 'WoWF Guides', url: 'https://wowfguides.com/' }, projectSource('public/wowf/CREDITS.md', 'Replay calibration')),
       rule('markers', 'Ground-marker numbering', 'Use the same numbering as unit markers. One observed square did not establish the order for every ground marker.', WCL, DECISIONS),
+    ],
+  },
+  {
+    id: 'callouts', title: 'Replay callouts', subtitle: 'Mistakes, opportunities and cooldowns', icon: 'ability_warrior_battleshout', group: 'Replay',
+    rules: [
+      rule('mistakes', 'Mistakes', 'Failed mechanics, listed for each boss under Boss Mechanics. Off by default, because it names players. When it is not clear who failed, nobody is named.', projectSource('src/analysis/callouts.ts'), callouts),
+      rule('opportunities', 'Opportunities', 'A fear or a debuff someone could have ended and nobody did, also listed for each boss. Off by default. Debuffs that are better left on for a moment are not called out.', projectSource('src/analysis/opportunities.ts'), callouts),
+      rule('cooldowns', 'Major cooldowns', 'Cooldowns of 3 minutes or more that add damage or healing, or save someone. On by default. Shown: ' + MAJOR_COOLDOWNS.join(', ') + '.', projectSource('src/analysis/cooldowns.ts'), callouts),
     ],
   },
   {
