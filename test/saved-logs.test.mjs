@@ -301,6 +301,14 @@ test('The Wild King: every add is listed, and a wave with survivors says how man
   assert.ok(waves.some((w) => m.waveOutcome(w) === 'not attacked'));
 });
 
+test('Hyjal bosses tick the abilities their guide says should hit nobody', async () => {
+  const { m, report, fight, data } = await open('aR7ncD4gzVYhrktF-53');
+  const ticked = m.defaultAvoidable(fight.encounterID, '1.60.1', { encounter: fight.name, abilities: report.abilities });
+  assert.deepEqual([...new Set([...ticked].map((id) => report.abilities[id].name))], ['Savage Slam']);
+  assert.ok(m.buildOverview(report, data, ticked).some((r) => r.avoidableHits > 0));
+  assert.equal(m.defaultAvoidable(fight.encounterID, '1.60.1').size, 0);
+});
+
 test('analysis code reads no storage, network, page or clock', () => {
   const dir = new URL('../src/analysis/', import.meta.url);
   for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {

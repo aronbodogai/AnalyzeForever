@@ -1,6 +1,7 @@
 import type { FightData, Report } from '../types';
 import { guideFor, type Guides } from './gameVersion';
 import { itemName } from './itemIds';
+import { mechanicRule } from './mechanicRules';
 
 // ---------- Avoidable abilities ----------
 // Built-in defaults per encounter id. Visitors can tick others (components/tickedAbilities.ts).
@@ -10,8 +11,16 @@ const DEFAULT_AVOIDABLE: Guides<number[]> = {
   },
 };
 
-export function defaultAvoidable(encounterID: number, version: string): Set<number> {
-  return new Set(guideFor(DEFAULT_AVOIDABLE, String(encounterID), version)?.guide ?? []);
+/**
+ * The built-in list, plus every ability of the report that the boss guide says should hit nobody
+ * (mechanicRules.ts). `from` names the encounter as the rules key it, and the report's abilities.
+ */
+export function defaultAvoidable(encounterID: number, version: string, from?: { encounter: string; abilities: Report['abilities'] }): Set<number> {
+  const ids = new Set(guideFor(DEFAULT_AVOIDABLE, String(encounterID), version)?.guide ?? []);
+  for (const [id, ability] of Object.entries(from?.abilities ?? {})) {
+    if (mechanicRule(from!.encounter, ability.name, version)?.guide.rule === 'nobody') ids.add(Number(id));
+  }
+  return ids;
 }
 
 // ---------- Consumables ----------

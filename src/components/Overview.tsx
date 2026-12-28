@@ -89,8 +89,10 @@ function DamageSummary({ report, players, death, deathAt }: { report: Report; pl
 export function Overview({ report, data }: { report: Report; data: FightData }) {
   const enc = data.fight.encounterID;
   const version = versionOf(report, data.fight);
-  const [avoidable, setAvoid] = useState(() => getTicked(enc, version));
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'avoidable', desc: true });
+  const from = useMemo(() => ({ encounter: data.fight.name, abilities: report.abilities }), [data.fight.name, report.abilities]);
+  const [avoidable, setAvoid] = useState(() => getTicked(enc, version, from));
+  // With nothing ticked, the ticked columns are all 0: sort by all damage taken instead.
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>(() => ({ key: avoidable.size ? 'avoidable' : 'taken', desc: true }));
 
   const rows = useMemo(() => buildOverview(report, data, avoidable), [report, data, avoidable]);
   const sources = useMemo(() => damageSources(report, data), [report, data]);
@@ -105,10 +107,10 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
   const maxAvoid = Math.max(1, ...rows.map((r) => r.avoidableDamage));
   const totalSrc = sources.reduce((a, s) => a + s.total, 0) || 1;
 
-  const defaults = defaultAvoidable(enc, version);
+  const defaults = useMemo(() => defaultAvoidable(enc, version, from), [enc, version, from]);
   function tick(next: Set<number>) {
     setAvoid(next);
-    saveTicked(enc, version, next);
+    saveTicked(enc, version, next, from);
   }
   function toggle(id: number) {
     const next = new Set(avoidable);
