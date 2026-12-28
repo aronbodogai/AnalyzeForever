@@ -3,7 +3,7 @@ import { Loading } from './Loading';
 import { CLASS_COLORS, fmtTime } from '../analysis/overview';
 import { ReportProblem, type ReportContext } from './ReportProblem';
 import {
-  buildPreparation, COLUMNS, ELIXIR_GROUPS, GROUPS, ITEMS, RAID_BUFFS, SLOTS, specLabel, STAT_PROFILES, statProfileOf,
+  buildPreparation, COLUMNS, ELIXIR_GROUPS, FULL_UPTIME, GROUPS, ITEMS, RAID_BUFFS, SLOTS, specLabel, STAT_PROFILES, statProfileOf,
   type Need, type Owned, type PrepRow, type Profile,
 } from '../analysis/preparation';
 import type { FightData, Report } from '../types';
@@ -92,7 +92,7 @@ export function Preparation({ report, data }: { report: Report; data: FightData 
       <section className="card table-card">
         <h3 className="prep-title">Consumables<ReportProblem context={where('Consumables', rows.map((r) => ({ name: r.name, cells: r.cells })))} players={names} /></h3>
         <p className="muted small prep-note">
-          <OlderGuide version={rows.map((r) => r.needsVersion).find((v) => v !== version)} />Each icon is one consumable; hover it for details. Bright: used. Faded: fell off before the end of the fight while the player was alive, or did nothing because another buff already gave that stat. Gray dashed: useful for this role but not used.
+          <OlderGuide version={rows.map((r) => r.needsVersion).find((v) => v !== version)} />Each icon is one consumable; hover it for details. Bright: used. A bar under the icon: up for only part of the fight (amber), or less than half of it (red); the bar shows how much. Faded: up for less than half the fight while the player was alive, or did nothing because another buff already gave that stat. Gray dashed: useful for this role but not used.
         </p>
         <table className="players prep-table cons-table">
           <thead>
@@ -389,8 +389,9 @@ function HitCard({ hit, target, player, low }: { hit: GearHit; target?: HitTarge
 }
 
 function OwnedChip({ o, row, nameOf }: { o: Owned; row: PrepRow; nameOf: (id: number) => string | undefined }) {
-  const faded = o.fate.kind === 'fell' || o.wasted;
-  const cls = ['cons-chip', faded ? 'faded' : '', o.offRole ? 'off-role' : '', o.item.column === 'potion' && /healing|healthstone/i.test(o.label) ? 'healing' : ''].join(' ');
+  const faded = o.wasted || (o.fate.kind === 'fell' && (o.uptime ?? 0) < 0.5);
+  const partial = o.uptime !== undefined && o.uptime < FULL_UPTIME;
+  const cls = ['cons-chip', faded ? 'faded' : '', partial ? (o.uptime! < 0.5 ? 'part low' : 'part') : '', o.offRole ? 'off-role' : '', o.item.column === 'potion' && /healing|healthstone/i.test(o.label) ? 'healing' : ''].join(' ');
   const src = o.aura ? nameOf(o.aura.source) : undefined;
   const groups = o.item.groups?.map((g) => ELIXIR_GROUPS[g]).join(', ');
   const card = (
@@ -409,7 +410,10 @@ function OwnedChip({ o, row, nameOf }: { o: Owned; row: PrepRow; nameOf: (id: nu
         </div>
       )}
       {o.fate.kind === 'death' && <div className="muted">Removed when {row.name} died at {fmtTime(o.fate.t)}; not counted against them.</div>}
-      {o.aura && o.fate.kind === 'kept' && <div className="ok">Active for the whole fight.</div>}
+      {o.from !== undefined && <div className="warn">Not up at the pull: applied {fmtTime(o.from)} into the fight.</div>}
+      {o.uptime !== undefined && (partial
+        ? <div className={o.uptime < 0.5 ? 'bad' : 'warn'}>Up for {Math.round(o.uptime * 100)}% of the fight.</div>
+        : o.fate.kind === 'kept' && o.from === undefined && <div className="ok">Active for the whole fight.</div>)}
       {o.wasted && <div className="bad">Another elixir already gave this stat; only one counts.</div>}
       {o.offRole && <div className="warn">Not a usual pick for a {PROFILE_LABEL[row.profile]}.</div>}
     </>
@@ -427,6 +431,11 @@ function OwnedChip({ o, row, nameOf }: { o: Owned; row: PrepRow; nameOf: (id: nu
         <IconOrText icon={o.icon} label={o.label} />
         {o.uses && o.uses.length > 1 && <span className="cons-count">{o.uses.length}</span>}
         {o.aura?.stacks && o.aura.stacks > 1 ? <span className="cons-count">{o.aura.stacks}</span> : null}
+        {partial && (
+          <span className="cons-uptime" aria-label={`Up ${Math.round(o.uptime! * 100)}% of the fight`}>
+            <span style={{ width: `${Math.round(o.uptime! * 100)}%` }} />
+          </span>
+        )}
       </span>
     </HoverInfo>
   );

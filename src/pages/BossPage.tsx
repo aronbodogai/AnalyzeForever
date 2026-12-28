@@ -10,6 +10,7 @@ import { RefreshPulls } from '../components/RefreshPulls';
 import { LoadError } from '../components/LoadError';
 import { HoverInfo } from '../components/InfoCard';
 import type { MechanicRow } from '../analysis/bossSummary';
+import { BossSpendTable, useSpending } from '../components/Spend';
 
 /** All pulls of one boss side by side: which mechanics hit which players in each pull. */
 export function BossPage({ code, encounterID }: { code: string; encounterID: number }) {
@@ -62,6 +63,7 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
     };
   }, [code, encounterID, round]);
 
+  const spend = useSpending(report);
   const rows = useMemo(() => (report ? mechanicsAcrossPulls(report, loaded) : []), [report, loaded]);
 
   if (error) return <><BackToFights code={code} /><LoadError message={error} signInTo={needLogin} /></>;
@@ -148,6 +150,12 @@ export function BossPage({ code, encounterID }: { code: string; encounterID: num
             )}
           </tbody>
         </table>
+      </section>
+      <h3 className="section-title">Consumables spent</h3>
+      <section className="card table-card">
+        {spend.spending ? <BossSpendTable spending={spend.spending} encounterID={encounterID} />
+          : spend.error ? <p className="muted spend-note">Could not count consumables: {spend.error}</p>
+          : <p className="muted spend-note">Counting consumables and looking up prices…</p>}
       </section>
     </div>
   );

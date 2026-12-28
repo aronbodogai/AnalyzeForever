@@ -145,11 +145,22 @@ test('a public report is read with the site\'s client and then kept', async () =
 
 test('only the app\'s own questions are passed on', async () => {
   for (const query of ['', 'q=other&code=' + code('b'), 'q=toString&code=' + code('b'), 'q=report&code=short',
-    'q=prep&code=' + code('b'), `q=events&code=${code('b')}&fight=1&start=9&end=1`]) {
+    'q=prep&code=' + code('b'), `q=events&code=${code('b')}&fight=1&start=9&end=1`,
+    `q=snapshots&code=${code('b')}`, `q=consumed&code=${code('b')}&start=0`,
+    `q=consumed&code=${code('b')}&start=0&filter=` + encodeURIComponent('ability.id IN (1) OR 1=1'),
+    `q=consumed&code=${code('b')}&start=0&filter=` + encodeURIComponent('ability.id IN (1) AND type IN ("damage")')]) {
     assert.equal((await ask(query)).status, 400, query);
   }
   assert.equal((await send({}, { path: '/api/wcl' })).status, 405);
   assert.deepEqual(calls, []);
+});
+
+test('whole-report consumable questions pass their start and checked filter on', async () => {
+  const filter = 'ability.id IN (17627,1250948) AND type IN ("applybuff","refreshbuff","removebuff","cast")';
+  assert.equal((await ask(`q=consumed&code=${code('e')}&start=12&filter=${encodeURIComponent(filter)}`)).status, 200);
+  assert.deepEqual(calls.at(-1).question.variables, { code: code('e'), start: 12, filter });
+  assert.equal((await ask(`q=snapshots&code=${code('e')}&start=0`)).status, 200);
+  assert.deepEqual(calls.at(-1).question.variables, { code: code('e'), start: 0 });
 });
 
 test('private reports, an empty allowance and missing secrets ask for a sign-in', async () => {
