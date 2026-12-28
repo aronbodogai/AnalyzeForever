@@ -345,3 +345,8 @@ table.boss-mechanics th.pull-col a { text-decoration: underline; }
 .spend-players > div { display: flex; justify-content: space-between; gap: 8px; }
 .gold-amount { color: var(--gold); font-variant-numeric: tabular-nums; }
 .spend-note { margin: 0; padding: 10px 12px; }
+.spend-table th.pull-gold, .spend-table td.pull-gold { font-size: 12px; padding-left: 6px; padding-right: 6px; }
+.spend-table th.pull-gold a { color: inherit; }
+.spend-pulls { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 400; font-size: 13px; cursor: default; }
+.spend-pulls a { color: var(--text, inherit); text-decoration: none; padding-left: 6px; border-left: 3px solid var(--wipe); }
+.spend-pulls a.kill { border-left-color: var(--kill); }

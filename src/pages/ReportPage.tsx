@@ -118,7 +118,7 @@ export function ReportPage({ code }: { code: string }) {
         <>
           <h3 className="section-title">Consumables spent</h3>
           <section className="card table-card">
-            {spend.spending ? <ReportSpend spending={spend.spending} />
+            {spend.spending ? <ReportSpend spending={spend.spending} code={code} />
               : spend.error ? <p className="muted spend-note">Could not count consumables: {spend.error}</p>
               : <p className="muted spend-note">Counting consumables and looking up prices…</p>}
           </section>

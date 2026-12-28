@@ -53,6 +53,11 @@ export function ItemChips({ lines }: { lines: SpendLine[] }) {
   );
 }
 
+/** Hover text for one player's pull: what they used. */
+function pullTitle(lines?: SpendLine[]): string | undefined {
+  return lines?.map((l) => `${l.name} ×${l.count}${l.copper !== undefined ? `: ${fmtGold(l.copper)}` : ''}`).join('\n');
+}
+
 function PlayerName({ p }: { p: PlayerSpend }) {
   return <span style={{ color: CLASS_COLORS[p.className] }}>{p.name}</span>;
 }
@@ -69,9 +74,11 @@ export function PriceNote({ spending }: { spending: Spending }) {
 }
 
 /** Per player: what they used on this boss and what it cost. */
-export function BossSpendTable({ spending, encounterID }: { spending: Spending; encounterID: number }) {
+export function BossSpendTable({ spending, encounterID, code }: { spending: Spending; encounterID: number; code: string }) {
   const boss = spending.bosses.find((b) => b.encounterID === encounterID);
   if (!boss || !boss.players.length) return <p className="muted">No consumables seen on this boss.</p>;
+  // One column per pull, when there is more than one.
+  const pulls = boss.pulls.length > 1 ? boss.pulls : [];
   return (
     <>
       <table className="players spend-table">
@@ -79,7 +86,13 @@ export function BossSpendTable({ spending, encounterID }: { spending: Spending; 
           <tr>
             <th>Player</th>
             <th>Consumables used</th>
-            <th className="num">Gold</th>
+            {pulls.map((f, i) => (
+              <th key={f.id} className="num pull-gold">
+                <a href={`#/report/${code}/fight/${f.id}/prep`}>Pull {i + 1}</a>
+                <span className={`small ${f.kill ? 'ok' : 'bad'}`}> {f.kill ? 'Kill' : 'Wipe'}</span>
+              </th>
+            ))}
+            <th className="num">{pulls.length ? 'Total' : 'Gold'}</th>
           </tr>
         </thead>
         <tbody>
@@ -87,6 +100,11 @@ export function BossSpendTable({ spending, encounterID }: { spending: Spending; 
             <tr key={p.id}>
               <td><PlayerName p={p} /></td>
               <td><ItemChips lines={p.lines} /></td>
+              {pulls.map((f) => (
+                <td key={f.id} className="num pull-gold" title={pullTitle(p.linesByPull[f.id])}>
+                  {p.byPull[f.id] ? <Gold copper={p.byPull[f.id]!} /> : <span className="muted">–</span>}
+                </td>
+              ))}
               <td className="num"><Gold copper={p.copper} unpriced={p.unpriced} /></td>
             </tr>
           ))}
@@ -95,6 +113,9 @@ export function BossSpendTable({ spending, encounterID }: { spending: Spending; 
           <tr>
             <td>Raid</td>
             <td><ItemChips lines={boss.items} /></td>
+            {pulls.map((f) => (
+              <td key={f.id} className="num pull-gold"><Gold copper={boss.byPull[f.id] ?? 0} /></td>
+            ))}
             <td className="num"><Gold copper={boss.copper} /></td>
           </tr>
         </tfoot>
@@ -105,7 +126,7 @@ export function BossSpendTable({ spending, encounterID }: { spending: Spending; 
 }
 
 /** Per boss and per player, for the whole report. */
-export function ReportSpend({ spending }: { spending: Spending }) {
+export function ReportSpend({ spending, code }: { spending: Spending; code: string }) {
   const [open, setOpen] = useState<number | null>(null);
   const bosses = spending.bosses.filter((b) => b.players.length);
   return (
@@ -124,6 +145,15 @@ export function ReportSpend({ spending }: { spending: Spending }) {
             <tr key={b.encounterID} className="clickable" onClick={() => setOpen(open === b.encounterID ? null : b.encounterID)}>
               <td>
                 <span className="chev" aria-hidden="true">{open === b.encounterID ? '▾' : '▸'}</span> {b.name}
+                {open === b.encounterID && b.pulls.length > 1 && (
+                  <div className="spend-pulls" onClick={(e) => e.stopPropagation()}>
+                    {b.pulls.map((f, i) => (
+                      <a key={f.id} href={`#/report/${code}/fight/${f.id}/prep`} className={f.kill ? 'kill' : 'wipe'}>
+                        Pull {i + 1} <Gold copper={b.byPull[f.id] ?? 0} />
+                      </a>
+                    ))}
+                  </div>
+                )}
                 {open === b.encounterID && (
                   <div className="spend-players" onClick={(e) => e.stopPropagation()}>
                     {b.players.map((p) => (
