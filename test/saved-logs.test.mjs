@@ -9,7 +9,8 @@ import { build } from 'esbuild';
 const bundle = await build({
   stdin: {
     contents: `export * from './src/wcl/api'; export { buildGameplay } from './src/analysis/gameplay';
-      export { buildPreparation } from './src/analysis/preparation'; export { buildOverview, defaultAvoidable } from './src/analysis/overview';
+      export { buildPreparation, itemForAura, useKind } from './src/analysis/preparation';
+      export { consumableAbilities, itemsSpent } from './src/analysis/spend'; export { buildOverview, defaultAvoidable } from './src/analysis/overview';
       export { positionAt, prepareReplay } from './src/analysis/replay'; export { findCallouts, noteAt } from './src/analysis/callouts';`,
     resolveDir: process.cwd(), loader: 'ts',
   },
@@ -154,6 +155,57 @@ test('Chillhowl: overview, preparation and gameplay', async () => {
   const priest = gameplay.find((r) => r.id === 12);
   assert.equal(priest.casts, 53);
   near(priest.idlePct, 12.2, 0.1, 'idle time');
+});
+
+test('Dragonbreath Chili is known by its fire, the only thing the log has of it', async () => {
+  const { m, saved, report, data, players } = await open('mW4YDFdZvRC9jKhP-7');
+  const fire = saved.events.filter((e) => e.abilityGameID === 15851);
+  assert.ok(fire.length && fire.every((e) => e.type === 'damage'));
+  const eaters = [...new Set(fire.map((e) => e.sourceID))].sort((a, b) => a - b);
+  const { rows } = m.buildPreparation(report, data, players);
+  const seen = rows.flatMap((r) => r.cells.food.owned.filter((o) => o.item.key === 'chili').map((o) => [r.id, o.seen.length]));
+  assert.deepEqual(seen.sort((a, b) => a[0] - b[0]), eaters.map((id) => [id, fire.filter((e) => e.sourceID === id).length]));
+  assert.ok(rows.every((r) => !r.cells.food.missing.some((n) => n.label === 'Dragonbreath Chili') || !eaters.includes(r.id)));
+  // The pull is shorter than one chili lasts, so each player ate one.
+  assert.ok(m.consumableAbilities(report).includes(15851));
+  const spent = m.itemsSpent(report, [], fire).filter((s) => s.name === 'Dragonbreath Chili');
+  assert.deepEqual(spent.map((s) => s.player).sort((a, b) => a - b), eaters);
+  assert.ok(spent.every((s) => s.itemID === 12217));
+});
+
+test('Dragonfire Potion: one use per burst of damage, burn included', async () => {
+  const { m, report, fight, data, players } = await open('mW4YDFdZvRC9jKhP-63');
+  const who = players[0].id, potion = 1252554, at = [1000, 3000, 9000, 125_000, 127_000];
+  report.abilities[potion] = { gameID: potion, name: 'Dragonfire Potion', icon: 'inv_potion_33.jpg' };
+  data.events.push(...at.map((t) => ({ t, type: 'damage', sourceID: who, targetID: fight.enemyNPCs[0], abilityID: potion, amount: 1 })));
+  const row = m.buildPreparation(report, data, players).rows.find((r) => r.id === who);
+  assert.deepEqual(row.cells.potion.owned.find((o) => o.label === 'Dragonfire Potion').uses.map((u) => u.t), [1000, 125_000]);
+  const events = at.map((t) => ({ timestamp: fight.startTime + t, type: 'damage', sourceID: who, targetID: 99, abilityGameID: potion }));
+  assert.deepEqual(m.itemsSpent(report, [], events).map((s) => [s.name, s.itemID]), [['Dragonfire Potion', 250953], ['Dragonfire Potion', 250953]]);
+  // A log that has the use counts that instead.
+  assert.equal(m.itemsSpent(report, [], [{ ...events[0], type: 'cast' }, ...events]).length, 1);
+});
+
+test('a potion drunk before the log saw it counts once', async () => {
+  const { m, report, fight } = await open('mW4YDFdZvRC9jKhP-7');
+  report.abilities[17543] = { gameID: 17543, name: 'Fire Protection', icon: '' };
+  const event = (type, t) => ({ timestamp: fight.startTime + t, type, sourceID: 1, targetID: 1, abilityGameID: 17543 });
+  const names = (events) => m.itemsSpent(report, [], events).map((s) => s.name);
+  assert.deepEqual(names([event('removebuff', 20_000)]), ['Greater Fire Protection Potion']);
+  assert.deepEqual(names([event('cast', 5000), event('applybuff', 5000), event('removebuff', 20_000)]), ['Greater Fire Protection Potion']);
+});
+
+test('consumables whose logged name does not say so', async () => {
+  const m = await app();
+  const buff = (name, id) => m.itemForAura(name, id)?.key;
+  assert.deepEqual([buff('Armor', 11349), buff('Agility', 11328), buff('Agility', 8117), buff('Holy Power', 1310077), buff('Spirit of Boar', 10668)],
+    ['weak-defense', 'agility', 'scroll', 'holy-power', 'lung']);
+  // The log gives Swiftness the name of another flask.
+  assert.equal(buff('Flask of Natural Accuracy', 1293743), 'nat-swi');
+  assert.equal(buff('Armor', 1), undefined);
+  for (const [name, id] of [['Restore Energy', 9512], ['Resistance', 11364], ['Great Rage', 6613], ['Fire Shield', 11350]]) assert.equal(m.useKind(name, id), 'potion', name);
+  // Crafting and shield spikes are not explosives.
+  assert.deepEqual([m.useKind('Smelt Thorium'), m.useKind('Thorium Shield Spike'), m.useKind('Thorium Grenade')], [null, null, 'explosive']);
 });
 
 test('Anara Chillwind: a raid with adds, deaths and pulses', async () => {

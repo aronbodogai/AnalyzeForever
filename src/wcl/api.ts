@@ -614,7 +614,7 @@ export interface Snapshot {
 /** A consumable buff going on or off, or an item used, anywhere in the report. */
 export interface ConsumedEvent {
   timestamp: number;
-  type: 'applybuff' | 'refreshbuff' | 'removebuff' | 'cast';
+  type: 'applybuff' | 'refreshbuff' | 'removebuff' | 'cast' | 'damage';
   sourceID: number;
   targetID: number;
   abilityGameID: number;

@@ -93,8 +93,9 @@ export const QUERIES = {
 `,
 };
 
-/** The filter for the consumed query: only these abilities, only their uses and buff changes. */
+/** The filter for the consumed query: only these abilities, only their uses, buff changes and damage (some log nothing else). */
 export const consumedFilter = (abilities: number[]) =>
-  `ability.id IN (${abilities.join(',')}) AND type IN ("applybuff","refreshbuff","removebuff","cast")`;
-export const CONSUMED_FILTER = /^ability\.id IN \(\d{1,9}(,\d{1,9}){0,499}\) AND type IN \("applybuff","refreshbuff","removebuff","cast"\)$/;
+  `ability.id IN (${abilities.join(',')}) AND type IN ("applybuff","refreshbuff","removebuff","cast","damage")`;
+/** What the server lets through. Pages opened before damage was asked for still send the shorter list. */
+export const CONSUMED_FILTER = /^ability\.id IN \(\d{1,9}(,\d{1,9}){0,499}\) AND type IN \("applybuff","refreshbuff","removebuff","cast"(,"damage")?\)$/;
 export type QueryName = keyof typeof QUERIES;

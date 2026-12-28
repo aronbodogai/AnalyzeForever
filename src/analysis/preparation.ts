@@ -71,6 +71,8 @@ export const ELIXIR_GROUPS: Record<string, string> = {
   fire: 'Fire damage',
   frost: 'Frost damage',
   nature: 'Nature damage',
+  holy: 'Holy damage',
+  spirit: 'Spirit',
 };
 
 export interface Item {
@@ -102,10 +104,15 @@ export const ITEMS: Item[] = [
 
   // Elixirs and juju (one per stat group)
   I('juju-power', 'Juju Power', 'elixir', '+30 Strength. Overwrites Elixir of Greater Strength.', /^juju power$/i, 'inv_misc_monsterscales_11', ['str']),
+  I('minor-str', 'Elixir of Strength', 'elixir', 'A weaker Strength elixir.', /^lesser strength$|^elixir of strength$/i, 'inv_potion_58', ['str']),
+  I('brute', 'Elixir of Brute Force', 'elixir', '+18 Strength and Stamina.', /^elixir of brute force$/i, 'inv_potion_40', ['str']),
+  I('ferocity', 'Elixir of Ferocity', 'elixir', '+18 Strength and Agility.', /^elixir of ferocity$/i, 'inv_potion_161', ['str', 'agi']),
   I('giants', 'Elixir of Greater Strength', 'elixir', '+25 Strength.', /^(greater strength|elixir of giants)$/i, 'inv_potion_61', ['str']),
   I('grizzly', 'Elixir of the Grizzly', 'elixir', 'Strength and 2% crit (only one elixir crit bonus counts).', /grizzly/i, undefined, ['str', 'crit']),
   I('mongoose', 'Elixir of the Mongoose', 'elixir', '+25 Agility and 2% crit.', /^elixir of the mongoose$/i, 'inv_potion_32', ['agi', 'crit']),
   I('greater-agi', 'Elixir of Greater Agility', 'elixir', '+25 Agility.', /^greater agility$|^elixir of greater agility$/i, 'inv_potion_94', ['agi']),
+  I('agility', 'Elixir of Agility', 'elixir', 'A weaker Agility elixir.', undefined, 'inv_potion_93', ['agi']),
+  I('cunning', 'Elixir of Cunning', 'elixir', '+25 Agility and Intellect.', /^elixir of cunning$/i, 'inv_potion_166', ['agi', 'int']),
   I('juju-might', 'Juju Might', 'elixir', '+40 attack power.', /^juju might$/i, 'inv_misc_monsterscales_07', ['ap']),
   I('firewater', 'Winterfall Firewater', 'elixir', '+35 attack power.', /^winterfall firewater$/i, 'inv_potion_92', ['ap']),
   I('distilled-fw', 'Distilled Firewater', 'elixir', 'Attack power.', /^distilled firewater$/i, undefined, ['ap']),
@@ -114,16 +121,20 @@ export const ITEMS: Item[] = [
   I('owl', 'Elixir of the Owl', 'elixir', '2% spell crit, plus a stat.', /^elixir of the owl$/i, undefined, ['crit']),
   I('sages', 'Elixir of Sages', 'elixir', '2% crit, plus a stat.', /^elixir of (the )?sages$/i, undefined, ['crit']),
   I('whale', 'Elixir of the Whale', 'elixir', '2% crit, plus a stat.', /^elixir of the whale$/i, undefined, ['crit']),
-  I('intellect', 'Elixir of Greater Intellect', 'elixir', 'Intellect. Does not stack with Arcane Intellect.', /^greater intellect$|^elixir of (greater )?intellect$/i, undefined, ['int']),
+  I('intellect', 'Elixir of Greater Intellect', 'elixir', 'Intellect. Does not stack with Arcane Intellect.', /^(lesser|greater) intellect$|^elixir of ((lesser|greater) )?intellect$/i, undefined, ['int']),
   I('phalanx', 'Elixir of the Phalanx', 'elixir', 'Max health and armor (fills both groups).', /phalanx/i, undefined, ['health', 'armor']),
   I('greater-fort', 'Elixir of Greater Fortitude', 'elixir', 'Raises max health.', /^elixir of greater fortitude$/i, undefined, ['health']),
   I('fortitude', 'Elixir of Fortitude', 'elixir', '+120 max health.', /^health ii$|^elixir of fortitude$/i, 'inv_potion_44', ['health']),
   I('defense', 'Elixir of Greater Defense', 'elixir', '+450 armor.', /^greater armor$|^elixir of (superior|greater) defense$/i, 'inv_potion_66', ['armor']),
+  I('weak-defense', 'Elixir of Defense', 'elixir', 'A weaker armor elixir.', /^elixir of (minor )?defense$/i, 'inv_potion_65', ['armor']),
+  I('weak-health', 'Elixir of Minor Fortitude', 'elixir', '+27 max health.', undefined, 'inv_potion_42', ['health']),
+  I('spirit', 'Elixir of Greater Spirit', 'elixir', 'Spirit.', /^elixir of ((minor|lesser|greater) )?spirit$/i, 'inv_potion_116', ['spirit']),
   I('mageblood', 'Mageblood Elixir', 'elixir', 'Mana every 5 seconds.', /mageblood|^mana regeneration$/i, 'inv_potion_45', ['mregen']),
   I('trolls', "Troll's Blood Elixir", 'elixir', 'Health every 5 seconds.', /troll's blood/i, undefined, ['hregen']),
   I('wicked', 'Elixir of Wicked Regeneration', 'elixir', 'Health and mana regen.', /wicked regeneration/i, undefined, ['mregen', 'hregen']),
   I('shadow-power', 'Elixir of Shadow Power', 'elixir', '+40 shadow damage.', /^shadow power$/i, 'inv_potion_46', ['shadow']),
-  I('fire-power', 'Elixir of Fire Power', 'elixir', 'Fire damage. Also boosts Dragonbreath Chili.', /^(greater )?fire ?power$|^elixir of holy power$/i, 'inv_potion_60', ['fire']),
+  I('fire-power', 'Elixir of Fire Power', 'elixir', 'Fire damage. Also boosts Dragonbreath Chili.', /^(greater )?fire ?power$/i, 'inv_potion_60', ['fire']),
+  I('holy-power', 'Elixir of Holy Power', 'elixir', '+40 holy damage.', /^elixir of holy power$/i, 'inv_potion_62', ['holy']),
   I('frost-power', 'Elixir of Frost Power', 'elixir', '+15 frost damage.', /^frost power$/i, 'inv_potion_03', ['frost']),
   I('nature-power', 'Elixir of Nature Power', 'elixir', 'Nature damage. New in WoW: Forever.', /^elixir of nature power$/i, undefined, ['nature']),
   I('minor-force', 'Elixir of Minor Force', 'elixir', 'Physical damage.', /minor force|bogling root/i),
@@ -138,10 +149,11 @@ export const ITEMS: Item[] = [
 
   // Other buffs: Blasted Lands, scrolls, zanza, Gift of Arthas
   I('roids', 'R.O.I.D.S.', 'extra', 'Strength (Blasted Lands, one at a time).', /^rage of ages$/i),
-  I('lung', 'Lung Juice Cocktail', 'extra', 'Stamina (Blasted Lands).', /^spirit of the boar$/i),
+  I('lung', 'Lung Juice Cocktail', 'extra', 'Stamina (Blasted Lands).', /^spirit of (the )?boar$/i),
   I('scorpok', 'Ground Scorpok Assay', 'extra', 'Agility (Blasted Lands).', /^strike of the scorpok$/i),
   I('cortex', 'Cerebral Cortex Compound', 'extra', 'Intellect (Blasted Lands).', /^infallible mind$/i),
   I('gizzard', 'Gizzard Gum', 'extra', 'Spirit (Blasted Lands).', /^spiritual domination$/i),
+  I('growth', 'Elixir of Giant Growth', 'extra', '+8 Strength and a bigger size for 2 minutes.', undefined, 'inv_potion_10'),
   I('arthas', 'Gift of Arthas', 'extra', 'Enemies that hit you take more damage.', /^gift of arthas$/i, 'inv_potion_28'),
   I('zanza', 'Zanza', 'extra', 'Zandalar potion.', /of zanza$/i),
   I('scroll', 'Scroll', 'extra', 'Scroll buff.', /^(strength|agility|intellect|spirit|stamina|protection)$/i, 'inv_scroll_02'),
@@ -150,8 +162,22 @@ export const ITEMS: Item[] = [
 ];
 const ITEM = new Map(ITEMS.map((i) => [i.key, i]));
 
-/** Item for a buff name, or null when it is not a consumable. */
-export function itemForAura(name: string): Item | null {
+/** Buffs whose logged name is too plain to go by, or names another item: spell ID -> item. */
+const ITEM_KEY_BY_SPELL: Record<number, string> = {
+  673: 'weak-defense', 11349: 'weak-defense', 2378: 'weak-health', 3160: 'agility', 11328: 'agility', 8212: 'growth', 1310077: 'holy-power',
+  1293743: 'nat-swi', // logged as "Flask of Natural Accuracy"
+};
+
+/** Potion uses whose logged name does not say potion: resistances and protections, Thistle Tea, Oil of Immolation and the like. */
+const POTION_SPELLS = new Set([
+  2379, 6613, 7233, 7239, 7242, 7245, 7254, 7396, 9512, 11350, 11364, 17543, 17544, 17546, 17548, 17549,
+]);
+
+/** Item for a buff, or null when it is not a consumable. */
+export function itemForAura(name: string, spell?: number): Item | null {
+  const key = spell !== undefined ? ITEM_KEY_BY_SPELL[spell] : undefined;
+  if (key) return ITEM.get(key)!;
+  if (spell !== undefined && POTION_SPELLS.has(spell)) return ITEM.get('prepot')!;
   const n = name.replace(/ \(Rank \d+\)$/, '');
   if (/xp boost/i.test(n)) return null;
   if (RAID_BUFFS.some((b) => b.re.test(name))) return null;
@@ -232,11 +258,30 @@ export const USE_ITEM: Record<number, string> = {
 /** Items a player conjures for free: they cost nothing at the auction house. */
 export const isConjured = (name: string) => /healthstone|^replenish mana$|^mana (ruby|citrine|jade|agate)$/i.test(name);
 
-export function useKind(name: string): UseKind | null {
+/**
+ * Consumables the log shows only by the damage they do: no buff, no cast. `every` is the
+ * soonest the next one can be: damage inside it belongs to the same item.
+ */
+export const CHILI_FIRE = 15851;
+export const DRAGONFIRE_POTION = 1252554;
+export const DAMAGE_ONLY: Record<number, { every: number }> = {
+  [CHILI_FIRE]: { every: 10 * 60_000 }, // the chili lasts 10 minutes
+  [DRAGONFIRE_POTION]: { every: 110_000 }, // 2 minutes between potions; the burn lasts 8 seconds
+};
+
+/** The fewest items that explain damage at these times (in order): the start of each. */
+export function usesFromDamage(times: number[], every: number): number[] {
+  const starts: number[] = [];
+  for (const t of times) if (!starts.length || t - starts[starts.length - 1]! >= every) starts.push(t);
+  return starts;
+}
+
+export function useKind(name: string, spell?: number): UseKind | null {
+  if (spell !== undefined && POTION_SPELLS.has(spell)) return 'potion';
   if (/\btrap\b|\(rank \d+\)$/i.test(name)) return null; // Explosive Trap and other spells
   if (/healthstone|heal(ing)? potion|discolored healing|healing draught|^restore health$|whipper root/i.test(name)) return 'healing';
   if (/^(demonic|dark) rune$/i.test(name)) return 'rune';
-  if (/sapper|dynamite|bomb|grenade|explosive|thorium|cryoblast|holy water/i.test(name)) return 'explosive';
+  if (/sapper|dynamite|bomb|grenade|explosive|cryoblast|holy water/i.test(name)) return 'explosive';
   if (/^replenish mana$|^mana (ruby|citrine|jade|agate)$/i.test(name)) return 'gem';
   if (/potion|^restore mana$|^rage$|^mighty rage$|spellblasting|free action|living action|stoneshield|^invulnerability$|thistle tea/i.test(name)) return 'potion';
   return null;
@@ -269,7 +314,14 @@ export interface Need {
   group?: string;
   /** Nice to have; shown fainter when missing. */
   optional?: boolean;
+  /** Why it may have been used all the same. */
+  unsure?: string;
 }
+
+const CHILI: Need = {
+  column: 'food', label: 'Dragonbreath Chili', items: ['chili'], optional: true,
+  unsure: 'No fire from it in this pull. The log shows a chili only when it belches fire, so one that never did looks the same.',
+};
 
 const STONES = ['Dense Sharpening Stone', 'Dense Weightstone', 'Elemental Sharpening Stone'];
 
@@ -290,7 +342,7 @@ const NEEDS: Guides<(p: PlayerPrep) => Need[]> = {
         elixir('armor'),
         ...(pal ? [] : [elixir('agi')]),
         food,
-        { column: 'food', label: 'Dragonbreath Chili', items: ['chili'], optional: true },
+        CHILI,
         { column: 'food', label: 'Rumsey Rum Black Label', items: ['rumsey', 'grog'], optional: true },
         weapon(pal ? ['Shadow Oil', 'Frost Oil', ...STONES] : STONES),
         potion,
@@ -314,7 +366,7 @@ const NEEDS: Guides<(p: PlayerPrep) => Need[]> = {
       elixir('agi'),
       elixir('ap'),
       food,
-      { column: 'food', label: 'Dragonbreath Chili', items: ['chili'], optional: true },
+      CHILI,
       weapon(['Shadow Oil', 'Frost Oil', ...STONES]),
       potion,
     ],
@@ -377,6 +429,8 @@ export interface Owned {
   spans?: [number, number][];
   /** When it first went up, for a buff drunk or eaten after the pull started. */
   from?: number;
+  /** Known only by its damage: when it hit (ms into the pull). */
+  seen?: number[];
 }
 
 /** Uptime at or above this rounds to 100% and shows as a full fight. */
@@ -474,6 +528,8 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
   // removals.get(player)?.get(spell) -> times; applies likewise.
   const removals = new Map<number, Map<number, number[]>>();
   const applies = new Map<number, Map<number, number[]>>();
+  // Damage from consumables that log nothing else.
+  const fire = new Map<number, Map<number, number[]>>();
   const push = (m: Map<number, Map<number, number[]>>, who: number, id: number, t: number) => {
     const inner = m.get(who) ?? new Map<number, number[]>();
     inner.set(id, [...(inner.get(id) ?? []), t]);
@@ -483,11 +539,13 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
     for (const e of data.events) {
       if (e.type === 'cast') {
         const ab = report.abilities[e.abilityID]!;
-        const kind = ab ? useKind(ab.name) : null;
+        const kind = ab ? useKind(ab.name, e.abilityID) : null;
         if (!kind) continue;
         const list = uses.get(e.sourceID) ?? [];
         list.push({ t: e.t, ability: e.abilityID, name: itemName(e.abilityID) ?? USE_ITEM[e.abilityID] ?? USE_LABEL[ab.name] ?? ab.name, kind, icon: ab.icon });
         uses.set(e.sourceID, list);
+      } else if (e.type === 'damage' && DAMAGE_ONLY[e.abilityID]) {
+        push(fire, e.sourceID, e.abilityID, e.t);
       } else if (e.type === 'death') {
         deaths.set(e.targetID, [...(deaths.get(e.targetID) ?? []), e.t]);
       } else if (e.type === 'removebuff') {
@@ -496,6 +554,16 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         push(applies, e.targetID, e.abilityID, e.t);
       }
     }
+  }
+
+  // A Dragonfire Potion leaves no cast: its damage stands in for one, unless this log has the cast.
+  for (const [who, spells] of fire) {
+    const times = spells.get(DRAGONFIRE_POTION);
+    const list = uses.get(who) ?? [];
+    if (!times || list.some((u) => u.ability === DRAGONFIRE_POTION)) continue;
+    const icon = report.abilities[DRAGONFIRE_POTION]?.icon;
+    for (const t of usesFromDamage(times, DAMAGE_ONLY[DRAGONFIRE_POTION]!.every)) list.push({ t, ability: DRAGONFIRE_POTION, name: 'Dragonfire Potion', kind: 'potion', icon });
+    uses.set(who, list.sort((a, b) => a.t - b.t));
   }
 
   // Dying strips buffs; a priest's Spirit of Redemption logs the death later.
@@ -554,7 +622,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
 
     // Buffs at the pull.
     for (const a of p.auras) {
-      const item = itemForAura(a.name);
+      const item = itemForAura(a.name, a.ability);
       if (!item) continue;
       const generic = item.key === 'prepot' || item.key === 'slaying' || item.key === 'scroll' || item.key === 'zanza';
       cells[item.column].owned.push({
@@ -580,10 +648,10 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
       const firstOff = removals.get(p.id)?.get(spell)?.[0] ?? Infinity;
       const upAtPull = firstOff < firstOn;
       const ab = report.abilities[spell];
-      const item = ab ? itemForAura(ab.name) : null;
-      // Potion buffs come with a logged use, counted under potions.
-      if (!ab || !item || item.column === 'potion') continue;
-      const generic = item.key === 'scroll' || item.key === 'zanza';
+      const item = ab ? itemForAura(ab.name, spell) : null;
+      // A potion drunk in the pull has a logged use, counted below; one drunk before it shows only by its buff ending.
+      if (!ab || !item || (item.column === 'potion' && !upAtPull)) continue;
+      const generic = item.column === 'potion' || item.key === 'scroll' || item.key === 'zanza';
       const { uptime, from, spans } = coverage(p.id, spell, upAtPull);
       cells[item.column].owned.push({
         item,
@@ -597,6 +665,12 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         spans,
         from,
       });
+    }
+    const belches = fire.get(p.id)?.get(CHILI_FIRE);
+    if (belches && !cells.food.owned.some((o) => o.item.key === 'chili')) {
+      const chili = ITEM.get('chili')!;
+      const itemID = ITEM_BY_NAME[chili.name];
+      cells.food.owned.push({ item: chili, label: chili.name, itemID, icon: ITEM_ICON[itemID ?? -1], fate: { kind: 'kept' }, seen: belches });
     }
     // Weapon oils and stones from the logged gear.
     for (const g of p.gear) {

@@ -3,7 +3,7 @@ import type { ConsumedEvent, Snapshot } from '../wcl/api';
 import { findItem, houseFor, priceAt, type House } from '../wcl/prices';
 import { ITEM_BY_NAME, ITEM_BY_SPELL, ITEM_ICON, itemName } from './itemIds';
 import { foodName, foodTierKey, readFoodTiers, tierOf, WELL_FED } from './wellFed';
-import { isConjured, itemForAura, spellIcon, USE_ITEM, USE_LABEL, useKind, weaponBuff, type Item } from './preparation';
+import { DAMAGE_ONLY, isConjured, itemForAura, spellIcon, USE_ITEM, USE_LABEL, useKind, usesFromDamage, weaponBuff, type Item } from './preparation';
 
 // What each player spent on consumables per boss. One item counts once: a flask drunk
 // before the first boss and still up on the third is one flask, for the first boss.
@@ -16,6 +16,8 @@ const BUFF_LASTS = 60 * MINUTE;
 const WEAPON_LASTS = 30 * MINUTE;
 /** A potion used this long before a pull is for that pull (the pre-pot). */
 const PREPOT = 30_000;
+/** No potion's buff lasts longer: signs of one within this time are the same potion. */
+const POTION_LASTS = 5 * MINUTE;
 
 /** Buff columns that are items bought for the buff; potion buffs come with a logged use instead. */
 const BUFF_COLUMNS = new Set<Item['column']>(['flask', 'elixir', 'food', 'extra']);
@@ -23,9 +25,9 @@ const BUFF_COLUMNS = new Set<Item['column']>(['flask', 'elixir', 'food', 'extra'
 /** Abilities the report knows that are consumable buffs or item uses: the ones to ask Warcraft Logs about. */
 export function consumableAbilities(report: Report): number[] {
   return Object.values(report.abilities).flatMap((a) => {
-    const item = itemForAura(a.name);
+    const item = itemForAura(a.name, a.gameID);
     if (item && BUFF_COLUMNS.has(item.column)) return [a.gameID];
-    if (useKind(a.name) && !isConjured(a.name)) return [a.gameID];
+    if (useKind(a.name, a.gameID) && !isConjured(a.name)) return [a.gameID];
     return [];
   });
 }
@@ -69,7 +71,7 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
     marks.set(k, [...(marks.get(k) ?? []), m]);
   };
   for (const e of events) {
-    if (e.type === 'cast') continue;
+    if (e.type === 'cast' || e.type === 'damage') continue;
     add(e.targetID, e.abilityGameID, { t: e.timestamp, kind: e.type === 'removebuff' ? 'off' : 'on' });
   }
   // Buffs up at a pull with no sign of when they went on: drunk before the log started, or out of range.
@@ -80,11 +82,30 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
     snapshotNames.set(a.ability, { name: a.name, icon: a.icon });
   }
 
+  /**
+   * A potion drunk while the log was off still shows its buff: up at a pull, or ending in one.
+   * That is one potion, unless a logged use nearby is the same one.
+   */
+  const unloggedPotions = (who: number, spell: number, ab: { name: string; icon?: string }, list: Mark[]) => {
+    const known = events.filter((e) => e.abilityGameID === spell && e.sourceID === who && e.type === 'cast').map((e) => e.timestamp);
+    known.push(...list.filter((m) => m.kind === 'on').map((m) => m.t));
+    for (const m of [...list].sort((a, b) => a.t - b.t)) {
+      if (m.kind === 'on' || known.some((t) => t <= m.t + 1000 && m.t - t <= POTION_LASTS + 1000)) continue;
+      known.push(m.t);
+      const pull = pullFor(pulls, m.t, m.t);
+      if (pull) out.push(spent(who, pull.id, spell, USE_LABEL[ab.name] ?? ab.name, ab.icon));
+    }
+  };
+
   for (const [k, list] of marks) {
     const [who, spell] = k.split(':').map(Number) as [number, number];
     const ab = report.abilities[spell] ?? snapshotNames.get(spell);
-    const item = ab ? itemForAura(ab.name) : null;
-    if (!ab || !item || !BUFF_COLUMNS.has(item.column)) continue;
+    const item = ab ? itemForAura(ab.name, spell) : null;
+    if (!ab || !item) continue;
+    if (item.column === 'potion') {
+      unloggedPotions(who, spell, ab, list);
+      continue;
+    }
     const lasts = LASTS[item.column] ?? BUFF_LASTS;
     // The buff often carries the item's own name ("Rumsey Rum Light"); the catalog entry can cover several items.
     const name = item.key === 'well-fed' ? 'Well Fed food' : /elixir|flask|rum\b|stout|grog|juju|firewater/i.test(ab.name) ? ab.name.replace(/ \(Rank \d+\)$/, '') : item.name;
@@ -134,10 +155,30 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
   for (const e of events) {
     if (e.type !== 'cast') continue;
     const ab = report.abilities[e.abilityGameID];
-    if (!ab || !useKind(ab.name) || isConjured(ab.name)) continue;
+    if (!ab || !useKind(ab.name, e.abilityGameID) || isConjured(ab.name)) continue;
     const pull = pulls.find((p) => e.timestamp >= p.startTime - PREPOT && e.timestamp <= p.endTime);
     if (!pull) continue;
     out.push(spent(e.sourceID, pull.id, e.abilityGameID, USE_ITEM[e.abilityGameID] ?? USE_LABEL[ab.name] ?? ab.name, ab.icon));
+  }
+
+  // ---- Dragonbreath Chili and Dragonfire Potion: only their damage is logged, so this is the fewest that explain it.
+  const fire = new Map<string, number[]>();
+  for (const e of events) if (e.type === 'damage' && DAMAGE_ONLY[e.abilityGameID]) {
+    const k = `${e.sourceID}:${e.abilityGameID}`;
+    fire.set(k, [...(fire.get(k) ?? []), e.timestamp]);
+  }
+  for (const [k, times] of fire) {
+    const [who, spell] = k.split(':').map(Number) as [number, number];
+    // A log that has the use itself is counted above.
+    if (events.some((e) => e.type === 'cast' && e.sourceID === who && e.abilityGameID === spell)) continue;
+    const { every } = DAMAGE_ONLY[spell]!;
+    const name = report.abilities[spell]?.name ?? '';
+    const buff = itemForAura(name, spell)?.column === 'food';
+    for (const t of usesFromDamage(times.sort((a, b) => a - b), every)) {
+      // A chili eaten on trash is for the boss it was still up for; a potion is for the pull it hit in.
+      const pull = pullFor(pulls, t, buff ? Math.max(...times.filter((x) => x < t + every)) : t);
+      if (pull) out.push(spent(who, pull.id, spell, name, report.abilities[spell]?.icon));
+    }
   }
 
   // ---- Weapon oils and stones: the snapshots only say which one is on.
@@ -168,6 +209,8 @@ export interface SpendLine {
   count: number;
   /** Total in copper; undefined when the item has no price. */
   copper?: number;
+  /** Cheapest and dearest single one, in copper: prices move between pulls. */
+  each?: [number, number];
 }
 
 export interface PlayerSpend {
@@ -200,6 +243,8 @@ export interface Spending {
   bosses: BossSpend[];
   /** Whole report, per player. */
   players: PlayerSpend[];
+  /** Whole report, every item. */
+  items: SpendLine[];
   copper: number;
 }
 
@@ -208,7 +253,10 @@ function lines(list: { s: Spent; copper?: number }[]): SpendLine[] {
   for (const { s, copper } of list) {
     const l = by.get(s.key) ?? { key: s.key, name: s.name, itemID: s.itemID, icon: s.icon, count: 0 };
     l.count++;
-    if (copper !== undefined) l.copper = (l.copper ?? 0) + copper;
+    if (copper !== undefined) {
+      l.copper = (l.copper ?? 0) + copper;
+      l.each = l.each ? [Math.min(l.each[0], copper), Math.max(l.each[1], copper)] : [copper, copper];
+    }
     by.set(s.key, l);
   }
   return [...by.values()].sort((a, b) => (b.copper ?? -1) - (a.copper ?? -1) || b.count - a.count);
@@ -287,6 +335,7 @@ export async function priceSpending(report: Report, items: Spent[], snapshots: S
       byPull: goldByPull(list),
     })),
     players: perPlayer(report, priced),
+    items: lines(priced),
     copper: priced.reduce((n, x) => n + (x.copper ?? 0), 0),
   };
 }

@@ -62,6 +62,38 @@ function PlayerName({ p }: { p: PlayerSpend }) {
   return <span style={{ color: CLASS_COLORS[p.className] }}>{p.name}</span>;
 }
 
+/** Prices shown before "more": about one row. */
+const PRICES_SHOWN = 8;
+
+/** One small line above a spending table: what one of each item cost, dearest first, and where that comes from. */
+function PriceLine({ spending, items }: { spending: Spending; items: SpendLine[] }) {
+  const [all, setAll] = useState(false);
+  if (!spending.house) return null;
+  const priced = items.filter((l) => l.each).sort((a, b) => b.each![1] - a.each![1]);
+  if (!priced.length) return null;
+  return (
+    <div className="price-line muted">
+      <span>Consumable prices, each:</span>
+      {(all ? priced : priced.slice(0, PRICES_SHOWN)).map((l) => {
+        const [low, high] = l.each!.map(fmtGold) as [string, string];
+        const price = low === high ? low : `${low}–${high}`;
+        const body = <>{l.icon ? <img src={iconUrl(l.icon)} alt={l.name} /> : `${l.name} `}{price}</>;
+        const title = `${l.name}: ${price}${low === high ? '' : ', it changed between pulls'}`;
+        return l.itemID
+          ? <a key={l.key} href={itemPriceUrl(l.itemID)} target="_blank" rel="noreferrer" title={title}>{body}</a>
+          : <span key={l.key} title={title}>{body}</span>;
+      })}
+      {priced.length > PRICES_SHOWN && (
+        <button type="button" onClick={() => setAll(!all)} aria-expanded={all}>{all ? 'show fewer' : `${priced.length - PRICES_SHOWN} more`}</button>
+      )}
+      <span className="price-source">
+        {spending.house.label} auction house price at the time of each pull, not today's.{' '}
+        <a href={PRICE_CREDIT.href} target="_blank" rel="noreferrer">{PRICE_CREDIT.text}</a>
+      </span>
+    </div>
+  );
+}
+
 /** Where the prices come from: the terms ask for the credit link wherever they are shown. */
 export function PriceNote({ spending }: { spending: Spending }) {
   return (
@@ -81,6 +113,7 @@ export function BossSpendTable({ spending, encounterID, code }: { spending: Spen
   const pulls = boss.pulls.length > 1 ? boss.pulls : [];
   return (
     <>
+      <PriceLine spending={spending} items={boss.items} />
       <table className="players spend-table">
         <thead>
           <tr>
@@ -131,6 +164,7 @@ export function ReportSpend({ spending, code }: { spending: Spending; code: stri
   const bosses = spending.bosses.filter((b) => b.players.length);
   return (
     <>
+      <PriceLine spending={spending} items={spending.items} />
       <table className="players spend-table">
         <thead>
           <tr>
