@@ -2,6 +2,7 @@ import type { Fight, Report } from '../types';
 import type { ConsumedEvent, Snapshot } from '../wcl/api';
 import { findItem, houseFor, priceAt, type House } from '../wcl/prices';
 import { ITEM_BY_NAME, ITEM_BY_SPELL, ITEM_ICON, itemName } from './itemIds';
+import { WELL_FED, wellFedName } from './wellFed';
 import { isConjured, itemForAura, spellIcon, USE_ITEM, USE_LABEL, useKind, weaponBuff, type Item } from './preparation';
 
 // What each player spent on consumables per boss. One item counts once: a flask drunk
@@ -38,6 +39,8 @@ export interface Spent {
   name: string;
   itemID?: number;
   icon?: string;
+  /** Items that could have given it (Well Fed): the cheapest prices it. */
+  foods?: number[];
 }
 
 /** The first pull a span of report time overlaps. */
@@ -91,7 +94,13 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
       open.end = Math.min(end, open.start + lasts);
       lastEnd = open.end;
       const pull = (open.at !== undefined ? pullFor(pulls, open.at, open.at) : undefined) ?? pullFor(pulls, open.start, open.end);
-      if (pull) out.push(spent(who, pull.id, spell, name, ab.icon));
+      if (!pull) return;
+      const fed = item.key === 'well-fed' ? WELL_FED[spell] : undefined;
+      if (fed) {
+        const one = fed.foods.length === 1 ? fed.foods[0]! : undefined;
+        const label = wellFedName(fed);
+        out.push({ player: who, fight: pull.id, key: label, name: label, itemID: one?.id, icon: (one ?? fed.foods[0]!).icon, foods: fed.foods.map((x) => x.id) });
+      } else out.push(spent(who, pull.id, spell, name, ab.icon));
       open = null;
     };
     for (const m of list) {
@@ -207,7 +216,7 @@ function perPlayer(report: Report, list: { s: Spent; copper?: number }[]): Playe
       copper: xs.reduce((n, x) => n + (x.copper ?? 0), 0),
       byPull: goldByPull(xs),
       linesByPull: Object.fromEntries([...new Set(xs.map((x) => x.s.fight))].map((f) => [f, lines(xs.filter((x) => x.s.fight === f))])),
-      // Well Fed never has a price (the log does not say which food), so it is not flagged on everyone.
+      // A Well Fed buff the food list does not know has no price, so it is not flagged on everyone.
       unpriced: xs.filter((x) => x.copper === undefined && x.s.name !== 'Well Fed food').length,
     }))
     .sort((a, b) => b.copper - a.copper || a.name.localeCompare(b.name));
@@ -219,12 +228,22 @@ export async function priceSpending(report: Report, items: Spent[], snapshots: S
   const house = await houseFor(report.region, server, faction).catch(() => null);
   const fights = new Map(report.fights.map((f) => [f.id, f]));
   const prices = new Map<string, Promise<number | undefined>>();
-  const priceOf = (s: Spent) => {
-    const fight = fights.get(s.fight);
-    if (!house || !s.itemID || !fight) return Promise.resolve(undefined);
-    const k = `${s.itemID}:${s.fight}`;
-    if (!prices.has(k)) prices.set(k, priceAt(house, s.itemID, report.startTime + fight.startTime).then((p) => p?.copper));
+  const priceOne = (item: number, fight: Fight) => {
+    const k = `${item}:${fight.id}`;
+    if (!prices.has(k)) prices.set(k, priceAt(house!, item, report.startTime + fight.startTime).then((p) => p?.copper));
     return prices.get(k)!;
+  };
+  const priceOf = async (s: Spent) => {
+    const fight = fights.get(s.fight);
+    if (!house || !fight) return undefined;
+    if (s.foods && s.foods.length > 1) {
+      // Several foods give this buff: the cheapest one at the time.
+      const each = await Promise.all(s.foods.map(async (id) => ({ id, copper: await priceOne(id, fight) })));
+      const best = each.filter((x) => x.copper !== undefined).sort((a, b) => a.copper! - b.copper!)[0];
+      if (best) s.itemID = best.id;
+      return best?.copper;
+    }
+    return s.itemID ? priceOne(s.itemID, fight) : undefined;
   };
   // Items the catalog has no ID for: the price API's own search knows them by exact name.
   const unknown = [...new Set(items.filter((s) => !s.itemID && s.name !== 'Well Fed food').map((s) => s.name))];
