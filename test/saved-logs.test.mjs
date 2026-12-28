@@ -281,6 +281,16 @@ test('a busy answer from the site is asked again after a wait', async () => {
   }
 });
 
+test('The Wild King: each Cosmic Wrath hit belongs to the cast that just finished', async () => {
+  const { m, report, data } = await open('aR7ncD4gzVYhrktF-53');
+  const wraths = casts(m.prepareReplay(report, data), 'Cosmic Wrath');
+  assert.equal(wraths.length, 14);
+  for (const w of wraths) {
+    assert.equal(w.impacts.length, 1, `cast at ${w.start}`);
+    assert.ok(w.impacts[0].t >= w.success && w.impacts[0].t - w.success < 1000, `cast at ${w.start}`);
+  }
+});
+
 test('analysis code reads no storage, network, page or clock', () => {
   const dir = new URL('../src/analysis/', import.meta.url);
   for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {
