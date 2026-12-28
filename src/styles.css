@@ -210,6 +210,10 @@ input[type=checkbox] { accent-color: var(--gold); }
 .cons-text { font-size: 11px; line-height: 1.2; padding: 3px 6px; min-height: 28px; display: inline-flex; align-items: center; background: var(--panel-2); border-radius: 3px; border: 1px solid var(--line); max-width: 120px; white-space: normal; }
 .cons-count { position: absolute; right: -3px; bottom: -4px; font-size: 10px; font-weight: 700; background: #000c; border-radius: 3px; padding: 0 3px; line-height: 13px; }
 .cons-chip.faded { opacity: .35; filter: grayscale(.8); }
+.cons-uptime { position: absolute; left: 1px; right: 1px; bottom: 1px; height: 4px; background: #000b; border-radius: 0 0 3px 3px; overflow: hidden; pointer-events: none; }
+.cons-uptime > span { display: block; height: 100%; background: #e0b050; }
+.cons-chip.part.low .cons-uptime > span { background: var(--wipe, #d05050); }
+.cons-chip.part.low .cons-icon { filter: grayscale(.6) brightness(.8); }
 .cons-chip.off-role { border-color: #e0b050; }
 .cons-chip.healing .cons-text { color: var(--kill); }
 .cons-chip.missing { border: 1px dashed var(--muted); padding: 1px; }
@@ -328,3 +332,16 @@ table.boss-mechanics th.pull-col a { text-decoration: underline; }
   .brand, .tabs a, summary, .players [tabindex] { display: inline-flex; align-items: center; }
   .pull-switch, .tabs { flex-wrap: wrap; }
 }
+
+/* Consumables spent and their gold */
+.spend-table td { vertical-align: top; }
+.spend-table td.num, .spend-table th.num { text-align: right; }
+.spend-table tfoot td { border-top: 2px solid var(--line); font-weight: 600; }
+.spend-table tr.clickable { cursor: pointer; }
+.spend-items { display: flex; flex-wrap: wrap; gap: 4px; white-space: normal; }
+.spend-items .cons-icon { width: 24px; height: 24px; }
+.spend-items .cons-chip.unpriced { opacity: .5; }
+.spend-players { margin-top: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 12px; font-weight: 400; font-size: 13px; cursor: default; }
+.spend-players > div { display: flex; justify-content: space-between; gap: 8px; }
+.gold-amount { color: var(--gold); font-variant-numeric: tabular-nums; }
+.spend-note { margin: 0; padding: 10px 12px; }

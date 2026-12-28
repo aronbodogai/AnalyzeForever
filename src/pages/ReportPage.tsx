@@ -8,6 +8,7 @@ import { NotSignedIn } from '../wcl/api';
 import { LoadError } from '../components/LoadError';
 import { RefreshPulls } from '../components/RefreshPulls';
 import { bossPortrait } from '../replay/rooms';
+import { ReportSpend, useSpending } from '../components/Spend';
 
 const DIFFICULTY: Record<number, string> = { 1: 'LFR', 3: 'Normal', 4: 'Heroic', 5: 'Mythic' };
 
@@ -15,6 +16,7 @@ export function ReportPage({ code }: { code: string }) {
   const [state, setState] = useState<Async<Report>>({ status: 'loading' });
   const [needLogin, setNeedLogin] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const spend = useSpending(state.status === 'ok' ? state.value : null);
 
   useEffect(() => {
     getReport(code)
@@ -112,6 +114,16 @@ export function ReportPage({ code }: { code: string }) {
           );
         })}
       </div>
+      {bosses.length > 0 && (
+        <>
+          <h3 className="section-title">Consumables spent</h3>
+          <section className="card table-card">
+            {spend.spending ? <ReportSpend spending={spend.spending} />
+              : spend.error ? <p className="muted spend-note">Could not count consumables: {spend.error}</p>
+              : <p className="muted spend-note">Counting consumables and looking up prices…</p>}
+          </section>
+        </>
+      )}
     </div>
   );
 }

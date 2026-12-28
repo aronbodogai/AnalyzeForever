@@ -8,6 +8,8 @@ export interface Actor {
   subType: string;
   petOwner?: number | null;
   gameID?: number;
+  /** For players on WoW: Forever, the realm type ("PvP"), not a realm name. */
+  server?: string | null;
 }
 
 export interface Ability {

@@ -4,7 +4,7 @@ import type { EarlierBuff } from '../analysis/raidBuffs';
 import type { Ability, Actor, Fight, FightData, FightEvent, PositionSample, Report } from '../types';
 import { forgetToken, getToken, signedInHosts, type Host } from './auth';
 import { collectMarks } from './marks';
-import { QUERIES, type QueryName } from './queries';
+import { consumedFilter, QUERIES, type QueryName } from './queries';
 
 /** Only the published site has a server that can read public reports; the dev server needs a sign-in. */
 export const SITE_READS_REPORTS = !import.meta.env.DEV;
@@ -545,4 +545,63 @@ export function loadOutput(code: string, fightID: number): Promise<Map<number, P
     outputCache.set(key, p);
   }
   return outputCache.get(key)!;
+}
+
+// ---------- Consumables across the whole report ----------
+
+/** One player's snapshot at the start of a pull: buffs, weapon enchants and faction. */
+export interface Snapshot {
+  /** Report time of the pull start. */
+  timestamp: number;
+  fight: number;
+  sourceID: number;
+  /** As the game logs it: 0 Horde, 1 Alliance. */
+  faction?: number;
+  auras?: PullAura[];
+  gear?: GearItem[];
+}
+
+/** A consumable buff going on or off, or an item used, anywhere in the report. */
+export interface ConsumedEvent {
+  timestamp: number;
+  type: 'applybuff' | 'refreshbuff' | 'removebuff' | 'cast';
+  sourceID: number;
+  targetID: number;
+  abilityGameID: number;
+}
+
+async function allPages<T>(code: string, name: 'snapshots' | 'consumed', variables: Record<string, string | number>): Promise<T[]> {
+  const out: T[] = [];
+  let start = 0;
+  for (let page = 0; page < 100; page++) {
+    const data = await gql<{ reportData: { report: { events: { data: T[]; nextPageTimestamp: number | null } } } }>(
+      reportHost(code), name, { code, start, ...variables },
+    );
+    const ev = data.reportData.report.events;
+    out.push(...ev.data);
+    if (!ev.nextPageTimestamp || ev.nextPageTimestamp <= start) break;
+    start = ev.nextPageTimestamp;
+  }
+  return out;
+}
+
+const consumedCache = new Map<string, Promise<{ snapshots: Snapshot[]; events: ConsumedEvent[] }>>();
+
+/**
+ * Pull snapshots and consumable events for the whole report, trash included, so a flask
+ * drunk once and kept over three bosses is seen as one flask.
+ */
+export function loadConsumed(code: string, abilities: number[], until: number) {
+  const filter = consumedFilter([...new Set(abilities)].sort((a, b) => a - b));
+  // The end of the last pull is in the key, so a live log that grew is read again.
+  const key = `${code}:${until}:${filter}`;
+  if (!consumedCache.has(key)) {
+    const p = Promise.all([
+      allPages<Snapshot>(code, 'snapshots', {}),
+      abilities.length ? allPages<ConsumedEvent>(code, 'consumed', { filter }) : Promise.resolve([]),
+    ]).then(([snapshots, events]) => ({ snapshots, events }));
+    p.catch(() => consumedCache.delete(key));
+    consumedCache.set(key, p);
+  }
+  return consumedCache.get(key)!;
 }

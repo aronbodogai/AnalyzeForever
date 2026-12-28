@@ -162,6 +162,9 @@ const STONE_TIER: Record<string, string> = { '2': 'Rough', '3': 'Coarse', '4': '
 const TEMP_ENCHANT: Record<number, { name: string; icon?: string }> = {
   25: { name: 'Shadow Oil', icon: 'inv_potion_23' },
   26: { name: 'Frost Oil', icon: 'inv_potion_20' },
+  // The pull snapshots carry only the enchant number, so the stones need theirs here too.
+  1643: { name: 'Dense Sharpening Stone', icon: 'inv_stone_sharpeningstone_05' },
+  1703: { name: 'Dense Weightstone', icon: 'inv_stone_weightstone_05' },
   2506: { name: 'Elemental Sharpening Stone', icon: 'inv_stone_02' },
   2623: { name: 'Minor Wizard Oil' },
   2624: { name: 'Minor Mana Oil' },
@@ -206,7 +209,7 @@ export function weaponBuff(g: GearItem): WeaponBuff | null {
 export type UseKind = 'potion' | 'healing' | 'rune' | 'explosive' | 'gem';
 
 /** Cast spell ID -> the item, where the spell name hides which rank was used. */
-const USE_ITEM: Record<number, string> = {
+export const USE_ITEM: Record<number, string> = {
   17534: 'Major Healing Potion',
   4042: 'Superior Healing Potion',
   2024: 'Greater Healing Potion',
@@ -225,7 +228,11 @@ const USE_ITEM: Record<number, string> = {
   6613: 'Great Rage Potion',
 };
 
+/** Items a player conjures for free: they cost nothing at the auction house. */
+export const isConjured = (name: string) => /healthstone|^replenish mana$|^mana (ruby|citrine|jade|agate)$/i.test(name);
+
 export function useKind(name: string): UseKind | null {
+  if (/\btrap\b|\(rank \d+\)$/i.test(name)) return null; // Explosive Trap and other spells
   if (/healthstone|heal(ing)? potion|discolored healing|healing draught|^restore health$|whipper root/i.test(name)) return 'healing';
   if (/^(demonic|dark) rune$/i.test(name)) return 'rune';
   if (/sapper|dynamite|bomb|grenade|explosive|thorium|cryoblast|holy water/i.test(name)) return 'explosive';
@@ -234,7 +241,7 @@ export function useKind(name: string): UseKind | null {
   return null;
 }
 
-const USE_LABEL: Record<string, string> = {
+export const USE_LABEL: Record<string, string> = {
   'Restore Mana': 'Mana Potion',
   'Replenish Mana': 'Mana Gem',
   Rage: 'Rage Potion',
@@ -363,7 +370,14 @@ export interface Owned {
   wasted?: boolean;
   weapon?: WeaponBuff;
   uses?: Use[];
+  /** Share of the fight (0-1) the buff was up; deaths do not count against it. Buffs only. */
+  uptime?: number;
+  /** When it first went up, for a buff drunk or eaten after the pull started. */
+  from?: number;
 }
+
+/** Uptime at or above this reads as a full fight: a buff refreshed a second late is not worth a mark. */
+export const FULL_UPTIME = 0.95;
 
 export interface ColumnCell {
   owned: Owned[];
@@ -435,7 +449,7 @@ export interface Preparation {
 }
 
 /** The item's own icon; spells cast by items often carry only the game's "temp" placeholder. */
-const spellIcon = (spell: number, logged?: string) => ITEM_ICON[ITEM_BY_SPELL[spell] ?? -1] ?? (logged && !/^temp\b/.test(logged) ? logged : undefined);
+export const spellIcon = (spell: number, logged?: string) => ITEM_ICON[ITEM_BY_SPELL[spell] ?? -1] ?? (logged && !/^temp\b/.test(logged) ? logged : undefined);
 
 const DEATH_WINDOW = 20000;
 
@@ -470,13 +484,40 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
     }
   }
 
-  const fateOf = (who: number, spell: number): Fate => {
-    const t = removals.get(who)?.get(spell)?.[0];
+  // Dying strips buffs; a priest's Spirit of Redemption logs the death later.
+  const diedAt = (who: number, t: number) => (deaths.get(who) ?? []).some((d) => d >= t - 1000 && d <= t + DEATH_WINDOW);
+  const fateOf = (who: number, spell: number, after = -Infinity): Fate => {
+    const t = removals.get(who)?.get(spell)?.find((r) => r > after);
     if (t === undefined) return { kind: 'kept' };
-    // Dying strips buffs; a priest's Spirit of Redemption logs the death later.
-    if ((deaths.get(who) ?? []).some((d) => d >= t - 1000 && d <= t + DEATH_WINDOW)) return { kind: 'death', t };
+    if (diedAt(who, t)) return { kind: 'death', t };
     const back = applies.get(who)?.get(spell)?.find((a) => a > t);
     return { kind: 'fell', t, beforeEnd: Math.max(0, fightLength - t), back };
+  };
+
+  /**
+   * How much of the fight a buff was up. Elixirs drunk after the pull started are not in
+   * the pull snapshot, so their applications in the pull count too.
+   */
+  const coverage = (who: number, spell: number, atPull: boolean): { uptime: number; from?: number } => {
+    const marks = [
+      ...(applies.get(who)?.get(spell) ?? []).map((t) => ({ t, on: true })),
+      ...(removals.get(who)?.get(spell) ?? []).map((t) => ({ t, on: false })),
+    ].sort((a, b) => a.t - b.t || Number(a.on) - Number(b.on));
+    let on = atPull, since = 0, covered = 0;
+    let from: number | undefined = atPull ? undefined : -1;
+    for (const m of marks) {
+      const t = Math.min(Math.max(m.t, 0), fightLength);
+      if (m.on && !on) {
+        on = true;
+        since = t;
+        if (from === -1) from = t;
+      } else if (!m.on && on && !diedAt(who, m.t)) {
+        covered += t - since;
+        on = false;
+      }
+    }
+    if (on) covered += fightLength - since;
+    return { uptime: fightLength > 0 ? Math.min(1, covered / fightLength) : 1, from: from === -1 ? undefined : from };
   };
 
   const buffStates = raidBuffsAtPull(RAID_BUFFS, players, data.events, earlier, report.abilities);
@@ -503,6 +544,34 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
         label: itemName(a.ability) ?? (generic ? a.name : item.name),
         icon: spellIcon(a.ability, a.icon) ?? item.icon,
         fate: data ? fateOf(p.id, a.ability) : { kind: 'kept' },
+        uptime: data ? coverage(p.id, a.ability, true).uptime : undefined,
+      });
+    }
+    // Buffs missing from the pull snapshot: drunk after the pull started, or up all along
+    // but left out of it (the game does not list every buff; one taken off with no
+    // application before it was up at the pull, as Warcraft Logs reads it too).
+    const atPull = new Set(p.auras.map((a) => a.ability));
+    const unlisted = new Set([...(applies.get(p.id)?.keys() ?? []), ...(removals.get(p.id)?.keys() ?? [])]);
+    for (const spell of unlisted) {
+      if (atPull.has(spell)) continue;
+      const firstOn = applies.get(p.id)?.get(spell)?.[0] ?? Infinity;
+      const firstOff = removals.get(p.id)?.get(spell)?.[0] ?? Infinity;
+      const upAtPull = firstOff < firstOn;
+      const ab = report.abilities[spell];
+      const item = ab ? itemForAura(ab.name) : null;
+      // Potion buffs come with a logged use, counted under potions.
+      if (!ab || !item || item.column === 'potion') continue;
+      const generic = item.key === 'scroll' || item.key === 'zanza';
+      const { uptime, from } = coverage(p.id, spell, upAtPull);
+      cells[item.column].owned.push({
+        item,
+        aura: { source: p.id, ability: spell, name: ab.name, icon: ab.icon },
+        itemID: ITEM_BY_SPELL[spell],
+        label: itemName(spell) ?? (generic ? ab.name : item.name),
+        icon: spellIcon(spell, ab.icon) ?? item.icon,
+        fate: fateOf(p.id, spell, upAtPull ? -Infinity : firstOn),
+        uptime,
+        from,
       });
     }
     // Weapon oils and stones from the logged gear.
