@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { CLASS_COLORS } from '../analysis/overview';
 import { consumableAbilities, itemsSpent, priceSpending, type PlayerSpend, type SpendLine, type Spending } from '../analysis/spend';
 import type { Report } from '../types';
@@ -26,7 +26,11 @@ export function useSpending(report: Report | null): { spending?: Spending; error
   return state;
 }
 
+/** False when the report's region has no auction house: then there is no gold to show, not 0c. */
+const Priced = createContext(true);
+
 function Gold({ copper, unpriced }: { copper: number; unpriced?: number }) {
+  if (!useContext(Priced)) return <span className="muted" title="No auction house prices for this report's region">no price</span>;
   return (
     <span className="gold-amount" title={unpriced ? `${unpriced} item${unpriced > 1 ? 's' : ''} without a price, not counted` : undefined}>
       {fmtGold(copper)}{unpriced ? <span className="muted"> +{unpriced}?</span> : null}
@@ -98,9 +102,9 @@ function PriceLine({ spending, items }: { spending: Spending; items: SpendLine[]
 export function PriceNote({ spending }: { spending: Spending }) {
   return (
     <p className="muted small spend-note">
-      {spending.house ? <>Prices from the {spending.house.label} auction house, as near as the price history goes to each pull. </> : <>No auction house for this report's region. </>}
-      An item counts once, on the first boss it was up for: a flask kept over three bosses is one flask. Healthstones and mana gems are free. Food is priced only where the pull snapshots show its tier in the player's stats; elsewhere the log gives the stat but not the food, so it has no price. When several foods give the same tier, the cheapest one prices it.{' '}
-      <a href={PRICE_CREDIT.href} target="_blank" rel="noreferrer">{PRICE_CREDIT.text}</a>
+      {spending.house ? <>Prices from the {spending.house.label} auction house, as near as the price history goes to each pull. </> : <>No auction house for this report's region, so nothing here has a price; the counts are still right. </>}
+      An item counts once, on the first boss it was up for: a flask kept over three bosses is one flask. Healthstones and mana gems are free. Food is priced only where the pull snapshots show its tier in the player's stats; elsewhere the log gives the stat but not the food, so it has no price. When several foods give the same tier, the cheapest one prices it.
+      {spending.house && <>{' '}<a href={PRICE_CREDIT.href} target="_blank" rel="noreferrer">{PRICE_CREDIT.text}</a></>}
     </p>
   );
 }
@@ -112,7 +116,7 @@ export function BossSpendTable({ spending, encounterID, code }: { spending: Spen
   // One column per pull, when there is more than one.
   const pulls = boss.pulls.length > 1 ? boss.pulls : [];
   return (
-    <>
+    <Priced.Provider value={!!spending.house}>
       <PriceLine spending={spending} items={boss.items} />
       <table className="players spend-table">
         <thead>
@@ -154,7 +158,7 @@ export function BossSpendTable({ spending, encounterID, code }: { spending: Spen
         </tfoot>
       </table>
       <PriceNote spending={spending} />
-    </>
+    </Priced.Provider>
   );
 }
 
@@ -163,7 +167,7 @@ export function ReportSpend({ spending, code }: { spending: Spending; code: stri
   const [open, setOpen] = useState<number | null>(null);
   const bosses = spending.bosses.filter((b) => b.players.length);
   return (
-    <>
+    <Priced.Provider value={!!spending.house}>
       <PriceLine spending={spending} items={spending.items} />
       <table className="players spend-table">
         <thead>
@@ -231,6 +235,6 @@ export function ReportSpend({ spending, code }: { spending: Spending; code: stri
         </tbody>
       </table>
       <PriceNote spending={spending} />
-    </>
+    </Priced.Provider>
   );
 }

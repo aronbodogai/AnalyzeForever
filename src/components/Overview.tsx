@@ -226,7 +226,7 @@ export function Overview({ report, data }: { report: Report; data: FightData }) 
                   <input type="checkbox" checked={avoidable.has(s.abilityID)} onChange={() => toggle(s.abilityID)} />
                   {icon && <img src={icon} alt="" />}
                   <span className="src-name">{s.name}</span>
-                  <span className="muted small">{s.playersHit} hit</span>
+                  <span className="muted small" title={`${s.hits} ${s.hits === 1 ? 'hit' : 'hits'} on ${s.playersHit} ${s.playersHit === 1 ? 'player' : 'players'}`}>{s.playersHit} {s.playersHit === 1 ? 'player' : 'players'}</span>
                   <span className="src-pct">{((100 * s.total) / totalSrc).toFixed(0)}%</span>
                 </label>
               </li>
