@@ -190,6 +190,9 @@ interface RawEvent {
   abilityGameID?: number;
   amount?: number;
   absorbed?: number;
+  blocked?: number;
+  /** Damage past what killed the target; not part of `amount`. */
+  overkill?: number;
   /** How many stacks a buff or debuff reached. */
   stack?: number;
   hitPoints?: number;
@@ -271,7 +274,8 @@ export function loadFight(report: Report, fight: Fight, onProgress?: (msg: strin
       const kinds = new Set(fight.enemyNPCs.map((id) => report.actors[id]?.gameID).filter(Boolean));
       const seen = new Set(all.flatMap((e) => [e.sourceID ?? -1, e.targetID ?? -1]));
       const twins = [...seen].filter((id) => !listed.has(id) && report.actors[id]?.type === 'NPC' && kinds.has(report.actors[id].gameID));
-      const data = normalize({ ...fight, enemyNPCs: [...fight.enemyNPCs, ...twins] }, all);
+      const bosses = fight.enemyNPCs.filter((id) => report.actors[id]?.subType === 'Boss');
+      const data = normalize({ ...fight, enemyNPCs: [...fight.enemyNPCs, ...twins] }, all, new Set(bosses));
       data.cutAt = cutAt;
       // Each extra add copy is listed as an actor of its own, named like the first.
       for (const id of data.fight.enemyNPCs) {
@@ -286,9 +290,44 @@ export function loadFight(report: Report, fight: Fight, onProgress?: (msg: strin
   return fightCache.get(key)!;
 }
 
-/** Turns raw WCL events into our event list + per-actor position tracks. */
-export function normalize(fight: Fight, raw: RawEvent[]): FightData {
+/** A dead add can still be named by an event this soon after its death. */
+const LAST_BREATH = 300;
+
+/**
+ * The game hands a dead add's copy number to a later add (Treants, Blackthorne Sentinels).
+ * Each of those lives gets a copy number of its own, from its first sign of health after the
+ * death, so the later add is not taken for a dead one.
+ */
+function copyNumbers(fight: Fight, raw: RawEvent[], bosses: Set<number>) {
+  const adds = new Set(fight.enemyNPCs.filter((id) => !bosses.has(id)));
+  const highest = new Map<number, number>();
+  const diedAt = new Map<string, number>();
+  const lives = new Map<string, { from: number; copy: number }[]>();
+  for (const r of raw) for (const [id, copy] of [[r.sourceID, r.sourceInstance], [r.targetID, r.targetInstance]]) {
+    if (id !== undefined && adds.has(id)) highest.set(id, Math.max(highest.get(id) ?? 1, copy ?? 1));
+  }
+  for (const r of raw) {
+    if (r.type === 'death' && r.targetID !== undefined && adds.has(r.targetID)) {
+      diedAt.set(`${r.targetID}:${r.targetInstance ?? 1}`, r.timestamp);
+    }
+    if (!r.hitPoints || r.x === undefined) continue;
+    const [id, copy] = r.resourceActor === 2 ? [r.targetID, r.targetInstance] : [r.sourceID, r.sourceInstance];
+    const key = `${id}:${copy ?? 1}`, died = diedAt.get(key);
+    if (id === undefined || died === undefined || r.timestamp <= died + LAST_BREATH) continue;
+    const next = highest.get(id)! + 1;
+    highest.set(id, next);
+    lives.set(key, [...(lives.get(key) ?? []), { from: r.timestamp, copy: next }]);
+    diedAt.delete(key);
+  }
+  return (id: number, copy: number | undefined, timestamp: number) =>
+    instanceID(id, lives.get(`${id}:${copy ?? 1}`)?.filter((life) => life.from <= timestamp).at(-1)?.copy ?? copy);
+}
+
+/** Turns raw WCL events into our event list + per-actor position tracks. `bosses` keep one id even if they die and return. */
+export function normalize(fight: Fight, raw: RawEvent[], bosses = new Set<number>()): FightData {
   raw.sort((a, b) => a.timestamp - b.timestamp);
+  const actorID = copyNumbers(fight, raw, bosses);
+  const raid = new Set(fight.friendlyPlayers);
   const events: FightEvent[] = [];
   const stacks: NonNullable<FightData['stacks']> = [];
   const tracks: Record<number, PositionSample[]> = {};
@@ -296,7 +335,7 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
     const t = r.timestamp - fight.startTime;
     if (r.type === 'worldmarkerplaced' || r.type === 'worldmarkerremoved') continue;
     if (r.x !== undefined && r.y !== undefined) {
-      const who = r.resourceActor === 2 ? instanceID(r.targetID ?? -1, r.targetInstance) : instanceID(r.sourceID ?? -1, r.sourceInstance);
+      const who = r.resourceActor === 2 ? actorID(r.targetID ?? -1, r.targetInstance, r.timestamp) : actorID(r.sourceID ?? -1, r.sourceInstance, r.timestamp);
       if (who !== undefined && who >= 0) {
         const track = (tracks[who] ??= []);
         const last = track[track.length - 1];
@@ -314,7 +353,7 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
       }
     }
     if ((r.type === 'applydebuffstack' || r.type === 'applybuffstack') && r.stack) {
-      stacks.push({ t, targetID: instanceID(r.targetID ?? -1, r.targetInstance), abilityID: r.abilityGameID ?? 0, stack: r.stack });
+      stacks.push({ t, targetID: actorID(r.targetID ?? -1, r.targetInstance, r.timestamp), abilityID: r.abilityGameID ?? 0, stack: r.stack });
     }
     if (!KEEP.has(r.type)) continue;
     // A hunter's Feign Death is logged as a death, but nobody died.
@@ -322,12 +361,13 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
     events.push({
       t,
       type: r.type as FightEvent['type'],
-      sourceID: instanceID(r.sourceID ?? -1, r.sourceInstance),
-      targetID: instanceID(r.targetID ?? -1, r.targetInstance),
+      sourceID: actorID(r.sourceID ?? -1, r.sourceInstance, r.timestamp),
+      targetID: actorID(r.targetID ?? -1, r.targetInstance, r.timestamp),
       abilityID: r.abilityGameID ?? 0,
       position: r.resourceActor === 2 && r.x !== undefined && r.y !== undefined ? { x: r.x, y: r.y } : undefined,
-      amount: r.amount,
+      amount: r.type === 'damage' && r.overkill && raid.has(r.targetID ?? -1) ? (r.amount ?? 0) + r.overkill : r.amount,
       absorbed: r.absorbed,
+      missed: r.type === 'damage' && !r.amount && !r.absorbed && !r.blocked ? true : undefined,
       killingAbilityID: r.killingAbilityGameID,
       hp:
         r.resourceActor === 2 && r.maxHitPoints ? (100 * (r.hitPoints ?? 0)) / r.maxHitPoints : undefined,
@@ -343,7 +383,7 @@ export function normalize(fight: Fight, raw: RawEvent[]): FightData {
     if (id !== baseActorID(id) && enemies.has(baseActorID(id))) copies.add(id);
   }
   const enemyNPCs = [...fight.enemyNPCs, ...[...copies].sort((a, b) => a - b)];
-  const { marks, worldMarks } = collectMarks(raw, fight.startTime, instanceID);
+  const { marks, worldMarks } = collectMarks(raw, fight.startTime, actorID);
   return { fight: { ...fight, enemyNPCs }, events, stacks, tracks, marks, worldMarks };
 }
 

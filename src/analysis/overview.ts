@@ -78,7 +78,7 @@ export function buildOverview(report: Report, data: FightData, avoidable: Set<nu
   for (const e of data.events) {
     if (e.type === 'damage') {
       const row = rows.get(e.targetID);
-      if (!row) continue;
+      if (!row || e.missed) continue;
       const amt = (e.amount ?? 0) + (e.absorbed ?? 0);
       row.damageTaken += amt;
       if (avoidable.has(e.abilityID)) {
@@ -112,7 +112,7 @@ export function damageSources(report: Report, data: FightData, untilT = Infinity
   const map = new Map<number, DamageSource & { hitSet: Set<number> }>();
   for (const e of data.events) {
     if (e.t > untilT) break;
-    if (e.type !== 'damage' || !players.has(e.targetID)) continue;
+    if (e.type !== 'damage' || e.missed || !players.has(e.targetID)) continue;
     let s = map.get(e.abilityID);
     if (!s) {
       s = {
@@ -140,7 +140,7 @@ export function abilityDamage(report: Report, data: FightData, abilityID: number
   const casters = new Set<string>();
   const totals = new Map<number, { id: number; total: number; hits: number }>();
   for (const e of data.events) {
-    if (e.type !== 'damage' || e.abilityID !== abilityID || !players.has(e.targetID)) continue;
+    if (e.type !== 'damage' || e.missed || e.abilityID !== abilityID || !players.has(e.targetID)) continue;
     const caster = report.actors[e.sourceID]?.name;
     if (caster) casters.add(caster);
     const row = totals.get(e.targetID) ?? { id: e.targetID, total: 0, hits: 0 };
