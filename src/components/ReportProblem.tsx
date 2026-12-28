@@ -7,7 +7,8 @@ import { Turnstile } from './Turnstile';
 export interface ReportContext {
   /** Warcraft Logs report code. */
   reportCode: string;
-  fightID: number;
+  /** Left out for a table about the whole report. */
+  fightID?: number;
   fightName?: string;
   /** App tab, e.g. "Preparation". */
   tab: string;
@@ -181,7 +182,9 @@ function ReportDialog({ context: live, players, onClose }: { context: ReportCont
               <summary>Attached automatically</summary>
               <dl>
                 <dt>Log</dt><dd>{where.reportCode}</dd>
-                <dt>Pull</dt><dd>{where.fightName ? `${where.fightName} (#${where.fightID})` : `#${where.fightID}`}</dd>
+                {(where.fightName || where.fightID !== undefined) && (
+                  <><dt>Pull</dt><dd>{[where.fightName, where.fightID !== undefined && (where.fightName ? `(#${where.fightID})` : `#${where.fightID}`)].filter(Boolean).join(' ')}</dd></>
+                )}
                 <dt>Where</dt><dd>{where.tab} › {where.section}</dd>
                 <dt>App</dt><dd>v{attached.appVersion}</dd>
                 {snapshot !== undefined && <><dt>Table data</dt><dd>included, with the character names in it</dd></>}

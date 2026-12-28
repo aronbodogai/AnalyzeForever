@@ -10,6 +10,7 @@ import { ReportNav } from '../components/ReportNav';
 import { RefreshPulls } from '../components/RefreshPulls';
 import { bossPortrait } from '../replay/rooms';
 import { ReportSpend, useSpending } from '../components/Spend';
+import { GearValue } from '../components/GearValue';
 
 const DIFFICULTY: Record<number, string> = { 1: 'LFR', 3: 'Normal', 4: 'Heroic', 5: 'Mythic' };
 
@@ -118,12 +119,16 @@ export function ReportPage({ code }: { code: string }) {
       </div>
       {bosses.length > 0 && (
         <>
-          <h3 className="section-title">Consumables spent</h3>
           <section className="card table-card">
             {spend.spending ? <ReportSpend spending={spend.spending} code={code} />
               : spend.error ? <p className="muted spend-note">Could not count consumables: {spend.error}</p>
               : <p className="muted spend-note">Counting consumables and looking up prices…</p>}
           </section>
+          {spend.spending?.book && (
+            <section className="card table-card">
+              <GearValue report={report} book={spend.spending.book} />
+            </section>
+          )}
         </>
       )}
     </div>

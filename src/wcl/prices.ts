@@ -54,49 +54,109 @@ export async function houseFor(region: string | undefined, server: string | unde
   return { region: r, id: set.houses[side], label: `${r.toUpperCase()} ${set.label} ${side === 'horde' ? 'Horde' : 'Alliance'}` };
 }
 
-/** One price point: when, and copper per item. */
-export interface PricePoint {
-  ts: number;
-  copper: number;
+/** What one item cost on a day, in copper. */
+export interface DayPrice {
+  /** The cheapest listing of the day. */
+  low: number;
+  /** Market value: the cheapest 15% of units, averaged over the day, so one silly listing does not count. */
+  market: number;
 }
 
-const historyCache = new Map<string, Promise<PricePoint[]>>();
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+type RawDay = (number | null)[] | null;
+interface RawBulk { days: number[]; fields: string[]; items: Record<string, RawDay[]> }
 
 /**
- * Price history of one item in one house, fine enough for a given time: hourly for the
- * last week, daily before that.
+ * One auction house on one day. Every price a page shows comes from the same day, so
+ * prices can be compared with each other, and the page reads the same next month.
  */
-function history(house: House, item: number, at: number): Promise<PricePoint[]> {
-  const age = Date.now() - at;
-  const period = age < 7 * DAY - 2 * HOUR ? '7d' : age < 30 * DAY - DAY ? '30d' : 'all';
-  const key = `${house.region}:${house.id}:${item}:${period}`;
-  if (!historyCache.has(key)) {
-    const p = getJson<{ fields: string[]; points: (number | null)[][] }>(
-      `${API}/history/${item}?region=${house.region}&house=${house.id}&period=${period}`,
-    ).then(({ fields, points }) => {
-      const col = (name: string) => fields.indexOf(name);
-      const [ts, mkt, med, minp] = [col('ts'), col('mkt'), col('med'), col('minp')];
-      return points.flatMap((row) => {
-        // Market value first: the cheapest 15% of units, so one silly listing does not count.
-        const copper = [mkt, med, minp].map((i) => (i >= 0 ? row[i] : null)).find((v): v is number => typeof v === 'number' && v > 0);
-        const t = row[ts];
-        return copper && typeof t === 'number' ? [{ ts: t * 1000, copper }] : [];
-      });
-    });
-    p.catch(() => historyCache.delete(key));
-    historyCache.set(key, p);
-  }
-  return historyCache.get(key)!;
+export interface PriceBook {
+  house: House;
+  /** Start of the day (ms, UTC). */
+  day: number;
+  /** Start of the day the raid began. Another day than `day` when the history does not reach it. */
+  raidDay: number;
+  price(item: number): DayPrice | undefined;
+  /** The closest day the item was listed on, for an item not listed on this one. */
+  nearest(item: number): { day: number; price: DayPrice } | undefined;
+  /** Reads items the house does not list now, which the bulk history leaves out. */
+  need(items: number[]): Promise<void>;
 }
 
-/** The price nearest to a time (ms), or null when the item was never listed in that house. */
-export async function priceAt(house: House, item: number, at: number): Promise<PricePoint | null> {
-  const points = await history(house, item, at).catch(() => [] as PricePoint[]);
-  let best: PricePoint | null = null;
-  for (const p of points) if (!best || Math.abs(p.ts - at) < Math.abs(best.ts - at)) best = p;
-  return best;
+const DAY = 86_400_000;
+const dayOf = (ms: number) => Math.floor(ms / DAY) * DAY;
+
+function readDay(fields: string[], row: RawDay | undefined): DayPrice | undefined {
+  if (!row) return undefined;
+  const get = (name: string) => row[fields.indexOf(name)] || undefined;
+  const market = get('mkt') ?? get('med') ?? get('minp');
+  return market ? { market, low: Math.min(get('minp') ?? market, market) } : undefined;
+}
+
+/** The book for a time, out of an answer of the bulk history. `loadItem` reads one item's days. */
+export function readBook(house: House, raw: RawBulk, at: number, loadItem: (item: number) => Promise<Map<number, DayPrice>>): PriceBook {
+  const days = raw.days.map((d) => d * 1000);
+  const first = days[0]!, last = days[days.length - 1]!;
+  const day = Math.min(last, Math.max(first, dayOf(at)));
+  const items = new Map<number, Map<number, DayPrice>>();
+  const history = (item: number) => {
+    const rows = raw.items[item];
+    if (!items.has(item) && rows) {
+      items.set(item, new Map(rows.flatMap((row, i) => {
+        const price = readDay(raw.fields, row);
+        return price ? [[days[i]!, price] as const] : [];
+      })));
+    }
+    return items.get(item);
+  };
+  return {
+    house, day, raidDay: dayOf(at),
+    price: (item) => history(item)?.get(day),
+    nearest: (item) => {
+      let best: { day: number; price: DayPrice } | undefined;
+      for (const [d, price] of history(item) ?? []) if (!best || Math.abs(d - day) < Math.abs(best.day - day)) best = { day: d, price };
+      return best;
+    },
+    async need(list) {
+      const missing = [...new Set(list)].filter((item) => !history(item));
+      await pooled(missing, async (item) => { items.set(item, await loadItem(item).catch(() => new Map())); });
+    },
+  };
+}
+
+/** Runs a job per item, a few at a time. */
+export async function pooled<T>(list: T[], job: (x: T) => Promise<void>, atOnce = 8): Promise<void> {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(atOnce, list.length) }, async () => {
+    while (next < list.length) await job(list[next++]!);
+  }));
+}
+
+const bulkCache = new Map<string, Promise<RawBulk>>();
+const itemCache = new Map<string, Promise<Map<number, DayPrice>>>();
+
+/** Prices of a house on the day of a time (ms). Older than the history: its first day, for every item. */
+export async function loadBook(house: House, at: number): Promise<PriceBook> {
+  const key = `${house.region}:${house.id}`, where = `region=${house.region}&house=${house.id}`;
+  if (!bulkCache.has(key)) {
+    const p = getJson<RawBulk>(`${API}/history?${where}`);
+    p.catch(() => bulkCache.delete(key));
+    bulkCache.set(key, p);
+  }
+  const raw = await bulkCache.get(key)!;
+  if (!raw.days.length) throw new Error('Umbral Market has no price history for this auction house');
+  return readBook(house, raw, at, (item) => {
+    const k = `${key}:${item}`;
+    if (!itemCache.has(k)) {
+      const p = getJson<{ fields: string[]; points: (number | null)[][] }>(`${API}/history/${item}?${where}&period=all`)
+        .then(({ fields, points }) => new Map(points.flatMap((row) => {
+          const price = readDay(fields, row), ts = row[fields.indexOf('ts')];
+          return price && ts ? [[dayOf(ts * 1000), price] as const] : [];
+        })));
+      p.catch(() => itemCache.delete(k));
+      itemCache.set(k, p);
+    }
+    return itemCache.get(k)!;
+  });
 }
 
 const searchCache = new Map<string, Promise<number | undefined>>();
@@ -121,3 +181,6 @@ export function fmtGold(copper: number): string {
   if (s) return k ? `${s}s ${k}c` : `${s}s`;
   return `${k}c`;
 }
+
+/** "27 Dec 2026", the day in UTC as the price history counts it. */
+export const fmtDay = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
