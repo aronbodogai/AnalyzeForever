@@ -410,6 +410,11 @@ function OwnedChip({ o, row, nameOf }: { o: Owned; row: PrepRow; nameOf: (id: nu
         </div>
       )}
       {o.uses && <div>Used at {o.uses.map((u) => fmtTime(u.t)).join(', ')}</div>}
+      {o.seen && (
+        <div>
+          Belched fire {o.seen.length === 1 ? `once, at ${fmtTime(o.seen[0]!)}` : `${o.seen.length} times, first at ${fmtTime(o.seen[0]!)}`}. The log has no buff for it, so how long it was up is not known.
+        </div>
+      )}
       {o.fate.kind === 'fell' && (
         <div className="bad">
           Fell off {Math.round(o.fate.beforeEnd / 1000)}s before the end of the fight (at {fmtTime(o.fate.t)}).
@@ -465,10 +470,10 @@ function MissingChip({ need, profile }: { need: Need; profile: Profile }) {
     <HoverInfo
       source={exampleID ? { kind: 'item', id: exampleID } : undefined}
       name={example ?? need.label}
-      subtitle={example === need.label ? 'Not used' : example ? `${need.label}, not used` : 'Not used'}
+      subtitle={need.unsure ? 'Not seen' : example === need.label ? 'Not used' : example ? `${need.label}, not used` : 'Not used'}
       card={
         <>
-          <div>Not used this pull{need.optional ? ' (optional)' : ''}.</div>
+          <div>{need.unsure ?? `Not used this pull${need.optional ? ' (optional)' : ''}.`}</div>
           {options.length > 0 && <div className="muted">Good for a {PROFILE_LABEL[profile]}: {options.join(', ')}.</div>}
           {need.column === 'potion' && <div className="muted">No potion, rune or gem was used during the pull.</div>}
         </>
