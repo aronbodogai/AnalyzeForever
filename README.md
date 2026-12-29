@@ -50,6 +50,9 @@ npm run check      # types, tests, build, licence list, secret scan
 7. **Analysis Reference** - the rules and provider data behind the recommendations, warnings and totals: per class and spec,
    per boss ability, per consumable, and those shared by all reports. Each one names its sources and has a flag to report it.
    A link can open one rule for one game version.
+8. **Weekly Report** - every raid a guild logged in a week, per player: best parse on each boss, gold spent on consumables, and one
+   score. Tick players to compare them side by side. Open a guild with a link to it, one of its logs or a member. It always
+   needs a sign-in. The rules are under Shared Rules in the Analysis Reference.
 
 ## Documentation
 
@@ -118,6 +121,7 @@ such endpoint and always needs a sign-in.
 * `src/wcl/` - PKCE auth and GraphQL loader (pagination, normalization into `src/types.ts`).
 * `src/analysis/overview.ts` - overview rows, damage sources, boss cast timeline.
 * `src/analysis/pullList.ts` - which pulls are listed, and which are new after a refresh.
+* `src/analysis/week.ts` - the weekly report: logs of the same raid, best parses, gold and the score; `src/wcl/week.ts` reads and keeps the logs.
 * `src/analysis/preparation.ts` - role groups, consumable and raid buff sorting, enchant checks.
 * `src/analysis/raidBuffs.ts` - who had which raid buff at the pull, from the buff events.
 * `src/components/Preparation.tsx` - the Preparation tab.

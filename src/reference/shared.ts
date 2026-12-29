@@ -1,6 +1,7 @@
 import { MAJOR_COOLDOWNS } from '../analysis/cooldowns';
 import { LONG_GAP } from '../analysis/gameplay';
 import { FULL_UPTIME, RAID_BUFFS, SLOTS } from '../analysis/preparation';
+import { GOLD_SHARE, SAME_LENGTH, SAME_START, TYPICAL_GOLD } from '../analysis/week';
 import { DECISIONS, MARKET, WCL, projectSource, type ReferenceEntry, type Rule, type Source } from './model';
 
 const spend = projectSource('src/analysis/spend.ts');
@@ -10,6 +11,7 @@ const gameplay = projectSource('src/analysis/gameplay.ts');
 const replay = projectSource('docs/replay.md', 'AnalyzeForever replay notes');
 const callouts = projectSource('docs/callouts.md', 'AnalyzeForever callout notes');
 const prices = projectSource('src/wcl/prices.ts');
+const week = projectSource('src/analysis/week.ts');
 const version = projectSource('docs/game-versions.md', 'AnalyzeForever version policy');
 const rule = (id: string, title: string, text: string, ...sources: Source[]): Rule => ({ id, title, text, sources });
 
@@ -76,6 +78,18 @@ export const SHARED_REFERENCE: readonly ReferenceEntry[] = [
       rule('duration', 'Duration when the log is incomplete', 'Default to two hours for flasks, 15 minutes for food, an hour for other buffs, and 30 minutes for weapon oils or stones.', spend, DECISIONS),
       rule('duplicates', 'Repeated applications', 'A burst of repeated buff applications can show buffs that were already active. A logged refresh still counts as a new use.', spend, DECISIONS),
       rule('free', 'Conjured items', 'Healthstones and mana gems contribute no auction-house cost.', spend, DECISIONS),
+    ],
+  },
+  {
+    id: 'week-score', title: 'Weekly score', subtitle: 'Best parses, gold and which logs count', icon: 'inv_misc_note_01', group: 'Weekly report',
+    rules: [
+      rule('score', 'What the score is made of', `${100 - GOLD_SHARE * 100}% is the average of a player’s best parse on each boss they killed that week, ${GOLD_SHARE * 100}% is gold points. Without prices the average parse is the score, and without a ranked kill there is none.`, week, DECISIONS),
+      rule('parse', 'Which parse counts', 'Healing for healers and damage for everyone else, by the role Warcraft Logs gives in that kill. A tank’s damage says little about how well they tanked.', WCL, week),
+      rule('gold', 'Gold points', `Consumables used on boss pulls, wipes included, compared with the median raider in the same raid over as many pulls. As much gives ${TYPICAL_GOLD} points, twice as much gives 100, and more adds nothing.`, MARKET, week, DECISIONS),
+      rule('bosses', 'Bosses killed', 'Shown beside the score and not part of it. A player with one good kill can stand above one with twelve, so the table can hide players with few bosses.', DECISIONS),
+      rule('logs', 'Several logs of one raid', `A pull counts once, from the longest log that has it. Two pulls are the same when the boss matches, they start within ${SAME_START / 1000} seconds, last equally long to within ${SAME_LENGTH / 1000} seconds, and share more than half of the players. An elixir still up at the start of a log counts as used there, so a raid split over several logs can count one twice.`, week, DECISIONS),
+      rule('change', 'Change since the week before', 'The difference between the two weeks as shown: green and up for higher, red and down for lower. The average covers the bosses killed in each week, so a different set of bosses can move it; the change per boss compares like with like. No change is shown for a player whose personal logs were added, since those are read for one week only.', week, DECISIONS),
+      rule('week', 'When a week starts', 'Wednesday 04:00 UTC in Europe and Tuesday 15:00 UTC in the Americas. A log belongs to the week it started in.', week, DECISIONS),
     ],
   },
   {
