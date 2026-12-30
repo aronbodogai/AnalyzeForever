@@ -13,9 +13,9 @@ Sources: [AnalyzeForever rule](../../src/analysis/preparation.ts)
 
 ## When Preparation shows one as missing
 
-The boss must be of that type. Then Preparation shows a gray dashed icon for everyone above who did not drink the
-potion, before or during the pull. When only other enemies in the fight are of that type, the icon is fainter, because
-the potion is just nice to have there. Healers are not expected to drink one, as it adds no healing. [Enemy types by
+When the boss is of that type, Preparation shows a gray dashed icon for everyone above who did not drink the potion,
+before or during the pull. When only other enemies in the fight are of that type, the icon is fainter, because the
+potion is just nice to have there. Healers are not expected to drink one, as it adds no healing. [Enemy types by
 boss](enemy-types.md) shows the types in each fight.
 
 Sources: [AnalyzeForever rule](../../src/analysis/preparation.ts), [AnalyzeForever rule](../../src/analysis/enemyTypes.ts)
