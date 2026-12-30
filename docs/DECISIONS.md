@@ -2,6 +2,10 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-30:** Claude turns a question about the weekly report into a plan and the page works out the numbers, so an answer cannot hold an invented one. The cost is that only what the plan can express can be asked.
+- **2026-12-30, owner:** a scheduled Claude Code task with a fire URL reads the questions, not the Claude API, so there is no API key and no separate bill. The cost is about 15 seconds an answer and 30 new questions an hour for everyone together.
+- **2026-12-30, owner:** only asking needs Cloudflare Access; the rest of the site stays open. The Worker checks Access's token as well, so a wrong path in its settings turns asking off instead of opening it to everyone.
+- **2026-12-30:** players tied for the last place of a limited answer are all shown, and an average needs three bosses, as on the page.
 - **2026-12-30, owner:** every seasonal look can be turned off and on with a round picture of its own, like the ice princess, and that covers all its parts. There is one switch per look, not one per part, and the choice is kept for each look, so hiding Christmas does not hide New Year. This replaces the button that stopped only the snow. Two consequences: visitors who had stopped the snow start with the looks off, and a system set to less motion no longer has a way to start the overlay.
 - **2026-12-30, owner:** the report form's CAPTCHA stays in Cloudflare's managed mode but is shown only when Cloudflare wants the visitor to tick a box. Everyone is still checked, and the Send button says "Checking…" until that is done.
 - **2026-12-30, owner:** no fact is written both in a page of `knowledge/` and in the code. How long consumables last, the global cooldown and the other thresholds a page names are filled in from the code, and a value set for a page but not used there fails the tests. `docs/callouts.md` keeps only what is written nowhere else: which pulls each mistake was checked on, what waits for a log, and how to add one.

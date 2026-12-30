@@ -50,6 +50,10 @@ npm run check      # types, tests, build, licence list, secret scan
 7. **Analysis Reference** - the rules and provider data behind the recommendations, warnings and totals: per class and spec,
    per boss ability, per consumable, and those shared by all reports. Each one names its sources and has a flag to report it.
    A link can open one rule for one game version.
+8. **Weekly Report** - every raid a guild logged in a week, per player: best parse on each boss, gold spent on consumables, and one
+   score. Tick players to compare them side by side. Open a guild with a link to it, one of its logs or a member. It always
+   needs a sign-in. The rules are under Shared Rules in the Analysis Reference. People let in by Cloudflare Access can ask
+   questions about the raids in their own words (`docs/ask.md`).
 
 ## Documentation
 
@@ -57,6 +61,7 @@ npm run check      # types, tests, build, licence list, secret scan
 * `docs/callouts.md` - which real pulls the replay's callouts were checked on, what waits for a log, and how to add one.
 * `docs/game-versions.md` - how a pull is matched to the guides of its patch, and what to do when a patch comes out.
 * `docs/discord-bot.md` - the Discord bot that starts Claude on reports: how it works, setup and local runs.
+* `docs/ask.md` - questions about the weekly report: how an answer is made, who may ask, setup.
 * `docs/live-logging.md` - following a log while it is uploaded: the refresh button, Warcraft Logs' limits, and what is not built.
 * `knowledge/` - the knowledge base: what Analysis Reference says, one Markdown page per subject. Start with its `README.md`.
 * `docs/reference-check.md` - the hook that keeps Analysis Reference and the code in step.

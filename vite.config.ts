@@ -15,7 +15,7 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: {
     port: 5173,
-    // Problem reports go to the local Worker when it runs (npm run dev:worker).
-    proxy: { '/api/report': 'http://127.0.0.1:8787', '/api/ticket': 'http://127.0.0.1:8787' },
+    // Problem reports and questions go to the local Worker when it runs (npm run dev:worker).
+    proxy: { '/api/ask': 'http://127.0.0.1:8787', '/api/report': 'http://127.0.0.1:8787', '/api/ticket': 'http://127.0.0.1:8787' },
   },
 });

@@ -176,9 +176,9 @@ function mostCommon<T>(xs: T[]): T | undefined {
 
 /**
  * Adds the logs up. `only` names, for a personal log from outside the guild, the players it was read for: the
- * others in that raid set its median but get no row.
+ * others in that raid set its median but get no row. `counts` keeps only some bosses, for one raid on its own.
  */
-export function compileWeek(logs: WeekLog[], details: ReadonlyMap<string, WeekDetail>, only: ReadonlyMap<string, ReadonlySet<string>> = new Map()): Week {
+export function compileWeek(logs: WeekLog[], details: ReadonlyMap<string, WeekDetail>, only: ReadonlyMap<string, ReadonlySet<string>> = new Map(), counts: (encounterID: number) => boolean = () => true): Week {
   const own = ownPulls(logs, new Set(only.keys()));
   const rows = new Map<string, WeekPlayer & { kills: WeekParse[] }>();
   const bosses = new Map<number, WeekBoss>();
@@ -186,7 +186,8 @@ export function compileWeek(logs: WeekLog[], details: ReadonlyMap<string, WeekDe
   for (const log of logs) {
     const detail = details.get(log.code), mine = own.get(log.code)!, wanted = only.get(log.code);
     if (!detail || !mine.size) continue;
-    const pulls = log.pulls.filter((p) => mine.has(p.id));
+    const pulls = log.pulls.filter((p) => mine.has(p.id) && counts(p.encounterID));
+    if (!pulls.length) continue;
     const attended = new Map<string, number[]>();
     for (const pull of pulls) for (const name of pull.players) attended.set(name, [...(attended.get(name) ?? []), pull.id]);
     if (![...attended.keys()].some((name) => !wanted || wanted.has(name))) continue;

@@ -34,6 +34,7 @@ When you add, move or delete a source file, change its line here (`test/code-map
 | Game patch | `src/analysis/gameVersion.ts`; steps in `docs/game-versions.md` |
 | Analysis Reference page or text | `src/reference/`, tested by `test/reference.test.mjs` |
 | Problem reports or the Discord bot | `worker/`, `src/components/ReportProblem.tsx`; `docs/discord-bot.md` |
+| Questions about the weekly report | `src/components/AskReport.tsx`, `src/analysis/ask.ts`, `worker/ask.ts`; `docs/ask.md` |
 
 ## `src/`
 
@@ -64,6 +65,8 @@ When you add, move or delete a source file, change its line here (`test/code-map
 * `rotation.ts` - a player's casts and buffs against the simulated rotation; finds the alternate build.
 * `rotationReference.ts` (661 lines) - the simulated numbers per spec, from SixtySim. Data.
 * `week.ts` - the weekly report: which logs are the same raid, best parses, gold points and the score.
+* `ask.ts`, `askPlan.ts` - questions about the weekly report: working out an answer, and the plan Claude makes of a question.
+* `raids.ts` - which raid a boss belongs to, by encounter ID.
 * `statPriorities.ts` - stat order and hit targets per spec, from Timesaver. Data.
 * `gearHit.ts` - hit chance from worn items and sets.
 * `spend.ts` - consumables used per boss, counted once each, and their price.
@@ -84,6 +87,7 @@ When you add, move or delete a source file, change its line here (`test/code-map
 
 ## `src/components/`
 
+* `AskReport.tsx` - the question box in the weekly report and its answers.
 * `Overview.tsx`, `Preparation.tsx`, `Gameplay.tsx`, `Replay.tsx` - the four tabs. `Replay.tsx` (676 lines) holds the panels and controls.
 * `ReplayStage.tsx` - playback, camera controls and timeline around the 3D scene.
 * `Callouts.tsx`, `AddPanel.tsx` - callout lines and add damage in the replay.
@@ -148,6 +152,7 @@ Holiday looks; `docs/seasonal.md`. No part of the analysis uses them.
 * `gateway.ts` - keeps the bot connected to Discord.
 * `inbox.ts` - new Discord messages: opens a thread, starts a run.
 * `runs.ts` - Claude's runs and their answers. Prompts are `claude-task.md` and `claude-fix-task.md`.
+* `ask.ts` - questions about the weekly report: the Cloudflare Access sign-in, starting the run and taking its plan. The prompt is `claude-ask-task.md`.
 * `tickets.ts` - a thread per report, and its status for the sender.
 * `discord.ts`, `shared.ts` - Discord's API; types and small helpers.
 
@@ -155,6 +160,7 @@ Holiday looks; `docs/seasonal.md`. No part of the analysis uses them.
 
 * `check.mjs` - all checks at once (`npm run check`). Add new test files here and to `test` in `package.json`.
 * `bundle-size.mjs`, `third-party.mjs`, `secret-scan.mjs`, `check-secrets.mjs` - build size, licence list, secrets in Git, secrets on Cloudflare.
+* `ask-local.mjs` - stands in for the Claude Code task behind those questions in local runs.
 * `reference-sync.mjs` - the hook that compares Analysis Reference with the code; `docs/reference-check.md`.
 * `save-test-log.mjs` - saves a pull for the tests, without names.
 * `build-item-ids.py`, `build-gear-enchants.mjs` - write the generated files in `src/analysis/`.
