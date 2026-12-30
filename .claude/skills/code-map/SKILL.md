@@ -136,8 +136,9 @@ When you add, move or delete a source file, change its line here (`test/code-map
 
 Holiday looks; `docs/seasonal.md`. No part of the analysis uses them.
 
-* `calendar.ts`, `useSeason.ts`, `looks.ts` - which look a date has (`?season=halloween` on the dev server), and its art.
-* `Overlay.tsx`, `parts.tsx`, `accents.css` - moving overlay, shared drawing parts, colors.
+* `calendar.ts`, `useSeason.ts`, `looks.ts` - which look a date has (`?season=halloween` on the dev server), whether the visitor turned it off, and its art.
+* `icons.tsx` - the picture on each look's off and on button.
+* `Overlay.tsx`, `parts.tsx`, `accents.css` - moving overlay, shared drawing parts and the button, colors.
 * `autumn.tsx`, `christmas.tsx`, `spring.tsx`, `summer.tsx`, `winter.tsx` - the drawings.
 
 ## `worker/`
