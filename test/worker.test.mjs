@@ -291,7 +291,7 @@ test('Access is checked before the task is connected', async () => {
 test('signing in returns to the weekly report and nowhere else', async () => {
   const jwt = await token();
   const back = async (to) => (await askWeek(undefined, { jwt, method: 'GET', path: '/api/ask/sign-in?' + new URLSearchParams({ back: to }) })).headers.get('Location');
-  assert.equal(await back('/week/833265/2026-12-23?compare=Ann'), '/#/week/833265/2026-12-23?compare=Ann');
+  assert.equal(await back('/week/123456/2026-12-23?compare=Ann'), '/#/week/123456/2026-12-23?compare=Ann');
   for (const bad of ['https://evil.example', '//evil.example', '/week\r\nX: y', '/weekend', '']) assert.equal(await back(bad), '/#/week');
 });
 
