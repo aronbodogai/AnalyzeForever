@@ -2,6 +2,7 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-30, owner:** the report form's CAPTCHA stays in Cloudflare's managed mode but is shown only when Cloudflare wants the visitor to tick a box. Everyone is still checked, and the Send button says "Checking…" until that is done.
 - **2026-12-30:** the weekly report (`#/week`) needs the visitor's own sign-in. One guild's week costs about 240 of an hour's 1,000 Warcraft Logs points, so a few visitors would use up the allowance everyone else reads reports with. The server does not run its questions. What was read is kept in the visitor's browser: a week for finished logs, 15 minutes for a log less than a day old.
 - **2026-12-30, owner:** the weekly report shows how each player moved since the week before, green with ▲ for up and red with ▼ for down. That week is read right after the one on screen, which costs as much again the first time and is then kept.
 - **2026-12-30:** the weekly score is 80% average best parse and 20% gold, and spending more counts as better, because it shows preparation. Gold is compared with the median raider of the same raid on as many pulls, or players who raid more would win on that alone. Bosses killed is shown beside the score, and players with fewer than three are hidden at first, since one lucky kill can top the list.
@@ -75,4 +76,3 @@ Trade-offs in this project, newest first. One line each, with the date and who d
   - Preparation and Overview use one definition of a combat potion: potions and runes count; mana gems, explosives, healthstones and healing potions do not.
   - A linked report uses the host the visitor is signed in to, and a "too many requests" answer from the site is asked again after 20 seconds, up to 3 tries.
   - Left out as too uncertain: guessing off-tank paladins from their gear, and showing Detonate in the replay's mechanics.
-- **2026-12-30:** the report form's CAPTCHA stays in Cloudflare's managed mode but is shown only when Cloudflare wants the visitor to tick a box. Everyone is still checked, and the Send button says "Checking…" until that is done.
