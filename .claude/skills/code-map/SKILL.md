@@ -50,6 +50,7 @@ When you add, move or delete a source file, change its line here (`test/code-map
 * `ReportPage.tsx` - bosses and pulls of a report, and its spending.
 * `FightPage.tsx` - one pull with its tabs: Overview, Preparation, Gameplay, Replay.
 * `BossPage.tsx` - all pulls of a boss side by side.
+* `WeekPage.tsx`, `week.css` - the weekly report of a guild: score, parses and gold per player.
 * `ReferencePage.tsx`, `reference.css` - frame and styles of Analysis Reference; the content is in `src/reference/`.
 
 ## `src/analysis/`
@@ -62,6 +63,7 @@ When you add, move or delete a source file, change its line here (`test/code-map
 * `gameplay.ts` - time not casting (`buildGameplay`, `LONG_GAP`, `OFF_GCD`).
 * `rotation.ts` - a player's casts and buffs against the simulated rotation; finds the alternate build.
 * `rotationReference.ts` (661 lines) - the simulated numbers per spec, from SixtySim. Data.
+* `week.ts` - the weekly report: which logs are the same raid, best parses, gold points and the score.
 * `statPriorities.ts` - stat order and hit targets per spec, from Timesaver. Data.
 * `gearHit.ts` - hit chance from worn items and sets.
 * `spend.ts` - consumables used per boss, counted once each, and their price.
@@ -127,6 +129,7 @@ When you add, move or delete a source file, change its line here (`test/code-map
 * `auth.ts` - sign-in (OAuth with PKCE), one token per host.
 * `marks.ts` - raid markers from events.
 * `prices.ts` - auction house prices from Umbral Market.
+* `week.ts` - finds a guild's logs of a week, reads them and keeps them in the browser.
 * `wowhead.ts` - card texts and links from Wowhead.
 
 ## `src/seasonal/`

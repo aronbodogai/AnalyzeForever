@@ -10,10 +10,12 @@ import { reportHost } from './wcl/api';
 import { getClientId, handleRedirect, login, logout, signedInHosts } from './wcl/auth';
 
 const ReferencePage = lazy(() => import('./pages/ReferencePage'));
+const WeekRoute = lazy(() => import('./pages/WeekPage'));
 
 // Hash routes:
 //   #/                                  home
 //   #/reference[/category/entry]      analysis sources and rules
+//   #/week[/:guildID[/2026-12-23]]      a guild's week, player by player (?compare=Name,Name)
 //   #/report/:code                      boss + pull picker
 //   #/report/:code/boss/:encounterID    one boss, all pulls side by side
 //   #/report/:code/fight/:id[/prep|/gameplay|/replay]   overview / preparation / gameplay / replay
@@ -21,6 +23,7 @@ function parseHash(hash: string) {
   const path = hash.replace(/^#\/?/, '').split('?')[0] ?? '';
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'reference') return { page: 'reference' as const };
+  if (parts[0] === 'week') return { page: 'week' as const, guildID: Number(parts[1]) || undefined, week: parts[2] };
   if (parts[0] === 'report' && parts[1]) {
     if (parts[2] === 'fight' && parts[3]) {
       return { page: 'fight' as const, code: parts[1], fightID: Number(parts[3]), tab: FIGHT_TABS.find((tab) => tab === parts[4]) ?? 'overview' };
@@ -64,6 +67,7 @@ export default function App() {
         <a className="brand" href="#/">
           {art && look ? <art.LogoArt look={look} /> : <span className="logo">◭</span>} AnalyzeForever
         </a>
+        <a className="reference-nav" href="#/week" aria-current={route.page === 'week' ? 'page' : undefined}>Weekly Report</a>
         <a className="reference-nav" href="#/reference" aria-current={route.page === 'reference' ? 'page' : undefined}>Analysis Reference</a>
         <div className="spacer" />
         {look?.overlay && (look.overlayButton ? (
@@ -96,6 +100,7 @@ export default function App() {
       <main>
         <ErrorBoundary key={route.page === 'reference' ? 'reference' : hash}>
           {route.page === 'reference' && <Suspense fallback={<p className="loading" role="status">Loading Analysis Reference…</p>}><ReferencePage hash={hash} /></Suspense>}
+          {route.page === 'week' && <Suspense fallback={<p className="loading" role="status">Loading…</p>}><WeekRoute key={`${route.guildID}:${route.week}`} guildID={route.guildID} week={route.week} /></Suspense>}
           {route.page === 'home' && <Home signedIn={signedIn} title={art && look ? <art.SceneArt look={look} /> : season && art === undefined ? <span className="season-scene" /> : undefined} />}
           {route.page === 'report' && <ReportPage code={route.code} />}
           {route.page === 'boss' && <BossPage key={`${route.code}:${route.encounterID}`} code={route.code} encounterID={route.encounterID} />}

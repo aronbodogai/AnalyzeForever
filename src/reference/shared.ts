@@ -3,6 +3,7 @@ import { FAST_GCD, GCD, LONG_GAP } from '../analysis/gameplay';
 import { CLASSES, DEVOUR_TIME, opportunitiesFor, REACH, REACTION, TOTEM_LASTS } from '../analysis/opportunities';
 import { FULL_UPTIME, RAID_BUFFS, SLOTS } from '../analysis/preparation';
 import { BUFF_LASTS, LASTS, LASTS_ITEM, WEAPON_LASTS } from '../analysis/spend';
+import { GOLD_SHARE, RESET, SAME_LENGTH, SAME_START, TYPICAL_GOLD } from '../analysis/week';
 import { ROOMS } from '../replay/rooms';
 import { readKnowledge } from './knowledge';
 import { LATEST_VERSION, projectSource, slug, timeText, type ReferenceEntry, type Rule } from './model';
@@ -19,6 +20,7 @@ import positioning from '../../knowledge/shared/positioning.md';
 import pricing from '../../knowledge/shared/pricing.md';
 import raidBuffs from '../../knowledge/shared/raid-buffs.md';
 import spending from '../../knowledge/shared/spending.md';
+import weekScore from '../../knowledge/shared/week-score.md';
 
 const recipients: Record<string, string> = {
   int: 'Expected on mana users.', spirit: 'Expected on mana users when the raid has it.',
@@ -64,9 +66,16 @@ function durationLines(): string {
   return [...byTime].sort(([a], [b]) => b - a).map(([ms, what]) => `- ${timeText(ms)}: ${what.join(', ')}`).join('\n');
 }
 
+/** The day and time of a weekly reset: "Tuesday 15:00 UTC". */
+const resetText = (at: number) => new Date(at).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).replace(/,| at/g, '') + ' UTC';
+
 export const SHARED_REFERENCE: readonly ReferenceEntry[] = [
   readKnowledge('shared', 'pricing', pricing),
   readKnowledge('shared', 'spending', spending, { durations: durationLines() }),
+  readKnowledge('shared', 'week-score', weekScore, {
+    parseShare: 100 - GOLD_SHARE * 100, goldShare: GOLD_SHARE * 100, typicalGold: TYPICAL_GOLD,
+    sameStart: SAME_START / 1000, sameLength: SAME_LENGTH / 1000, europeReset: resetText(RESET.other), americasReset: resetText(RESET.us),
+  }),
   readKnowledge('shared', 'gear', gear, { coreSlots: SLOTS.filter((slot) => slot.core).map((slot) => slot.label).join(', ') }),
   readKnowledge('shared', 'raid-buffs', raidBuffs, { raidBuffs: buffRules }),
   readKnowledge('shared', 'buff-uptime', buffUptime, { fullUptime: FULL_UPTIME * 100 }),
