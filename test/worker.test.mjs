@@ -166,6 +166,8 @@ test('a public report is read with the site\'s client and then kept', async () =
 
 test('only the app\'s own questions are passed on', async () => {
   for (const query of ['', 'q=other&code=' + code('b'), 'q=toString&code=' + code('b'), 'q=report&code=short',
+    // The weekly report's questions would use up the allowance visitors share.
+    'q=parses&code=' + code('b'), 'q=guildLogs&guild=1&start=0&end=1&page=1',
     'q=prep&code=' + code('b'), `q=events&code=${code('b')}&fight=1&start=9&end=1`,
     `q=snapshots&code=${code('b')}`, `q=consumed&code=${code('b')}&start=0`,
     `q=consumed&code=${code('b')}&start=0&filter=` + encodeURIComponent('ability.id IN (1) OR 1=1'),
