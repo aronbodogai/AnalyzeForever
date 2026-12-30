@@ -75,3 +75,4 @@ Trade-offs in this project, newest first. One line each, with the date and who d
   - Preparation and Overview use one definition of a combat potion: potions and runes count; mana gems, explosives, healthstones and healing potions do not.
   - A linked report uses the host the visitor is signed in to, and a "too many requests" answer from the site is asked again after 20 seconds, up to 3 tries.
   - Left out as too uncertain: guessing off-tank paladins from their gear, and showing Detonate in the replay's mechanics.
+- **2026-12-30:** the report form's CAPTCHA stays in Cloudflare's managed mode but is shown only when Cloudflare wants the visitor to tick a box. Everyone is still checked, and the Send button says "Checking…" until that is done.
