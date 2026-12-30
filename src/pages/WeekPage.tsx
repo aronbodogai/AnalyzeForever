@@ -4,6 +4,7 @@ import { change, compileWeek, GOLD_SHARE, nextWeek, ownPulls, sharedParses, TYPI
 import { parseColor } from '../components/Gameplay';
 import { LoadError } from '../components/LoadError';
 import { Loading } from '../components/Loading';
+import { AskReport, day } from '../components/AskReport';
 import { ReportProblem } from '../components/ReportProblem';
 import { PlayerName } from '../components/Spend';
 import { NotSignedIn } from '../wcl/api';
@@ -12,7 +13,6 @@ import { addPersonalLogs, findGuild, knownGuilds, loadGuild, loadLogList, loadRo
 import './week.css';
 
 const text = (e: unknown) => String((e as Error).message ?? e);
-const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const ROLES: Record<Role, string> = { tank: 'Tank', healer: 'Healer', dps: 'Damage' };
 
 // ---------- Picking a guild ----------
@@ -97,7 +97,7 @@ export function WeekPage({ guildID, week }: { guildID: number; week?: string }) 
 
 function WeekReport({ guild, start, data, onData, onRefresh }: Loaded & { onData: (data: WeekData) => void; onRefresh: () => void }) {
   const week = useMemo(() => compileWeek(data.logs, data.details, data.only), [data]);
-  const [last, setLast] = useState<{ week?: Week; note: string }>({ note: 'Loading the week before, to show who went up or down…' });
+  const [last, setLast] = useState<{ week?: Week; data?: WeekData; note: string }>({ note: 'Loading the week before, to show who went up or down…' });
   const [compared, setCompared] = useState(comparedInAddress);
   const [search, setSearch] = useState('');
   const [members, setMembers] = useState<{ list?: Member[]; error?: string }>({});
@@ -116,7 +116,7 @@ function WeekReport({ guild, start, data, onData, onRefresh }: Loaded & { onData
     loadLogList(guild.id, before).then((list) => loadWeek(list, false, () => {})).then((old) => {
       if (!live) return;
       const { length } = old.failed;
-      setLast({ week: compileWeek(old.logs, old.details), note: !old.entries.length ? 'No logs the week before to compare with.'
+      setLast({ week: compileWeek(old.logs, old.details), data: old, note: !old.entries.length ? 'No logs the week before to compare with.'
         : `▲ and ▼ show the change since the week before.${length ? ` ${length} of its logs could not be read, so some changes may be off: ${old.failed[0]!.error}` : ''}` });
     }).catch((e) => live && setLast({ note: `Could not compare with the week before: ${text(e)}` }));
     return () => { live = false; };
@@ -211,6 +211,8 @@ function WeekReport({ guild, start, data, onData, onRefresh }: Loaded & { onData
           {absent.map((m) => <li key={m.id}><b>{m.name}</b> <span className="muted">is in the guild but in none of its logs this week.</span> {personalButton(m.name, m.id)}</li>)}
         </ul>
       )}
+
+      {!wanted && week.players.length > 0 && <AskReport shown={data} before={last.data} start={start} region={guild.region} compared={compared} onCompare={toggle} />}
 
       {!wanted && comparison}
 

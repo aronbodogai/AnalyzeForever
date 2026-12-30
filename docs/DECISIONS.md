@@ -2,6 +2,10 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-30:** Claude turns a question about the weekly report into a plan and the page works out the numbers, so an answer cannot hold an invented one. The cost is that only what the plan can express can be asked.
+- **2026-12-30, owner:** a scheduled Claude Code task with a fire URL reads the questions, not the Claude API, so there is no API key and no separate bill. The cost is about 15 seconds an answer and 30 new questions an hour for everyone together.
+- **2026-12-30, owner:** only asking needs Cloudflare Access; the rest of the site stays open. The Worker checks Access's token as well, so a wrong path in its settings turns asking off instead of opening it to everyone.
+- **2026-12-30:** players tied for the last place of a limited answer are all shown, and an average needs three bosses, as on the page.
 - **2026-12-30:** the weekly report (`#/week`) needs the visitor's own sign-in. One guild's week costs about 240 of an hour's 1,000 Warcraft Logs points, so a few visitors would use up the allowance everyone else reads reports with. The server does not run its questions. What was read is kept in the visitor's browser: a week for finished logs, 15 minutes for a log less than a day old.
 - **2026-12-30, owner:** the weekly report shows how each player moved since the week before, green with ▲ for up and red with ▼ for down. That week is read right after the one on screen, which costs as much again the first time and is then kept.
 - **2026-12-30:** the weekly score is 80% average best parse and 20% gold, and spending more counts as better, because it shows preparation. Gold is compared with the median raider of the same raid on as many pulls, or players who raid more would win on that alone. Bosses killed is shown beside the score, and players with fewer than three are hidden at first, since one lucky kill can top the list.

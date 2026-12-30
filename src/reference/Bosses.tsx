@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { calloutRulesFor, TURNED } from '../analysis/callouts';
 import { mechanicRulesFor, RULE_TEXT } from '../analysis/mechanicRules';
 import { CLASSES, opportunitiesFor, REACH, REACTION } from '../analysis/opportunities';
+import { RAIDS, raidOf } from '../analysis/raids';
 import { defaultAvoidable } from '../analysis/overview';
 import { abilityArt, bossPortrait, ROOMS } from '../replay/rooms';
 import { ABILITY_ICONS } from './abilityIcons';
@@ -9,9 +10,7 @@ import { findText, projectSource, referenceHref, slug, type ReferenceRoute, type
 import { BreadCrumbs, Filter, GameIcon, ReferenceFlag, ReferenceHeading, ReportHint, RuleRow, Search, Tile } from './ui';
 
 const ALL_RAIDS = 'All raids';
-const RAIDS = ['The Barrow Deeps', 'Hyjal Summit', 'Onyxia’s Lair'];
 type Room = (typeof ROOMS)[number];
-const raidOf = (room: Room) => room.key === 'onyxia' ? RAIDS[2]! : room.guide?.includes('/hyjal-summit/') ? RAIDS[1]! : RAIDS[0]!;
 
 const CALL_OUT = projectSource('src/analysis/callouts.ts');
 const CALL_OUT_CHECKS = projectSource('docs/callouts.md', 'Warcraft Logs checks');
@@ -106,7 +105,7 @@ export function Bosses({ route }: { route: ReferenceRoute }) {
 
     return <>
       <BreadCrumbs links={[{ text: 'Boss Mechanics', href: referenceHref(base) }]} title={room.name} />
-      <ReferenceHeading title={room.name} subtitle={raidOf(room)} route={current} src={bossPortrait(room)} />
+      <ReferenceHeading title={room.name} subtitle={raidOf(room.encounterID) ?? ""} route={current} src={bossPortrait(room)} />
       {shown && entry ? <div className="ref-split">
         <nav className="ref-panel ref-list ref-mechanics" aria-label="Abilities">
           <h2>Abilities</h2>
@@ -135,7 +134,7 @@ export function Bosses({ route }: { route: ReferenceRoute }) {
       <Filter label="Raids" value={raid} options={[ALL_RAIDS, ...RAIDS]} onChange={setRaid} /></div>
     {(() => {
       const results = RAIDS.filter((group) => raid === ALL_RAIDS || raid === group).flatMap((group) => {
-        const rooms = ROOMS.filter((item) => raidOf(item) === group).flatMap((item) => {
+        const rooms = ROOMS.filter((item) => raidOf(item.encounterID) === group).flatMap((item) => {
           const abilities = bossRules(item, route.version);
           const names = abilities.map((ability) => abilityName(ability.name));
           if (!findText([item.name, group, ...names, ...abilities.flatMap((ability) => ability.rules.map((rule) => rule.text))], query)) return [];

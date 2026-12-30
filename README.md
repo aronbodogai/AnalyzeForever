@@ -52,7 +52,8 @@ npm run check      # types, tests, build, licence list, secret scan
    A link can open one rule for one game version.
 8. **Weekly Report** - every raid a guild logged in a week, per player: best parse on each boss, gold spent on consumables, and one
    score. Tick players to compare them side by side. Open a guild with a link to it, one of its logs or a member. It always
-   needs a sign-in. The rules are under Shared Rules in the Analysis Reference.
+   needs a sign-in. The rules are under Shared Rules in the Analysis Reference. People let in by Cloudflare Access can ask
+   questions about the raids in their own words (`docs/ask.md`).
 
 ## Documentation
 
@@ -60,6 +61,7 @@ npm run check      # types, tests, build, licence list, secret scan
 * `docs/callouts.md` - what the replay calls out (mistakes, missed opportunities and cooldowns), per boss, and how to add to it.
 * `docs/game-versions.md` - how a pull is matched to the guides of its patch, and what to do when a patch comes out.
 * `docs/discord-bot.md` - the Discord bot that starts Claude on reports: how it works, setup and local runs.
+* `docs/ask.md` - questions about the weekly report: how an answer is made, who may ask, setup.
 * `docs/live-logging.md` - following a log while it is uploaded: the refresh button, Warcraft Logs' limits, and what is not built.
 * `docs/NON_FUNCTIONAL_REQUIREMENTS.md` - requirements; `docs/DECISIONS.md` - trade-offs, with dates.
 * `docs/design.md` - colors, type and layout.
@@ -122,6 +124,7 @@ such endpoint and always needs a sign-in.
 * `src/analysis/overview.ts` - overview rows, damage sources, boss cast timeline.
 * `src/analysis/pullList.ts` - which pulls are listed, and which are new after a refresh.
 * `src/analysis/week.ts` - the weekly report: logs of the same raid, best parses, gold and the score; `src/wcl/week.ts` reads and keeps the logs.
+* `src/analysis/ask.ts` - answers to questions about the weekly report, from the plan in `src/analysis/askPlan.ts`.
 * `src/analysis/preparation.ts` - role groups, consumable and raid buff sorting, enchant checks.
 * `src/analysis/raidBuffs.ts` - who had which raid buff at the pull, from the buff events.
 * `src/components/Preparation.tsx` - the Preparation tab.
