@@ -42,7 +42,7 @@ questions a minute. `/api/plan` is outside Access, because the task cannot sign 
 4. Open the task "Analyze forever questions" at https://claude.ai/code/routines and choose **Edit**. Next to **Trigger**
    add **API**, generate the token and copy it: it is shown only once. The **Fire URL** is next to it. The task has no
    repository and no connectors, uses Haiku on Low effort, and runs in the "analyzeforever" environment, which may reach this site.
-5. Store the four values, then deploy:
+5. Store the four values. The last two can be set first: then signing in works, and asking says that Claude is not connected yet.
 
    ```
    npx wrangler secret put CLAUDE_ASK_URL

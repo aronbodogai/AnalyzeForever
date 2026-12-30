@@ -48,8 +48,8 @@ export interface WeekDetail {
 // ---------- The week ----------
 
 const WEEK = 7 * 86_400_000;
-/** A weekly reset of each region: Tuesday 15:00 UTC in the Americas, Wednesday 04:00 UTC elsewhere. */
-const RESET = { us: Date.UTC(2026, 11, 22, 15), other: Date.UTC(2026, 11, 23, 4) };
+/** A weekly reset of each region. */
+export const RESET = { us: Date.UTC(2026, 11, 22, 15), other: Date.UTC(2026, 11, 23, 4) };
 
 /** Start of the raid week a moment falls in. */
 export function weekStart(at: number, region?: string): number {

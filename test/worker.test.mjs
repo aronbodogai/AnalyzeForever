@@ -11,7 +11,7 @@ const ORIGIN = 'https://analyzeforever.aroncreates.com';
 const TEAM = 'https://team.cloudflareaccess.com';
 const { privateKey, publicKey } = await generateKeyPair('RS256');
 const stranger = await generateKeyPair('RS256');
-let mf, bare, open, calls, human, discordStatus, wcl, claude, address = 0;
+let mf, bare, open, gated, calls, human, discordStatus, wcl, claude, address = 0;
 
 function outside(request) {
   const url = new URL(request.url);
@@ -61,10 +61,11 @@ before(async () => {
   }));
   mf = make({ TURNSTILE_SECRET: 'test', DISCORD_WEBHOOK_URL: 'https://discord.test/hook', WCL_CLIENT_ID: 'id', WCL_CLIENT_SECRET: 'test', CLAUDE_ASK_URL: 'https://claude.test/fire', CLAUDE_ASK_TOKEN: 'ask-token', ACCESS_TEAM: 'team', ACCESS_AUD: 'aud', ASK_LOCAL: '1' });
   bare = make({});
+  gated = make({ ACCESS_TEAM: 'team', ACCESS_AUD: 'aud' });
   open = make({ CLAUDE_ASK_URL: 'https://claude.test/fire', CLAUDE_ASK_TOKEN: 'ask-token', ASK_LOCAL: '1' });
-  await Promise.all([mf.ready, bare.ready, open.ready]);
+  await Promise.all([mf.ready, bare.ready, open.ready, gated.ready]);
 });
-after(() => Promise.all([mf?.dispose(), bare?.dispose(), open?.dispose()]));
+after(() => Promise.all([mf?.dispose(), bare?.dispose(), open?.dispose(), gated?.dispose()]));
 beforeEach(() => {
   calls = [];
   human = { success: true, action: 'report', hostname: new URL(ORIGIN).hostname };
@@ -276,9 +277,15 @@ test('a question without a valid Access token never reaches Claude', async () =>
   assert.deepEqual(calls, []);
 });
 
-test('questions are off without their task, and open locally with ASK_LOCAL', async () => {
+test('questions are off without Access, and open locally with ASK_LOCAL', async () => {
   assert.equal((await askWeek(QUESTION, { to: bare })).status, 503);
   assert.equal((await askWeek(QUESTION, { to: open })).status, 200);
+});
+
+test('Access is checked before the task is connected', async () => {
+  assert.equal((await askWeek(QUESTION, { to: gated })).status, 401);
+  assert.equal((await askWeek(QUESTION, { to: gated, jwt: await token({ audience: 'other' }) })).status, 401);
+  assert.equal((await askWeek(QUESTION, { to: gated, jwt: await token() })).status, 503);
 });
 
 test('signing in returns to the weekly report and nowhere else', async () => {
