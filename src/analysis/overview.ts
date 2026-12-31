@@ -29,7 +29,7 @@ export type ConsumableKind = 'combat' | 'healing' | 'healthstone' | null;
 
 /**
  * The Preparation tab's kinds (useKind), so both tabs count the same uses: potions and runes are
- * combat consumables; mana gems, explosives and healthstones are not potions.
+ * combat consumables; mana gems, explosives, mage scrolls and healthstones are not potions.
  * `name` is the ability's name as the log gives it ("Restore Mana"), not the item's.
  */
 export function classifyConsumable(name: string, spell?: number): ConsumableKind {

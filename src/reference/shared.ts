@@ -54,13 +54,13 @@ const bossSpells = (...names: string[]) => names.map((name) => linkSpells(name, 
 /** What the entries of LASTS_ITEM are called on the page. The others go by their own name. */
 const LASTING: Record<string, string> = {
   zanza: '[[Spirit of Zanza]] and the other Zanza potions', 'juju-might': '[[Juju Might]]', 'juju-power': '[[Juju Power]]',
-  firewater: '[[Winterfall Firewater]]', scroll: 'scrolls', growth: '[[Elixir of Giant Growth]]',
+  firewater: '[[Winterfall Firewater]]', scroll: 'stat scrolls', growth: '[[Elixir of Giant Growth]]',
 };
 /** One line for each length of time, the longest first. */
 function durationLines(): string {
   const byTime = new Map<number, string[]>();
   for (const [ms, what] of [
-    [LASTS.flask!, 'flasks'], [BUFF_LASTS, 'elixirs and other buffs'], [WEAPON_LASTS, 'other [weapon oils and stones](../items/weapon-buffs.md)'], [LASTS.food!, '[food](../items/well-fed.md)'],
+    [LASTS.flask!, 'flasks'], [BUFF_LASTS, 'elixirs, mage scrolls and other buffs'], [WEAPON_LASTS, 'other [weapon oils and stones](../items/weapon-buffs.md)'], [LASTS.food!, '[food](../items/well-fed.md)'],
     ...Object.entries(LASTS_ITEM).map(([key, ms]) => [ms, LASTING[key] ?? `[[${key}]]`] as const),
   ] as const) byTime.set(ms, [...(byTime.get(ms) ?? []), what]);
   return [...byTime].sort(([a], [b]) => b - a).map(([ms, what]) => `- ${timeText(ms)}: ${what.join(', ')}`).join('\n');

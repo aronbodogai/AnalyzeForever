@@ -190,6 +190,7 @@ export const ITEMS: Item[] = [
   I('arthas', 'Gift of Arthas', 'extra', 'Enemies that hit you take more damage.', /^gift of arthas$/i, 'inv_potion_28'),
   I('zanza', 'Zanza', 'extra', 'Zandalar potion.', /of zanza$/i),
   I('scroll', 'Scroll', 'extra', 'Scroll buff.', /^(strength|agility|intellect|spirit|stamina|protection)$/i, 'inv_scroll_02'),
+  I('familiar', 'Familiar scroll', 'extra', 'Mages only. A rat, frog or cat follows them for 1 hour and adds 2, 6 or 12 Intellect.', /^(rat|frog|cat) familiar$/i, 'inv_pet_cats_bombaycat'),
   I('purging', 'Potion of Elemental Purging', 'potion', '+105 spell damage against Elementals for 5 minutes.', /^potion of elemental purging$/i),
   I('beast-slaying', 'Potion of Beast Slaying', 'potion', '+180 attack power against Beasts for 5 minutes.', /^potion of beast slaying$/i),
   I('demon-slaying', 'Potion of Demon Slaying', 'potion', '+180 attack power against Demons for 5 minutes.', /^potion of demon ?slaying$/i),
@@ -240,7 +241,26 @@ const TEMP_ENCHANT: Record<number, { name: string; icon?: string }> = {
   2629: { name: 'Brilliant Mana Oil', icon: 'inv_potion_100' },
   2684: { name: 'Consecrated Sharpening Stone' },
   2685: { name: 'Blessed Wizard Oil' },
+  // Mage scrolls. Enchant numbers from each spell's own Wowhead page (WoW: Forever).
+  8698: { name: 'Scroll of Imbue Chillknife' },
+  8700: { name: 'Scroll of Imbue Lesser Flame' },
+  8706: { name: 'Scroll of Imbue Baleflame' },
+  8707: { name: 'Scroll of Imbue Spark' },
+  8708: { name: 'Scroll of Imbue Striking' },
+  8709: { name: 'Scroll of Imbue Frost' },
+  8710: { name: 'Scroll of Imbue Iceknife' },
+  8711: { name: 'Scroll of Imbue Accuracy' },
+  8712: { name: 'Scroll of Imbue Quickening' },
+  8713: { name: 'Scroll of Imbue Flame' },
+  8714: { name: 'Scroll of Imbue Balefrost' },
+  8715: { name: 'Scroll of Imbue Manablade' },
+  8716: { name: 'Scroll of Imbue Greater Flame' },
+  8717: { name: 'Scroll of Imbue Greater Frost' },
+  8718: { name: 'Scroll of Imbue Precision' },
 };
+
+/** A mage's scroll that enchants the weapon for an hour. */
+export const isImbue = (name: string) => name.startsWith('Scroll of Imbue ');
 
 export interface WeaponBuff {
   slot: number;
@@ -271,7 +291,7 @@ export function weaponBuff(g: GearItem): WeaponBuff | null {
 }
 
 // ---------- Potions, runes and explosives used in the pull ----------
-export type UseKind = 'potion' | 'healing' | 'rune' | 'explosive' | 'gem';
+export type UseKind = 'potion' | 'healing' | 'rune' | 'explosive' | 'gem' | 'scroll';
 
 /** Cast spell ID -> the item, where the spell name hides which rank was used. */
 export const USE_ITEM: Record<number, string> = {
@@ -293,8 +313,11 @@ export const USE_ITEM: Record<number, string> = {
   6613: 'Great Rage Potion',
 };
 
-/** Items a player conjures for free: they cost nothing at the auction house. */
-export const isConjured = (name: string) => /healthstone|^replenish mana$|^mana (ruby|citrine|jade|agate)$/i.test(name);
+/** Robe of the Archmage's own use. The log calls it "Replenish Mana", like a mana gem. */
+export const ARCHMAGE_ROBE = 18385;
+
+/** Mage scrolls cast in a fight. Their logged names do not say scroll: Minor Evocation, Polymorph (Odd Melon), Rebuke Elemental, Confuse Beast. */
+const SCROLL_SPELLS = new Set([434851, 434754, 1302301, 1309788]);
 
 /**
  * Consumables the log shows only by the damage they do: no buff, no cast. `every` is the
@@ -316,7 +339,9 @@ export function usesFromDamage(times: number[], every: number): number[] {
 
 export function useKind(name: string, spell?: number): UseKind | null {
   if (spell !== undefined && POTION_SPELLS.has(spell)) return 'potion';
+  if (spell !== undefined && SCROLL_SPELLS.has(spell)) return 'scroll';
   if (/\btrap\b|\(rank \d+\)$/i.test(name)) return null; // Explosive Trap and other spells
+  if (spell === ARCHMAGE_ROBE) return null;
   if (/healthstone|heal(ing)? potion|discolored healing|healing draught|^restore health$|whipper root|night dragon's breath|tea with sugar/i.test(name)) return 'healing';
   if (/^(demonic|dark) rune$/i.test(name)) return 'rune';
   if (/sapper|dynamite|bomb|grenade|explosive|cryoblast|holy water/i.test(name)) return 'explosive';
@@ -855,7 +880,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
       else if (n.column === 'flask') ok = cells.flask.owned.length > 0;
       // One drunk in the pull is there by the item's name, one from before it by the buff.
       else if (n.column === 'potion' && n.items) ok = cells.potion.owned.some((o) => o.label === n.label);
-      // A healthstone, rune, gem or bomb is no potion.
+      // A healthstone, rune, gem, bomb or mage scroll is no potion.
       else if (n.column === 'potion') ok = cells.potion.owned.some((o) => !o.uses || o.uses.some((u) => u.kind === 'potion'));
       else ok = (n.items ?? []).some((k) => ownedKeys.has(k));
       if (!ok) cells[n.column].missing.push(n);
@@ -868,7 +893,7 @@ export function buildPreparation(report: Report, data: FightData, players: Playe
     const need = (column: Column) => needs.find((n) => n.column === column && !n.optional) ?? needs.find((n) => n.column === column);
     const flasks = need('flask')?.items, stats = need('food')?.stats, weapons = need('weapon')?.items;
     for (const o of cells.flask.owned) if (flasks && !flasks.includes(o.item.key)) o.offRole = true;
-    for (const o of cells.weapon.owned) if (weapons && !weapons.includes(o.label)) o.offRole = true;
+    for (const o of cells.weapon.owned) if (weapons && !weapons.includes(o.label) && !isImbue(o.label)) o.offRole = true;
     for (const o of cells.food.owned) {
       const fed = o.item.key === 'well-fed' ? WELL_FED[o.aura?.ability ?? 0] : undefined;
       if (stats && fed && !stats.includes(fed.stat)) o.offRole = true;

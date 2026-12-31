@@ -13,14 +13,15 @@ Sources: [AnalyzeForever rule](../../src/analysis/preparation.ts), [AnalyzeForev
 
 ## What counts as a combat potion
 
-A mana, damage or protection potion drunk in the pull or just before it. A Healthstone, rune, mana gem or bomb is
-listed too, but does not count as one.
+A mana, damage or protection potion drunk in the pull or just before it. A Healthstone, rune, mana gem, bomb or
+mage scroll, such as [[Scroll of Minor Evocation]], is listed too, but does not count as one.
 
 Sources: [AnalyzeForever rule](../../src/analysis/preparation.ts)
 
 ## Generic or misleading names
 
 Use the logged spell to identify protection potions, [[Thistle Tea]] and other consumables whose names hide the item.
-Item spell data was cross-checked against six reports.
+Item spell data was cross-checked against six reports. [[Robe of the Archmage]] restores mana under the same logged name as
+a mana gem, and is not counted as one.
 
 Sources: [AnalyzeForever rule](../../src/analysis/preparation.ts), [AnalyzeForever decisions](../../docs/DECISIONS.md), [Wowhead](https://www.wowhead.com/forever/guide/consumables-elixirs-stacking-overview-guide)

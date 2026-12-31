@@ -8,7 +8,7 @@ import { build } from 'esbuild';
 
 const bundle = await build({
   stdin: {
-    contents: `export * from './src/wcl/api'; export { buildGameplay } from './src/analysis/gameplay';
+    contents: `export * from './src/wcl/api'; export { buildGameplay } from './src/analysis/gameplay'; export { buildRotation } from './src/analysis/rotation';
       export { buildPreparation, itemForAura, useKind } from './src/analysis/preparation';
       export { consumableAbilities, itemsSpent } from './src/analysis/spend'; export { buildOverview, defaultAvoidable } from './src/analysis/overview';
       export { positionAt, prepareReplay } from './src/analysis/replay'; export { buildAddFocus, waveOutcome } from './src/analysis/adds'; export { findCallouts, noteAt } from './src/analysis/callouts';
@@ -302,6 +302,8 @@ test('consumables whose logged name does not say so', async () => {
   for (const [name, id] of [['Restore Energy', 9512], ['Resistance', 11364], ['Great Rage', 6613], ['Fire Shield', 11350]]) assert.equal(m.useKind(name, id), 'potion', name);
   // Crafting and shield spikes are not explosives.
   assert.deepEqual([m.useKind('Smelt Thorium'), m.useKind('Thorium Shield Spike'), m.useKind('Thorium Grenade')], [null, null, 'explosive']);
+  // A mage's scroll is not a potion, and the real Polymorph is not a scroll.
+  assert.deepEqual([m.useKind('Minor Evocation', 434851), m.useKind('Polymorph', 434754), m.useKind('Polymorph', 118)], ['scroll', 'scroll', null]);
 });
 
 test('Anara Chillwind: a raid with adds, deaths and pulses', async () => {
@@ -414,6 +416,28 @@ test('The Wild King: Preparation and Overview count the same potion and rune use
   assert.equal(prep.length, 16);
   // Mana gems and a grenade alone are not a potion.
   assert.ok(m.buildOverview(report, data, new Set()).every((r) => r.combatPotions.every((u) => !/mana (ruby|citrine)|grenade/i.test(u.name))));
+});
+
+test("a mage's cat familiar and Cryoblast scrolls are counted", async () => {
+  const { m, report, data, players } = await open('ZY1vBVjgG3AhNX4z-42');
+  const cat = data.events.filter((e) => e.abilityID === 1302303);
+  assert.deepEqual(cat.map((e) => e.type), ['removebuff']);
+  assert.ok(m.consumableAbilities(report).includes(1302303));
+  const row = m.buildPreparation(report, data, players).rows.find((r) => r.id === cat[0].targetID);
+  assert.equal(row.className, 'Mage');
+  assert.deepEqual(row.cells.extra.owned.map((o) => [o.label, o.itemID]), [['Scroll of Cat Familiar', 277493]]);
+});
+
+test('Robe of the Archmage is not a mana gem', async () => {
+  const { m, report, data, players } = await open('aR7ncD4gzVYhrktF-53');
+  const both = data.events.filter((e) => e.type === 'cast' && [10058, 18385].includes(e.abilityID));
+  assert.deepEqual(both.map((e) => e.abilityID).sort(), [10058, 18385]);
+  assert.equal(new Set(both.map((e) => e.sourceID)).size, 1);
+  const row = m.buildPreparation(report, data, players).rows.find((r) => r.id === both[0].sourceID);
+  assert.deepEqual(row.cells.potion.owned.filter((o) => o.uses?.some((u) => u.kind === 'gem')).map((o) => [o.label, o.uses.length]), [['Mana Ruby', 1]]);
+  const player = m.buildGameplay(report, data, players).rows.find((r) => r.id === row.id);
+  const reference = { abilities: [], auras: [], cooldowns: [{ name: 'Mana gem', spell: 10058, logged: ['Replenish Mana'], at: [] }] };
+  assert.equal(m.buildRotation(report, data, player, Infinity, reference).cooldowns[0].used.length, 1);
 });
 
 test('analysis code reads no storage, network, page or clock', () => {

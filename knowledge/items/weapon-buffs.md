@@ -22,6 +22,13 @@ we do not know the buff, its text can still tell: "Sharpened +8" is a [[Dense Sh
 
 Sources: [AnalyzeForever rule](../../src/analysis/preparation.ts)
 
+## Mage scrolls
+
+A mage can imbue a weapon with a scroll, such as [[Scroll of Imbue Precision]], for 1 hour. It is shown by the scroll's
+name. It does not count as the oil a mage should have.
+
+Sources: [AnalyzeForever rule](../../src/analysis/preparation.ts), [Wowhead](https://www.wowhead.com/forever/item=277502)
+
 ## How many are counted as spent
 
 An oil or stone lasts {{weaponLasts}} ([[Consecrated Sharpening Stone]] {{stoneLasts}}, [[Blessed Wizard Oil]]

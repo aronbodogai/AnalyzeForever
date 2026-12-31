@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 
 const bundle = await build({
   stdin: {
-    contents: `export { readBook } from './src/wcl/prices'; export { itemsSpent, priceSpending, priceOfOne } from './src/analysis/spend';
+    contents: `export { readBook } from './src/wcl/prices'; export { consumableAbilities, itemsSpent, priceSpending, priceOfOne } from './src/analysis/spend';
       export { BOUND, extraEffort } from './src/analysis/bound'; export { ENCHANT_SOURCE, PART_NAME } from './src/analysis/gearEnchants';
       export { enchantSource, gearValues, usualPull } from './src/analysis/gearValue';`,
     resolveDir: process.cwd(), loader: 'ts',
@@ -70,6 +70,41 @@ test('a flask kept over two bosses is shown on both and paid for on the first', 
   assert.deepEqual(s.bosses.map((b) => [b.copper, b.items.map((l) => [l.count, l.kept])]), [[100, [[1, 0]]], [0, [[0, 1]]], [0, []]]);
   assert.deepEqual(s.items[0].uses, [{ player: 1, fight: 1 }, { player: 1, fight: 2, from: 1 }]);
   assert.equal(s.copper, 100);
+});
+
+test('mana gems are counted, cost nothing and are not mistaken for the robe', async () => {
+  const r = report([pull(1, 10, 100_000), pull(2, 20, 300_000)]);
+  // The log gives every gem, and Robe of the Archmage (18385), the same name.
+  for (const id of [10058, 10057, 10052, 5405, 18385]) r.abilities[id] = { gameID: id, name: 'Replenish Mana', icon: '' };
+  r.abilities[11732] = { gameID: 11732, name: 'Major Healthstone', icon: '' };
+  const use = (abilityGameID, timestamp) => ({ type: 'cast', timestamp, sourceID: 1, targetID: 1, abilityGameID });
+  assert.deepEqual(m.consumableAbilities(r).sort((a, b) => a - b), [5405, 10052, 10057, 10058, 17628]);
+  const events = [use(10058, 110_000), use(10057, 150_000), use(18385, 120_000), use(11732, 130_000), use(10058, 310_000), use(10052, 320_000), use(5405, 330_000), use(10058, 200_000)];
+  const items = m.itemsSpent(r, [], events);
+  assert.deepEqual(items.map((s) => [s.name, s.itemID, s.fight, s.kind]), [
+    ['Mana Ruby', 8008, 1, 'gem'], ['Mana Citrine', 8007, 1, 'gem'], ['Mana Ruby', 8008, 2, 'gem'], ['Mana Jade', 5513, 2, 'gem'], ['Mana Agate', 5514, 2, 'gem'],
+  ]);
+  // Even a price by mistake is not used, and nothing is flagged as missing one.
+  const s = await m.priceSpending(r, items, book({ 8008: [null, [80, 100], null] }));
+  assert.deepEqual([s.copper, s.players[0].copper, s.players[0].unpriced], [0, 0, 0]);
+  assert.deepEqual(s.items.map((l) => [l.name, l.count, l.each]), [['Mana Ruby', 2, undefined], ['Mana Citrine', 1, undefined], ['Mana Jade', 1, undefined], ['Mana Agate', 1, undefined]]);
+});
+
+test('scrolls only mages can read have their own group', () => {
+  const r = report([pull(1, 10, 100_000), pull(2, 20, 300_000), pull(3, 30, 500_000)]);
+  const names = { 1302303: 'Cat Familiar', 1302285: 'Frog Familiar', 1302309: 'Greater Cryoblast', 434851: 'Minor Evocation', 118: 'Polymorph', 434754: 'Polymorph' };
+  for (const [id, name] of Object.entries(names)) r.abilities[id] = { gameID: +id, name, icon: '' };
+  assert.deepEqual(m.consumableAbilities(r).sort((a, b) => a - b), [17628, 434754, 434851, 1302285, 1302303, 1302309]);
+  const event = (abilityGameID, type, timestamp) => ({ type, timestamp, sourceID: 1, targetID: 1, abilityGameID });
+  const armed = (fight, timestamp, temporaryEnchant) => ({ timestamp, fight, sourceID: 1, auras: [], gear: [{ id: 1, slot: 15, quality: 3, itemLevel: 60, temporaryEnchant }] });
+  // The cat only shows when it goes away, in pull 2. The imbue stays on for an hour, the oil after it is a new item.
+  const items = m.itemsSpent(r, [armed(1, 100_000, 8718), armed(2, 300_000, 8718), armed(3, 500_000, 2627)],
+    [event(1302303, 'removebuff', 320_000), event(1302309, 'cast', 110_000), event(434851, 'cast', 120_000), event(118, 'cast', 125_000)]);
+  assert.deepEqual(items.map((s) => [s.name, s.itemID, s.fight, s.kind]), [
+    ['Scroll of Cat Familiar', 277493, 2, 'scroll'], ['Scroll of Greater Cryoblast', 277499, 1, 'scroll'], ['Scroll of Minor Evocation', 213564, 1, 'scroll'],
+    ['Scroll of Imbue Precision', 277502, 1, 'scroll'], ['Wizard Oil', 20750, 3, 'weapon'],
+  ]);
+  assert.deepEqual(items[3].kept, [2]);
 });
 
 test('buffs the log lists again are not used again', () => {

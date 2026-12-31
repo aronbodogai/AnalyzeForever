@@ -5,7 +5,7 @@ const OTHER_ITEMS: Record<string, readonly [id: number, icon: string]> = {
   'Snickerfang Jowl': [8391, 'inv_misc_food_16'], 'Blasted Boar Lung': [8392, 'inv_misc_organ_06'], 'Scorpok Pincer': [8393, 'inv_misc_birdbeck_02'],
   'Basilisk Brain': [8394, 'inv_misc_organ_03'], 'Vulture Gizzard': [8396, 'inv_misc_organ_05'],
   "Winterfall E'ko": [12431, 'inv_stone_01'], "Frostmaul E'ko": [12436, 'inv_stone_01'], "Cache of Mau'ari": [12384, 'inv_jewelry_necklace_09'],
-  'Zandalar Honor Token': [19858, 'inv_misc_coin_08'], 'Necrotic Rune': [22484, 'inv_stone_02'],
+  'Zandalar Honor Token': [19858, 'inv_misc_coin_08'], 'Necrotic Rune': [22484, 'inv_stone_02'], 'Robe of the Archmage': [14152, 'inv_chest_cloth_38'],
 };
 
 const LINKED: Record<string, readonly [id: number, icon: string]> = {

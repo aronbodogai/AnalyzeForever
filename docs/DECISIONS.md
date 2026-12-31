@@ -2,6 +2,8 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-31, owner:** scrolls only mages can read (familiars, weapon imbues, Cryoblast, Minor Evocation) are counted in their own group, "Mage scrolls". Greater Cryoblast moved there from the explosives. A familiar is counted only when its buff shows in a fight: Warcraft Logs drops events between fights and does not list the buff at the pull, so some are missed. We do not guess the pull from the pet's name alone.
+- **2026-12-31, owner:** mana gems are counted in "Consumables spent", at no cost, in their own group. They were left out because they are free, which made it look as if mages had not used them. They still do not count as a combat potion. Robe of the Archmage (spell 18385) is logged as "Replenish Mana" too, so it is told apart by its spell ID.
 - **2026-12-30:** Claude turns a question about the weekly report into a plan and the page works out the numbers, so an answer cannot hold an invented one. The cost is that only what the plan can express can be asked.
 - **2026-12-30, owner:** a scheduled Claude Code task with a fire URL reads the questions, not the Claude API, so there is no API key and no separate bill. The cost is about 15 seconds an answer and 30 new questions an hour for everyone together.
 - **2026-12-30, owner:** only asking needs Cloudflare Access; the rest of the site stays open. The Worker checks Access's token as well, so a wrong path in its settings turns asking off instead of opening it to everyone.

@@ -1,5 +1,6 @@
 import type { FightData, Report } from '../types';
 import { baseName, fillsTime, isMissileTick, merge, NOT_CASTS, type GameplayRow, type Span } from './gameplay';
+import { ARCHMAGE_ROBE } from './preparation';
 import type { ReferenceAbility, ReferenceAura, ReferenceCooldown, RotationReference } from './rotationReference';
 
 export interface AbilityUse extends Partial<ReferenceAbility> {
@@ -92,7 +93,7 @@ export function buildRotation(report: Report, data: FightData, row: GameplayRow,
     }
     if (e.sourceID !== row.id) continue;
     const name = baseName(report.abilities[e.abilityID]?.name ?? 'Unknown');
-    if (e.type === 'cast' && !NOT_CASTS.has(e.abilityID) && !ticks(name, e.t)) {
+    if (e.type === 'cast' && !NOT_CASTS.has(e.abilityID) && e.abilityID !== ARCHMAGE_ROBE && !ticks(name, e.t)) {
       const entry = casts.get(name) ?? { spell: e.abilityID, times: [] };
       entry.times.push(e.t);
       casts.set(name, entry);
