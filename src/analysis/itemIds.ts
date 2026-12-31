@@ -178,6 +178,9 @@ export const ITEM_BY_SPELL: Record<number, number> = {
   28891: 23122, // Consecrated Sharpening Stone
   28898: 23123, // Blessed Wizard Oil
   434752: 213548, // Scroll of Liminal Passage
+  434754: 213550, // Scroll of Polymorph: Odd Melon
+  434851: 213564, // Scroll of Minor Evocation
+  440212: 217495, // Scroll of Cryoblast
   450105: 223912, // 
   450106: 223913, // 
   450107: 223914, // 
@@ -246,10 +249,30 @@ export const ITEM_BY_SPELL: Record<number, number> = {
   1293742: 274275, // Flask of Natural Precision
   1293743: 274276, // Flask of Natural Swiftness
   1294913: 274712, // Potion of Experience - Level 60
+  1295720: 274947, // Scroll of Imbue Lesser Flame
+  1296202: 275069, // Scroll of Rat Familiar
+  1296225: 275067, // Scroll of Imbue Chillknife
+  1302217: 277486, // Scroll of Imbue Striking
+  1302219: 277487, // Scroll of Imbue Baleflame
+  1302227: 277489, // Scroll of Imbue Spark
+  1302283: 277485, // Scroll of Imbue Frost
+  1302284: 277488, // Scroll of Imbue Iceknife
+  1302285: 277483, // Scroll of Frog Familiar
   1302286: 217496, // Scroll of the Blade
   1302293: 277490, // Scroll of the Saber
   1302294: 277504, // Scroll of Wit
+  1302301: 277491, // Scroll of Rebuke Elemental
+  1302303: 277493, // Scroll of Cat Familiar
+  1302304: 277497, // Scroll of Imbue Flame
+  1302305: 277496, // Scroll of Imbue Balefrost
+  1302306: 277494, // Scroll of Imbue Accuracy
+  1302307: 277495, // Scroll of Imbue Quickening
+  1302308: 277498, // Scroll of Imbue Manablade
   1302309: 277499, // Scroll of Greater Cryoblast
+  1302310: 277502, // Scroll of Imbue Precision
+  1302311: 277500, // Scroll of Imbue Greater Flame
+  1302312: 277501, // Scroll of Imbue Greater Frost
+  1309788: 277484, // Scroll of Confuse Beast
   1310077: 21546, // Elixir of Holy Power
   1310655: 281234, // Potion of Winterspring Shrouding
 };
@@ -446,16 +469,39 @@ export const ITEM_BY_NAME: Record<string, number> = {
   "Scroll of Agility II": 1477,
   "Scroll of Agility III": 4425,
   "Scroll of Agility IV": 10309,
+  "Scroll of Cat Familiar": 277493,
+  "Scroll of Confuse Beast": 277484,
+  "Scroll of Cryoblast": 217495,
+  "Scroll of Frog Familiar": 277483,
   "Scroll of Greater Cryoblast": 277499,
+  "Scroll of Imbue Accuracy": 277494,
+  "Scroll of Imbue Baleflame": 277487,
+  "Scroll of Imbue Balefrost": 277496,
+  "Scroll of Imbue Chillknife": 275067,
+  "Scroll of Imbue Flame": 277497,
+  "Scroll of Imbue Frost": 277485,
+  "Scroll of Imbue Greater Flame": 277500,
+  "Scroll of Imbue Greater Frost": 277501,
+  "Scroll of Imbue Iceknife": 277488,
+  "Scroll of Imbue Lesser Flame": 274947,
+  "Scroll of Imbue Manablade": 277498,
+  "Scroll of Imbue Precision": 277502,
+  "Scroll of Imbue Quickening": 277495,
+  "Scroll of Imbue Spark": 277489,
+  "Scroll of Imbue Striking": 277486,
   "Scroll of Intellect": 955,
   "Scroll of Intellect II": 2290,
   "Scroll of Intellect III": 4419,
   "Scroll of Intellect IV": 10308,
   "Scroll of Liminal Passage": 213548,
+  "Scroll of Minor Evocation": 213564,
+  "Scroll of Polymorph: Odd Melon": 213550,
   "Scroll of Protection": 3013,
   "Scroll of Protection II": 1478,
   "Scroll of Protection III": 4421,
   "Scroll of Protection IV": 10305,
+  "Scroll of Rat Familiar": 275069,
+  "Scroll of Rebuke Elemental": 277491,
   "Scroll of Spirit": 1181,
   "Scroll of Spirit II": 1712,
   "Scroll of Spirit III": 4424,
@@ -680,6 +726,9 @@ export const ITEM_ICON: Record<number, string> = {
   23122: "inv_stone_sharpeningstone_02",
   23123: "inv_potion_26",
   213548: "inv_10_inscription2_repcontracts_scroll_02_uprez_color3",
+  213550: "inv_10_inscription2_repcontracts_scroll_02_uprez_color4",
+  213564: "inv_10_inscription2_repcontracts_scroll_02_uprez_color3",
+  217495: "inv_10_inscription2_repcontracts_scroll_02_uprez",
   217496: "inv_10_inscription2_repcontracts_scroll_02_uprez_color5",
   223912: "inv_potion_10",
   223913: "inv_alchemy_potion_05",
@@ -751,8 +800,28 @@ export const ITEM_ICON: Record<number, string> = {
   274275: "inv_potionc_3",
   274276: "inv_potionc_4",
   274712: "inv_potion_112",
+  274947: "inv_10_inscription2_repcontracts_scroll_02_uprez_color2",
+  275067: "inv_10_inscription2_repcontracts_scroll_02_uprez",
+  275069: "inv_10_inscription2_repcontracts_scroll_02_uprez_color1",
+  277483: "inv_10_inscription2_repcontracts_scroll_02_uprez_color1",
+  277484: "inv_10_inscription2_repcontracts_scroll_02_uprez_color4",
+  277485: "inv_10_inscription2_repcontracts_scroll_02_uprez",
+  277486: "inv_10_inscription2_repcontracts_scroll_02_uprez_color4",
+  277487: "inv_10_inscription2_repcontracts_scroll_02_uprez_color2",
+  277488: "inv_10_inscription2_repcontracts_scroll_02_uprez",
+  277489: "inv_10_inscription2_repcontracts_scroll_02_uprez_color2",
   277490: "inv_10_inscription2_repcontracts_scroll_02_uprez_color5",
+  277491: "inv_10_inscription2_repcontracts_scroll_02_uprez_color4",
+  277493: "inv_10_inscription2_repcontracts_scroll_02_uprez_color1",
+  277494: "inv_10_inscription2_repcontracts_scroll_02_uprez_color4",
+  277495: "inv_10_inscription2_repcontracts_scroll_02_uprez_color4",
+  277496: "inv_10_inscription2_repcontracts_scroll_02_uprez",
+  277497: "inv_10_inscription2_repcontracts_scroll_02_uprez_color2",
+  277498: "inv_10_inscription2_repcontracts_scroll_02_uprez_color4",
   277499: "inv_10_inscription2_repcontracts_scroll_02_uprez",
+  277500: "inv_10_inscription2_repcontracts_scroll_02_uprez_color2",
+  277501: "inv_10_inscription2_repcontracts_scroll_02_uprez",
+  277502: "inv_10_inscription2_repcontracts_scroll_02_uprez_color4",
   277504: "inv_10_inscription2_repcontracts_scroll_02_uprez_color5",
   281234: "inv_potion_15",
   287966: "inv_potion_49",

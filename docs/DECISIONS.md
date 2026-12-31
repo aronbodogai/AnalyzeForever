@@ -2,6 +2,8 @@
 
 Trade-offs in this project, newest first. One line each, with the date and who decided when it was the owner.
 
+- **2026-12-31, owner:** scrolls only mages can read (familiars, weapon imbues, Cryoblast, Minor Evocation) are counted in their own group, "Mage scrolls". Greater Cryoblast moved there from the explosives. A familiar is counted only when its buff shows in a fight: Warcraft Logs drops events between fights and does not list the buff at the pull, so some are missed. We do not guess the pull from the pet's name alone.
+- **2026-12-31, owner:** mana gems are counted in "Consumables spent", at no cost, in their own group. They were left out because they are free, which made it look as if mages had not used them. They still do not count as a combat potion. Robe of the Archmage (spell 18385) is logged as "Replenish Mana" too, so it is told apart by its spell ID.
 - **2026-12-31, owner:** the weekly report draws charts over several weeks, such as everyone's DPS on one boss with the average of all as a dashed line. DPS and HPS are Warcraft Logs' numbers for ranked kills, so wipes are not in them.
 - **2026-12-31:** at most eight players are in color in a chart, because more colors cannot be told apart. The others are gray lines that are named on hover, and the table below has every number.
 - **2026-12-31:** a dashboard is a list of kept plans in the visitor's browser, worked out again for the week on screen. It costs no run of Claude, but it is not shared between devices or people.

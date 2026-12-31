@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CLASS_COLORS } from '../analysis/overview';
 import { BOUND, extraEffort } from '../analysis/bound';
-import { consumableAbilities, itemsSpent, priceSpending, reportBook, SPEND_KINDS, type BossSpend, type PlayerSpend, type SpendLine, type Spending } from '../analysis/spend';
+import { consumableAbilities, isFree, itemsSpent, priceSpending, reportBook, SPEND_KINDS, type BossSpend, type PlayerSpend, type SpendLine, type Spending } from '../analysis/spend';
 import type { Report } from '../types';
 import { iconUrl, loadConsumed } from '../wcl/api';
 import { fmtDay, fmtGold, itemPriceUrl, PRICE_CREDIT, type PriceBook } from '../wcl/prices';
@@ -50,7 +50,7 @@ export function ItemChips({ lines, spending, player }: { lines: SpendLine[]; spe
     <span className="spend-items">
       {lines.map((l) => {
         const effort = extraEffort(l.itemID);
-        const look = ['cons-chip', !l.count && 'carried', !l.each && !effort && 'unpriced'].filter(Boolean).join(' ');
+        const look = ['cons-chip', !l.count && 'carried', !l.each && !effort && !isFree(l) && 'unpriced'].filter(Boolean).join(' ');
         const label = `${l.name}, ${l.count ? `${l.count} used` : 'carried over from an earlier pull'}`;
         const body = (
           <>
@@ -91,6 +91,7 @@ function PriceFacts({ line, book }: { line: SpendLine; book: PriceBook | null })
       </div>
     );
   }
+  if (isFree(line)) return <p className="info-card-label">Free: a mage conjures it, so it costs no gold.</p>;
   if (line.tierUnknown) return <p className="info-card-label">The log does not show which food this was, so it has no price.</p>;
   if (!book) return <p className="info-card-label">No prices for this report.</p>;
   const near = !line.each && line.itemID !== undefined && !bound ? book.nearest(line.itemID) : undefined;
@@ -288,7 +289,7 @@ function PriceList({ spending, items }: { spending: Spending; items: SpendLine[]
                         <td className="num muted">{l.count}</td>
                         {l.each
                           ? <><td className="num muted">{fmtGold(l.each.low)}</td><td className="num gold-amount">{fmtGold(l.each.market)}</td></>
-                          : <td className="num muted" colSpan={2}>{effort ? 'extra effort' : l.tierUnknown ? 'food not known' : 'not listed'}</td>}
+                          : <td className="num muted" colSpan={2}>{effort ? 'extra effort' : isFree(l) ? 'free' : l.tierUnknown ? 'food not known' : 'not listed'}</td>}
                       </tr>
                     );
                   })}
@@ -322,7 +323,7 @@ export function PriceNote({ spending }: { spending: Spending }) {
   return (
     <p className="muted small spend-note">
       {!spending.book && <>No auction house prices for this report. </>}
-      An item is paid for once, on the first pull it was up for. A faded icon was still up from an earlier pull and costs nothing there. A ribbon marks extra effort: an item nobody can sell, so the player farmed it. Items handed out for things that are sold, like Juju Power, are worth what those things cost. Healthstones and mana gems are free. Food has a price only where the pull snapshots show its tier.{' '}
+      An item is paid for once, on the first pull it was up for. A faded icon was still up from an earlier pull and costs nothing there. A ribbon marks extra effort: an item nobody can sell, so the player farmed it. Items handed out for things that are sold, like Juju Power, are worth what those things cost. Mana gems are counted but free, because mages conjure them. Healthstones are free too and are not listed. Food has a price only where the pull snapshots show its tier.{' '}
       <a href={PRICE_CREDIT.href} target="_blank" rel="noreferrer">{PRICE_CREDIT.text}</a>
     </p>
   );

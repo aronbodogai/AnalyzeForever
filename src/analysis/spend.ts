@@ -4,7 +4,7 @@ import { findItem, houseFor, loadBook, type DayPrice, type PriceBook } from '../
 import { BOUND, extraEffort } from './bound';
 import { ITEM_BY_NAME, ITEM_BY_SPELL, ITEM_ICON, itemName } from './itemIds';
 import { foodName, foodTierKey, readFoodTiers, tierOf, WELL_FED } from './wellFed';
-import { DAMAGE_ONLY, isConjured, itemForAura, spellIcon, USE_ITEM, USE_LABEL, useKind, usesFromDamage, weaponBuff, type Item } from './preparation';
+import { DAMAGE_ONLY, isImbue, itemForAura, spellIcon, USE_ITEM, USE_LABEL, useKind, usesFromDamage, weaponBuff, type Item } from './preparation';
 
 // What each player spent on consumables per boss. One item counts once: a flask drunk
 // before the first boss and still up on the third is one flask, for the first boss.
@@ -31,12 +31,15 @@ const POTION_LASTS = 5 * MINUTE;
 /** Buff columns that are items bought for the buff; potion buffs come with a logged use instead. */
 const BUFF_COLUMNS = new Set<Item['column']>(['flask', 'elixir', 'food', 'extra']);
 
+/** Warlocks conjure them for free and hand them out, so they are left out here. */
+const isHealthstone = (name: string) => /healthstone/i.test(name);
+
 /** Abilities the report knows that are consumable buffs or item uses: the ones to ask Warcraft Logs about. */
 export function consumableAbilities(report: Report): number[] {
   return Object.values(report.abilities).flatMap((a) => {
     const item = itemForAura(a.name, a.gameID);
     if (item && BUFF_COLUMNS.has(item.column)) return [a.gameID];
-    if (useKind(a.name, a.gameID) && !isConjured(a.name)) return [a.gameID];
+    if (useKind(a.name, a.gameID) && !isHealthstone(a.name)) return [a.gameID];
     return [];
   });
 }
@@ -60,10 +63,15 @@ export interface Spent {
 }
 
 /** What a consumable is, for headings. */
-export type SpendKind = Item['column'] | 'explosive';
+export type SpendKind = Item['column'] | 'explosive' | 'gem' | 'scroll';
+/** Scrolls only mages can read: familiars, weapon imbues and spells. They get their own group, whatever the scroll does. */
+const isMageScroll = (name: string) => isImbue(name) || /^Scroll of ((Rat|Frog|Cat) Familiar|(Greater )?Cryoblast|Minor Evocation|Polymorph|Rebuke Elemental|Confuse Beast)/.test(name);
+/** Conjured by the mage who uses it: counted, but it has no price. */
+export const isFree = (s: { kind: SpendKind }) => s.kind === 'gem';
 export const SPEND_KINDS: { key: SpendKind; label: string }[] = [
   { key: 'flask', label: 'Flasks' }, { key: 'elixir', label: 'Elixirs' }, { key: 'food', label: 'Food and drink' }, { key: 'extra', label: 'Other buffs' },
-  { key: 'weapon', label: 'Weapon oils and stones' }, { key: 'potion', label: 'Potions and runes' }, { key: 'explosive', label: 'Explosives and thrown' },
+  { key: 'weapon', label: 'Weapon oils and stones' }, { key: 'potion', label: 'Potions and runes' }, { key: 'gem', label: 'Mana gems' }, { key: 'scroll', label: 'Mage scrolls' },
+  { key: 'explosive', label: 'Explosives and thrown' },
 ];
 
 /** The first pull a span of report time overlaps. */
@@ -74,7 +82,7 @@ function pullFor(pulls: Fight[], start: number, end: number): Fight | undefined 
 function spent(kind: SpendKind, player: number, fight: number, spell: number, fallbackName: string, fallbackIcon?: string): Spent {
   const itemID = ITEM_BY_SPELL[spell] ?? ITEM_BY_NAME[fallbackName];
   const name = itemName(spell) ?? fallbackName;
-  return { kind, player, fight, key: itemID ? String(itemID) : name, name, itemID, icon: (itemID && ITEM_ICON[itemID]) || spellIcon(spell, fallbackIcon) };
+  return { kind: isMageScroll(name) ? 'scroll' : kind, player, fight, key: itemID ? String(itemID) : name, name, itemID, icon: (itemID && ITEM_ICON[itemID]) || spellIcon(spell, fallbackIcon) };
 }
 
 /** Signs of a buff. refresh: used again while it was up. */
@@ -204,14 +212,14 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
     close(Infinity);
   }
 
-  // ---- Potions, runes and explosives: each use is one item.
+  // ---- Potions, runes, mana gems, scrolls and explosives: each use is one item.
   for (const e of events) {
     if (e.type !== 'cast') continue;
     const ab = report.abilities[e.abilityGameID];
-    if (!ab || !useKind(ab.name, e.abilityGameID) || isConjured(ab.name)) continue;
+    if (!ab || !useKind(ab.name, e.abilityGameID) || isHealthstone(ab.name)) continue;
     const pull = pulls.find((p) => e.timestamp >= p.startTime - PREPOT && e.timestamp <= p.endTime);
     if (!pull) continue;
-    const kind = useKind(ab.name, e.abilityGameID) === 'explosive' ? 'explosive' : 'potion';
+    const use = useKind(ab.name, e.abilityGameID), kind = use === 'explosive' || use === 'gem' ? use : 'potion';
     out.push(spent(kind, e.sourceID, pull.id, e.abilityGameID, USE_ITEM[e.abilityGameID] ?? USE_LABEL[ab.name] ?? ab.name, ab.icon));
   }
 
@@ -246,7 +254,7 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
       const k = `${s.sourceID}:${g.slot}`;
       const last = weapons.get(k);
       const w = weaponBuff(g);
-      if (last && last.enchant === g.temporaryEnchant && s.timestamp - last.at < (LASTS_ITEM[w?.name ?? ''] ?? WEAPON_LASTS)) {
+      if (last && last.enchant === g.temporaryEnchant && s.timestamp - last.at < (LASTS_ITEM[w?.name ?? ''] ?? (w && isImbue(w.name) ? BUFF_LASTS : WEAPON_LASTS))) {
         if (last.spent && last.spent.fight !== s.fight) last.spent.kept!.push(s.fight);
         continue;
       }
@@ -254,7 +262,7 @@ export function itemsSpent(report: Report, snapshots: Snapshot[], events: Consum
       weapons.set(k, on);
       if (!w || w.name.startsWith('Enchant ')) continue;
       const itemID = ITEM_BY_NAME[w.name];
-      on.spent = { kind: 'weapon', player: s.sourceID, fight: s.fight, kept: [], key: itemID ? String(itemID) : w.name, name: w.name, itemID, icon: (itemID && ITEM_ICON[itemID]) || w.icon };
+      on.spent = { kind: isImbue(w.name) ? 'scroll' : 'weapon', player: s.sourceID, fight: s.fight, kept: [], key: itemID ? String(itemID) : w.name, name: w.name, itemID, icon: (itemID && ITEM_ICON[itemID]) || w.icon };
       out.push(on.spent);
     }
   }
@@ -362,8 +370,8 @@ function perPlayer(report: Report, list: Priced[], scope: Set<number>): PlayerSp
         copper: total(xs),
         byPull: goldByPull(xs),
         linesByPull: Object.fromEntries([...scope].map((f) => [f, lines(all, new Set([f]))])),
-        // Food whose tier the log does not show, and items nobody can sell, have no price by design, so they are not flagged.
-        unpriced: xs.filter((x) => !x.each && !x.s.tierUnknown && x.s.name !== 'Well Fed food' && !extraEffort(x.s.itemID)).length,
+        // Food whose tier the log does not show, mana gems, and items nobody can sell, have no price by design, so they are not flagged.
+        unpriced: xs.filter((x) => !x.each && !isFree(x.s) && !x.s.tierUnknown && x.s.name !== 'Well Fed food' && !extraEffort(x.s.itemID)).length,
       };
     })
     .filter((p) => p.lines.length)
@@ -397,16 +405,16 @@ export function priceOfOne(book: Pick<PriceBook, 'price'>, s: Pick<Spent, 'itemI
 /** Prices every item on one day, at the raid's own auction house. */
 export async function priceSpending(report: Report, items: Spent[], book: PriceBook | null): Promise<Spending> {
   // Items the catalog has no ID for: the price API's own search knows them by exact name.
-  const unknown = [...new Set(items.filter((s) => !s.itemID && !s.foods && !s.tierUnknown && s.name !== 'Well Fed food').map((s) => s.name))];
+  const unknown = [...new Set(items.filter((s) => !s.itemID && !isFree(s) && !s.foods && !s.tierUnknown && s.name !== 'Well Fed food').map((s) => s.name))];
   const found = new Map(await Promise.all(unknown.map(async (n) => [n, await findItem(n)] as const)));
   for (const s of items) if (!s.itemID && found.get(s.name)) {
     s.itemID = found.get(s.name)!;
     s.key = String(s.itemID);
     s.icon ??= ITEM_ICON[s.itemID];
   }
-  await book?.need(items.flatMap((s) => s.foods ?? (!s.itemID || extraEffort(s.itemID) ? [] : BOUND[s.itemID]?.from?.map(([id]) => id) ?? [s.itemID])));
+  await book?.need(items.flatMap((s) => s.foods ?? (!s.itemID || isFree(s) || extraEffort(s.itemID) ? [] : BOUND[s.itemID]?.from?.map(([id]) => id) ?? [s.itemID])));
   const priced = items.map((s): Priced => {
-    const { itemID, each } = book ? priceOfOne(book, s) : {};
+    const { itemID, each } = book && !isFree(s) ? priceOfOne(book, s) : {};
     if (itemID) s.itemID = itemID;
     return { s, each };
   });
